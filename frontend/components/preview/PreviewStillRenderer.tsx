@@ -29,17 +29,16 @@
  * a still is never faked.
  */
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
-import { ContactShadows } from "@react-three/drei"
 import { useCallback, useEffect, useRef, useState } from "react"
 import * as THREE from "three"
-import { getBoxModel } from "@/components/design-editor/models/BoxModels"
-import { productCameraTargetHeight } from "@/lib/editor/geometry/product-opening-camera"
+import { previewStillKey } from "@/lib/preview/product-preview"
 import {
-  previewStillKey,
-  type CardPreviewDecision,
-} from "@/lib/preview/product-preview"
-
-type RenderDecision = Extract<CardPreviewDecision, { kind: "render" }>
+  PreviewLights,
+  PreviewModel,
+  previewCameraPosition,
+  previewTargetY,
+  type RenderDecision,
+} from "./PreviewScene"
 
 interface StillJob {
   key: string
@@ -136,12 +135,9 @@ function CaptureBridge({
 function CameraRig({ decision }: { decision: RenderDecision }) {
   const { camera } = useThree()
   useEffect(() => {
-    const dims = decision.dimensions
-    const maxDim = Math.max(dims.length, dims.width, dims.height || 1) / 100
-    const camDist = Math.max(1.6, maxDim * 2.4 + 0.9)
-    const targetY = productCameraTargetHeight(decision.product.id, dims.height)
-    camera.position.set(camDist * 0.62, targetY + camDist * 0.5, camDist * 0.62)
-    camera.lookAt(0, targetY, 0)
+    const [x, y, z] = previewCameraPosition(decision)
+    camera.position.set(x, y, z)
+    camera.lookAt(0, previewTargetY(decision), 0)
     camera.updateProjectionMatrix()
   }, [camera, decision])
   return null
@@ -210,8 +206,6 @@ export function PreviewStillRenderer() {
     return () => clearTimeout(timer)
   }, [job, finishJob])
 
-  const BoxModel = job ? getBoxModel(job.decision.modelType) : null
-
   return (
     <div
       aria-hidden="true"
@@ -242,41 +236,11 @@ export function PreviewStillRenderer() {
         }}
       >
         <color attach="background" args={["#f8f8f8"]} />
-        <ambientLight intensity={0.3} />
-        <directionalLight
-          position={[5, 8, 6]}
-          intensity={1.1}
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-camera-far={30}
-          shadow-camera-left={-8}
-          shadow-camera-right={8}
-          shadow-camera-top={8}
-          shadow-camera-bottom={-8}
-          shadow-bias={-0.0002}
-        />
-        <directionalLight position={[-4, 5, -4]} intensity={0.4} />
-        <directionalLight position={[0, 3, -6]} intensity={0.35} />
-        <hemisphereLight intensity={0.4} groundColor="#8C8C8C" color="#ffffff" />
-        <ContactShadows
-          position={[0, -0.01, 0]}
-          opacity={0.45}
-          scale={8}
-          blur={2.8}
-          far={3}
-          color="#3a3a3a"
-        />
-        {job && BoxModel && (
+        <PreviewLights />
+        {job && (
           <>
             <CameraRig decision={job.decision} />
-            <group position={[0, 0, 0]}>
-              <BoxModel
-                dimensions={job.decision.dimensions}
-                type={job.decision.modelType}
-                material={job.decision.material}
-                openState={0}
-              />
-            </group>
+            <PreviewModel decision={job.decision} />
             <CaptureBridge job={job} onCapture={handleCapture} />
           </>
         )}

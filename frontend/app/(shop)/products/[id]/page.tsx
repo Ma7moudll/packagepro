@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { catalogApi } from "@/lib/api/catalog"
+import { ProductPreviewPanel } from "@/components/preview/ProductPreviewPanel"
+import { previewLabelText } from "@/lib/preview/product-preview"
 import { ApiClientError } from "@/lib/api/client"
 import { formatMoney } from "@/lib/money"
 import { useLanguage } from "@/providers/language-provider"
@@ -249,7 +251,14 @@ export default function ProductDetailPage() {
                 className="object-cover"
               />
             ) : (
-              <Package className="h-24 w-24 text-muted-foreground/50" />
+              <ProductPreviewPanel
+                slug={product.slug}
+                name={product.name}
+                previewLabel={previewLabelText("preview", language)}
+                draftDielineLabel={previewLabelText("draftDieline", language)}
+                dielineDeferredLabel={s("dielineInPreparation")}
+                placeholderLabel={s("underPreparation")}
+              />
             )}
             {product.customisable && !quoteRequired && (
               <Badge className="absolute left-4 top-4 gap-1">
