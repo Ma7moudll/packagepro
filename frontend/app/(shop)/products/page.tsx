@@ -8,7 +8,15 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
+import dynamic from "next/dynamic"
 import { catalogApi } from "@/lib/api/catalog"
+import { ProductPreviewImage } from "@/components/preview/ProductPreviewImage"
+import { previewLabelText } from "@/lib/preview/product-preview"
+
+const PreviewStillRenderer = dynamic(
+  () => import("@/components/preview/PreviewStillRenderer").then((m) => m.PreviewStillRenderer),
+  { ssr: false },
+)
 import { formatMoney } from "@/lib/money"
 import { useLanguage } from "@/providers/language-provider"
 import { catalogText, moqUnits, type CatalogStringKey } from "@/lib/catalog/catalog-strings"
@@ -220,7 +228,13 @@ export default function ProductsPage() {
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     ) : (
-                      <Icon className="h-16 w-16 text-muted-foreground/60" />
+                      <ProductPreviewImage
+                        slug={p.slug}
+                        name={p.name}
+                        fallbackIcon={<Icon className="h-16 w-16 text-muted-foreground/60" />}
+                        previewLabel={previewLabelText("preview", language)}
+                        placeholderLabel={s("underPreparation")}
+                      />
                     )}
                     {p.customisable && !quoteRequired && (
                       <Badge className="absolute left-3 top-3 gap-1 bg-primary text-primary-foreground">
@@ -288,6 +302,9 @@ export default function ProductsPage() {
           {s("listFooter")}
         </p>
       </div>
+      {/* T202m (a): the catalogue's one shared WebGL renderer —
+          every card's still comes from this single context. */}
+      <PreviewStillRenderer />
     </div>
   )
 }
