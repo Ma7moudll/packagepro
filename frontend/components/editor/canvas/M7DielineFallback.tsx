@@ -35,12 +35,26 @@
 // (model.thickness) is passed to generateDieline. The bridge honours it
 // only when NEXT_PUBLIC_DIELINE_THICKNESS is on (default off); with the
 // flag off the generated config is exactly the pre-T30 one.
+//
+// Q1 exception (Packhelp-parity queue item 1, not flag-gated — it
+// mirrors the canonical view's always-on artwork preview): the design's
+// per-face artwork, rendered from the store layers by the same texture
+// generator the 3D preview and the canonical dieline view use, is
+// painted on the net rects whose correspondence the codebase
+// establishes (assignNetArtwork in lib/editor/utils/dieline-artwork.ts:
+// generator face id AND rect dimensions agree with the printed face
+// size). Faces whose layout correspondence is not established are
+// withheld and named in a visible notice. Display-only: the SVG export
+// below is byte-identical to before (it never receives the artwork),
+// and with no artwork in the design the rendering is unchanged.
 
 import { useMemo, useRef, useEffect, useState } from "react"
 import { useDesignStore } from "@/lib/editor/state/store"
 import { unsupportedSheetArtwork, unsupportedArtworkOutputMessage } from "@/lib/editor/print-coverage"
 import { useLanguage } from "@/providers/language-provider"
 import { generateDieline, DielineConfig, DielineFace } from "@/lib/editor/utils/dieline-generator"
+import { generateTextureFromLayers } from "@/lib/editor/services/texture-generator"
+import { assignNetArtwork } from "@/lib/editor/utils/dieline-artwork"
 import { dielineGenPolygonFacesEnabled } from "@/lib/editor/utils/dieline-gen-bridge"
 import { faceClipPath, faceFillColor, generateDielineSVG } from "@/lib/editor/utils/dieline-face-render"
 import { dielineSizeWarningBannerText } from "@/lib/editor/dieline-size-warning-flags"
@@ -50,6 +64,7 @@ import { Download, ZoomIn, ZoomOut, Move } from "lucide-react"
 export function M7DielineFallback() {
   const { language } = useLanguage()
   const model = useDesignStore((s) => s.model)
+  const layers = useDesignStore((s) => s.layers)
   const canvas = useDesignStore((s) => s.canvas)
   const selectedFace = useDesignStore((s) => s.ui.selectedFace)
   const setSelectedFace = useDesignStore((s) => s.setSelectedFace)
@@ -64,6 +79,32 @@ export function M7DielineFallback() {
   const dieline = useMemo<DielineConfig>(() => {
     return generateDieline(model.type, model.dimensions, model.thickness)
   }, [model.type, model.dimensions, model.thickness])
+
+  // Q1: display-only artwork per face, rendered from the same store
+  // layers and the same texture generator the 3D preview and the
+  // canonical dieline view use — the frame pattern mirrors
+  // DielineCanvas: a debounced async pass, and a frame is only painted
+  // while its (model, layers) identity still matches the store, so an
+  // edit or a dimension change never leaves a stale image on the net.
+  const [artworkFrame, setArtworkFrame] = useState<{ model: typeof model; layers: typeof layers; textures: Record<string, string> } | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    const timer = setTimeout(() => {
+      generateTextureFromLayers(layers, model, { scale: 2 })
+        .then((textures) => {
+          if (cancelled) return
+          setArtworkFrame({ model, layers, textures })
+        })
+        .catch(() => { if (!cancelled) setArtworkFrame(null) })
+    }, 150)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [layers, model])
+  const faceArtwork = artworkFrame?.model === model && artworkFrame.layers === layers
+    ? artworkFrame.textures : undefined
+  const netArtwork = useMemo(
+    () => assignNetArtwork(dieline, faceArtwork, model.dimensions),
+    [dieline, faceArtwork, model.dimensions],
+  )
 
   // Batch T29: polygon rendering follows the batch T28 flag.
   const polygonFaces = dielineGenPolygonFacesEnabled()
@@ -144,6 +185,13 @@ export function M7DielineFallback() {
           <span className="text-xs text-slate-500">
             ({dieline.width.toFixed(0)} x {dieline.height.toFixed(0)} mm)
           </span>
+          {netArtwork.withheld.length > 0 && (
+            <span className="text-xs text-amber-700" data-artwork-withheld={netArtwork.withheld.join(",")}>
+              {language === "ar"
+                ? "معاينة التصميم غير متاحة للوحات التي لا يطابق تخطيطها الوجه المطبوع"
+                : "Artwork preview unavailable for panels whose layout does not match the printed face"}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -163,6 +211,10 @@ export function M7DielineFallback() {
           </Button>
         </div>
       </div>
+
+      {netArtwork.byIndex.size > 0 && <p role="note" className="px-4 py-1 text-[11px] text-slate-600 bg-white border-b">
+        {language === "ar" ? "معاينة على لوحات مستطيلة فقط، بدون هوامش طباعة أو قص حسب الشكل. ملف SVG يصدر خطوط التصنيع بدون التصميم." : "Rectangular-panel artwork preview only, without bleed or cut-shape masking. SVG exports geometry without artwork."}
+      </p>}
 
       {/* Canvas */}
       <div
@@ -198,6 +250,7 @@ export function M7DielineFallback() {
               onClick={() => !face.isFlap && setSelectedFace(face.id)}
               backgroundColor={canvas.backgroundColor}
               polygonOn={polygonFaces}
+              artwork={netArtwork.byIndex.get(index)}
             />
           ))}
 
@@ -266,18 +319,20 @@ function DielineFaceElement({
   onClick,
   backgroundColor,
   polygonOn,
+  artwork,
 }: {
   face: DielineFace
   isSelected: boolean
   onClick: () => void
   backgroundColor: string
   polygonOn: boolean
+  artwork?: string
 }) {
   return (
     <div
       onClick={onClick}
       className={`
-        absolute border transition-all
+        group absolute border transition-all
         ${face.isFlap ? "cursor-default" : "cursor-pointer hover:ring-2 hover:ring-blue-400"}
         ${isSelected ? "ring-2 ring-blue-500 z-10" : ""}
       `}
@@ -291,11 +346,22 @@ function DielineFaceElement({
         borderColor: isSelected ? "#3b82f6" : "#cbd5e1",
       }}
     >
+      {artwork && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={artwork}
+          alt=""
+          data-dieline-artwork={face.id}
+          draggable={false}
+          className="absolute inset-0 w-full h-full pointer-events-none select-none"
+        />
+      )}
       {/* Label */}
-      <div className="absolute inset-0 flex items-center justify-center">
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <span
           className={`
             text-[9px] font-medium px-1 py-0.5 rounded bg-white/80
+            ${artwork ? "opacity-0 group-hover:opacity-100 transition-opacity" : ""}
             ${face.isFlap ? "text-slate-400" : "text-slate-600"}
           `}
         >
