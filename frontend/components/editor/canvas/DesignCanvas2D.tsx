@@ -1,8 +1,9 @@
 "use client"
 
-import { useRef, useEffect, useCallback, useState } from "react"
+import { useRef, useEffect, useCallback, useState, useSyncExternalStore } from "react"
 import * as fabric from "fabric"
 import { useDesignStore } from "@/lib/editor/state/store"
+import { getCanvasFitMode, getRecordedManualZoom, recordCanvasFitEvent, recordManualZoom, resolveDisplayScale, resolveManualZoomRestore, subscribeCanvasFitMode } from "@/lib/editor/canvas-fit"
 import { BLEED_MM, SAFE_MM } from "@/lib/editor/geometry/units"
 import { unsupportedArtworkOutputMessage, unsupportedSheetArtwork } from "@/lib/editor/print-coverage"
 import { useLanguage } from "@/providers/language-provider"
@@ -187,12 +188,34 @@ export function DesignCanvas2D() {
   const guidesVisible = useDesignStore((s) => s.ui.guidesVisible)
   const toggleGuides = useDesignStore((s) => s.toggleGuides)
   
+  // T201m: the display fit now follows the auto-fit rule in
+  // lib/editor/canvas-fit.ts. Sheet types keep exactly their
+  // previous behaviour (their display fit is always on); box
+  // canvases get the same display fit while the fit mode is
+  // "auto", so a large extent after a dimension edit is fully
+  // visible instead of cropped. In "manual" mode (after any
+  // manual zoom) box canvases render exactly as before this
+  // change — no display scale, the user's camera zoom governs.
+  const fitMode = useSyncExternalStore(subscribeCanvasFitMode, getCanvasFitMode, getCanvasFitMode)
+  const displayFit = fitSheet || fitMode === "auto"
   useEffect(()=>{
     const viewport=viewportRef.current
-    if(!viewport||!fitSheet){setSheetScale(1);return}
-    const fit=()=>setSheetScale(Math.min(1,Math.max(1,viewport.clientWidth-48)/(canvasState.width+24),Math.max(1,viewport.clientHeight-48)/(canvasState.height+24)))
+    if(!viewport){setSheetScale(1);return}
+    const fit=()=>setSheetScale(resolveDisplayScale(displayFit?"auto":"manual",{width:canvasState.width,height:canvasState.height},{width:viewport.clientWidth,height:viewport.clientHeight}))
     const observer=new ResizeObserver(fit);observer.observe(viewport);fit();return()=>observer.disconnect()
-  },[fitSheet,canvasState.width,canvasState.height])
+  },[displayFit,canvasState.width,canvasState.height])
+
+  // T201m: manual-zoom guard. A core commit (a dimension edit
+  // included) rebuilds the store state from the history snapshot,
+  // whose camera the zoom setter never updates — so a manual zoom
+  // would be silently reset by the next edit. While in manual
+  // mode, restore the recorded zoom if a commit changed it. The
+  // design store itself is not modified (see lib/editor/canvas-fit.ts).
+  useEffect(() => {
+    if (fitMode !== "manual") return
+    const restore = resolveManualZoomRestore(fitMode, getRecordedManualZoom(), camera.zoom)
+    if (restore !== null) setCameraZoom(restore)
+  }, [fitMode, camera.zoom, setCameraZoom])
 
   // Zone visibility state
   const [showBleed, setShowBleed] = useState(true)
@@ -676,11 +699,29 @@ export function DesignCanvas2D() {
   }, [])
 
   const handleZoom = (delta: number) => {
-    const newZoom = Math.max(0.5, Math.min(2, camera.zoom + delta))
+    // T201m: a manual zoom exits auto-fit and is recorded, so a
+    // later core commit cannot silently reset it (the guard effect
+    // above restores it). For a box canvas in auto-fit the view's
+    // current effective scale is the display scale, so the zoom
+    // steps from there instead of jumping from the fitted scale
+    // back to a camera zoom of 1 + delta. Sheet types keep their
+    // previous behaviour (their camera zoom is independent of
+    // their display fit). See lib/editor/canvas-fit.ts.
+    recordCanvasFitEvent("manual-zoom")
+    const base = !fitSheet && fitMode === "auto" ? sheetScale : camera.zoom
+    const newZoom = Math.max(0.5, Math.min(2, base + delta))
+    recordManualZoom(newZoom)
     setCameraZoom(newZoom)
   }
 
   const resetCamera = () => {
+    // T201m: the reset-view action is the editor's explicit fit
+    // action — it re-enters auto-fit, so the display fit fits the
+    // current extent again. The camera reset itself is unchanged
+    // (zoom 1, identity transform); under the display fit that no
+    // longer leaves a large canvas cropped.
+    recordCanvasFitEvent("fit-action")
+    recordManualZoom(null)
     setCameraZoom(1)
     if (fabricCanvasRef.current) {
       fabricCanvasRef.current.viewportTransform = [1, 0, 0, 1, 0, 0]
@@ -833,8 +874,12 @@ export function DesignCanvas2D() {
 
     // @ts-ignore
     window.__editorZoom = (delta: number) => {
+      // T201m: a programmatic zoom is a manual zoom — it exits
+      // auto-fit and is recorded exactly like the toolbar buttons.
+      recordCanvasFitEvent("manual-zoom")
       const store = useDesignStore.getState()
       const newZoom = Math.max(0.5, Math.min(2, store.camera.zoom + delta))
+      recordManualZoom(newZoom)
       store.setCameraZoom(newZoom)
     }
 
@@ -914,8 +959,8 @@ export function DesignCanvas2D() {
 
       {/* 2D Canvas */}
       <div ref={viewportRef} data-sheet-viewport className="min-h-0 min-w-0 flex-1 flex items-center justify-center bg-slate-50 overflow-auto p-8">
-        <div dir={fitSheet?"ltr":undefined} style={fitSheet?{width:(canvasState.width+(showBleed?24:0))*sheetScale,height:(canvasState.height+(showBleed?24:0))*sheetScale,flexShrink:0}:undefined}>
-        <div data-sheet-surface className="relative" style={{ padding: showBleed ? "12px" : 0,...(fitSheet?{width:canvasState.width+(showBleed?24:0),transform:`scale(${sheetScale})`,transformOrigin:"top left"}: {}) }}>
+        <div dir={displayFit?"ltr":undefined} style={displayFit?{width:(canvasState.width+(showBleed?24:0))*sheetScale,height:(canvasState.height+(showBleed?24:0))*sheetScale,flexShrink:0}:undefined}>
+        <div data-sheet-surface className="relative" style={{ padding: showBleed ? "12px" : 0,...(displayFit?{width:canvasState.width+(showBleed?24:0),transform:`scale(${sheetScale})`,transformOrigin:"top left"}: {}) }}>
           {/* Zone Overlays */}
           <ZoneOverlays
             canvasWidth={canvasState.width}
