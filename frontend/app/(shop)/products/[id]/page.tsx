@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { catalogApi } from "@/lib/api/catalog"
 import { ProductPreviewPanel } from "@/components/preview/ProductPreviewPanel"
-import { previewLabelText } from "@/lib/preview/product-preview"
+import { editorHrefForProduct, previewLabelText } from "@/lib/preview/product-preview"
 import { ApiClientError } from "@/lib/api/client"
 import { formatMoney } from "@/lib/money"
 import { useLanguage } from "@/providers/language-provider"
@@ -231,7 +231,7 @@ export default function ProductDetailPage() {
   const effectiveQty = Math.max(quantity, product.moq)
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
+    <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 lg:pb-8">
       <button
         onClick={() => router.push("/products")}
         className="mb-6 inline-flex items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -517,6 +517,30 @@ export default function ProductDetailPage() {
               <ArrowRight className="ml-auto h-4 w-4" />
             </Button>
           </div>
+        </div>
+      </div>
+
+      {/* T202m (c): sticky editor CTA. On lg screens the
+          configuration card above is already sticky (top-6) with
+          this same action, so the bar is small-screens only —
+          there the card stacks below the gallery and scrolls
+          away. The page's extra bottom padding (pb-28 below lg)
+          lets the last content scroll fully clear of the bar, so
+          the bar never covers content. */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 py-3 pl-4 pr-20 backdrop-blur lg:hidden"
+        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        data-sticky-editor-cta
+      >
+        <div className="mx-auto flex max-w-7xl items-center gap-3">
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">{product.name}</p>
+          <Button
+            size="sm"
+            onClick={() => router.push(editorHrefForProduct(product.slug, effectiveQty))}
+          >
+            <Icons.edit className="mr-2 h-4 w-4" />
+            {s("designInEditor")}
+          </Button>
         </div>
       </div>
     </div>

@@ -172,6 +172,18 @@ export function catalogueProductById(id: string): CatalogueProduct | undefined {
 }
 
 /**
+ * T202m (c) — the editor entry href for a product, in exactly
+ * the shape the product page's existing "Design in the editor"
+ * button has always built (`/editor?product=<slug>&qty=<n>`):
+ * the editor opens with the product preselected.
+ */
+export function editorHrefForProduct(slug: string, quantity?: number): string {
+  return quantity === undefined
+    ? `/editor?product=${slug}`
+    : `/editor?product=${slug}&qty=${quantity}`
+}
+
+/**
  * Storefront labels for the preview surfaces. These live here —
  * NOT in lib/catalog/catalog-strings.ts — because that table is
  * pinned byte-for-byte by tests/catalog-strings-t107.test.ts to
