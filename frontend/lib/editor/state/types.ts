@@ -267,6 +267,13 @@ export interface DesignCoreState {
   lifecycleStatus: DesignLifecycleStatus
   designId?: string // Backend design ID when loaded from server
   sessionId?: string // Backend editor-session ID (cloud save)
+  /** Q5: the user's own name for this design, when they set one via
+   * the header rename control. Absent = the header's computed title
+   * (type + dimensions) is the design's name. Carried verbatim by
+   * serialize/deserialize (the state body is wholesale) and written
+   * as the record name by every save path, which already passes the
+   * resolved title. See lib/editor/design-name.ts. */
+  designName?: string
   product?: { id: string; slug: string; name: string; type: string; category?: string; boxType?: string; /** M8-D: canonical dieline blueprint (M8-B EditorConfig passthrough) — the single inputs for the migrated dieline UI. */
     dieline?: DielineBlueprint
     /** M8-H: prepress baseline passthrough (caliper/flute/tolerance) snapshot. */

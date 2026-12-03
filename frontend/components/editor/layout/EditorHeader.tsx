@@ -20,6 +20,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Save,
+  Pencil,
   MoreHorizontal,
   Camera,
   Share2,
@@ -31,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { scheduleAutoSave, cancelAutoSave, ensureCloudSession } from "@/lib/editor/services/storage"
+import { resolveDesignName, renameDesign } from "@/lib/editor/design-name"
 import { useLanguage } from "@/providers/language-provider"
 import { useAuth } from "@/providers/auth-provider"
 import { MockupGallery } from "@/components/editor/preview/MockupGallery"
@@ -92,7 +94,27 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
   const [mockupOpen, setMockupOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
 
-  const title = `${model.type.replace(/_/g, " ")} ${model.dimensions.length}×${model.dimensions.width}×${model.dimensions.height}mm`
+  const designName = useDesignStore((s) => s.designName)
+  const applyCoreState = useDesignStore((s) => s.applyCoreState)
+  const computedTitle = `${model.type.replace(/_/g, " ")} ${model.dimensions.length}×${model.dimensions.width}×${model.dimensions.height}mm`
+  // Q5: the user's own name wins when set; every save path below
+  // already writes `title` as the record name, so a rename persists
+  // through the existing autosave / manual save / cloud session
+  // with no further wiring.
+  const title = resolveDesignName(designName, computedTitle)
+  const [renaming, setRenaming] = useState(false)
+  const [nameDraft, setNameDraft] = useState("")
+  const startRename = () => {
+    // Prefill with the user's name only — an empty commit clears
+    // back to the computed title; the computed string itself is
+    // never frozen into the field.
+    setNameDraft(designName ?? "")
+    setRenaming(true)
+  }
+  const commitRename = () => {
+    applyCoreState((core) => renameDesign(core, nameDraft))
+    setRenaming(false)
+  }
 
   // Auto-save on state changes. The status pill reflects the real write: the
   // debounced IndexedDB save fires 30s after the last change, and only then do
@@ -224,7 +246,35 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
           <div className="hidden xl:block h-5 w-px bg-slate-200" />
 
           <div className="hidden xl:block min-w-0">
-            <h1 className="text-sm font-semibold text-slate-800 truncate capitalize">{title}</h1>
+            {renaming ? (
+              <input
+                data-rename-design="true"
+                autoFocus
+                value={nameDraft}
+                placeholder={computedTitle}
+                aria-label={language === "ar" ? "اسم التصميم" : "Design name"}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onBlur={commitRename}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitRename()
+                  if (e.key === "Escape") setRenaming(false)
+                }}
+                className="h-6 w-56 rounded border border-slate-300 px-1 text-sm font-semibold text-slate-800"
+              />
+            ) : (
+              <div className="flex items-center gap-1 min-w-0">
+                <h1 className={`text-sm font-semibold text-slate-800 truncate ${designName ? "" : "capitalize"}`}>{title}</h1>
+                <button
+                  type="button"
+                  data-rename-design="true"
+                  aria-label={language === "ar" ? "إعادة تسمية التصميم" : "Rename design"}
+                  onClick={startRename}
+                  className="shrink-0 rounded p-0.5 text-slate-400 hover:text-slate-700"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              </div>
+            )}
             <div className="flex items-center gap-1 text-[10px] text-slate-400">
               {saveStatus === "saving" && (
                 <>

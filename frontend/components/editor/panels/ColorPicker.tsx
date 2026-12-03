@@ -10,7 +10,7 @@ import { Pipette, Palette, History, Grid3X3, Search } from "lucide-react"
 import chroma from "chroma-js"
 import pantoneColors from "pantone-colors"
 
-const PRESET_COLORS = [
+export const PRESET_COLORS = [
   "#000000", "#ffffff", "#dc2626", "#ea580c", "#d97706",
   "#65a30d", "#16a34a", "#0891b2", "#2563eb", "#7c3aed",
   "#db2777", "#be185d", "#f43f5e", "#f97316", "#f59e0b",

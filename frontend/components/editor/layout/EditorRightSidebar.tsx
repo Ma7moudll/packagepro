@@ -36,7 +36,10 @@ import {resolveDieline,selectEffectiveDieline,dielineRuntimeStatus} from "@/lib/
 import { useLanguage } from "@/providers/language-provider"
 import { formatMoney } from "@/lib/money"
 import { ValidationPanel } from "@/components/editor/panels/ValidationPanel"
-import { ColorPicker } from "@/components/editor/panels/ColorPicker"
+import { ColorPicker, PRESET_COLORS } from "@/components/editor/panels/ColorPicker"
+import { presetSizesMm, presetSizesVisible, applyPresetSize, presetMatchesDimensions, type PresetSize } from "@/lib/editor/preset-sizes"
+import { applyBackgroundFill } from "@/lib/editor/background-fill"
+import type { CatalogProductDetail } from "@shared/types"
 import { PriceCalculator } from "@/components/editor/panels/PriceCalculator"
 import { ExportDialog } from "@/components/editor/export/ExportDialog"
 import { TextStylesPanel } from "@/components/editor/panels/TextStylesPanel"
@@ -114,6 +117,15 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
   // local state is the picker's expand/collapse.
   const [productPickerExpanded, setProductPickerExpanded] = useState(false)
   const productRequest=useRef(0)
+  const canvasState = useDesignStore((s) => s.canvas)
+  // Q5 — preset sizes come from the SAME source the product page
+  // uses: the backend product detail (baseSizes in its sizeUnit),
+  // fetched per product slug. EditorConfig carries no sizes and the
+  // legacy SIZE_PRESETS table in products-data.ts disagrees with
+  // the seed, so neither is a usable source. A failed fetch simply
+  // means no preset row — the free inputs are unaffected.
+  const [presetDetail, setPresetDetail] = useState<CatalogProductDetail | null>(null)
+  const presetRequest = useRef(0)
 
   const canonicalType=canonicalEditorType(model.type)
   const currentProduct = getProductById(canonicalType as any)
@@ -126,6 +138,17 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
   // picker stays open with its error line.
   useEffect(() => { setProductPickerExpanded(false) }, [canonicalType])
   const currentCatalogue=CATALOGUE_PRODUCTS.find(p=>p.id===canonicalType)
+  const currentSlug = currentCatalogue?.slug
+  useEffect(() => {
+    if (!currentSlug) { setPresetDetail(null); return }
+    const request = ++presetRequest.current
+    let cancelled = false
+    catalogApi.detail(currentSlug)
+      .then((res) => { if (!cancelled && request === presetRequest.current) setPresetDetail(res.data ?? null) })
+      .catch(() => { if (!cancelled && request === presetRequest.current) setPresetDetail(null) })
+    return () => { cancelled = true }
+  }, [currentSlug])
+  const presetSizes: PresetSize[] = useMemo(() => presetSizesMm(presetDetail), [presetDetail])
   const candidates=CATALOGUE_CANDIDATE_MATERIALS[canonicalType]??[]
   const configuration=productConfiguration(model.type,candidates)
   const filteredProducts=CATALOGUE_PRODUCTS.filter(p=>productCategory==="all"||p.category===productCategory)
@@ -469,6 +492,38 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
   const renderDimensionFields = () => (
     <>
 
+            {presetSizesVisible(presetSizes) && (
+              <div className="mb-2">
+                <Label className="text-[9px] text-slate-400 mb-1 block uppercase">{language === "ar" ? "مقاسات جاهزة" : "Preset sizes"}</Label>
+                <div className="flex flex-wrap gap-1" data-preset-sizes="true">
+                  {presetSizes.map((preset) => {
+                    const active = presetMatchesDimensions(preset, model.dimensions)
+                    return (
+                      <button
+                        key={preset.code}
+                        type="button"
+                        data-preset-size={preset.code}
+                        aria-pressed={active}
+                        onClick={() =>
+                          // Q5: a preset pick composes the SAME
+                          // productDimensionEdit transform the inputs
+                          // use, once per exposed axis, in ONE
+                          // applyCoreState commit — identical landing
+                          // state to typing the values, one undo step.
+                          applyCoreState((s) => applyPresetSize(s, preset, configuration.dimensions.map((d) => d.key)))
+                        }
+                        className={cn(
+                          "rounded-full border px-2 py-1 text-[10px] leading-tight",
+                          active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+                        )}
+                      >
+                        {preset.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2">
               {configuration.dimensions.map(({key:dim,en,ar}) => (
                 <div key={dim}>
@@ -519,6 +574,52 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
               </p>
             )}
     </>
+  )
+
+  // Q5 — instant background fill. The model carries ONE background
+  // colour (canvas.backgroundColor) shared by every face and read
+  // by the 2D canvas, the 3D texture generator and the dieline
+  // views, so a swatch pick recolours the whole design at once; the
+  // scope note under the grid says exactly that. Custom colours go
+  // through the same ColorPicker the sidebar already uses.
+  const renderBackgroundFill = () => (
+    <div>
+      <div className="flex items-center justify-between mb-1">
+        <Label className="text-[9px] text-slate-400 block uppercase">{language === "ar" ? "لون الخلفية" : "Background colour"}</Label>
+        <ColorPicker
+          value={canvasState.backgroundColor}
+          onChange={(c) => applyCoreState((s) => applyBackgroundFill(s, c))}
+          size="sm"
+          showLabel={false}
+        />
+      </div>
+      <div className="grid grid-cols-9 gap-1" data-bg-swatches="true">
+        {PRESET_COLORS.map((hex) => {
+          const active = canvasState.backgroundColor.toLowerCase() === hex
+          return (
+            <button
+              key={hex}
+              type="button"
+              data-bg-swatch={hex}
+              aria-label={hex}
+              aria-pressed={active}
+              onClick={() => applyCoreState((s) => applyBackgroundFill(s, hex))}
+              className={cn(
+                "h-5 rounded border",
+                active ? "border-slate-900 ring-1 ring-slate-900" : hex === "#ffffff" ? "border-slate-300" : "border-transparent",
+                "cursor-pointer hover:scale-110 transition-transform"
+              )}
+              style={{ backgroundColor: hex }}
+            />
+          )
+        })}
+      </div>
+      <p className="mt-1 text-[10px] text-slate-400">
+        {language === "ar"
+          ? "يملأ لون خلفية التصميم — كل الأوجه تشترك في خلفية واحدة في هذا النموذج."
+          : "Fills the design's background colour — every face shares the one background in this model."}
+      </p>
+    </div>
   )
 
   const renderMaterialCandidate = () => (
@@ -620,6 +721,10 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
         {renderDimensionFields()}
       </div>
       <div className="border-t py-2">
+        <p className="text-[10px] text-slate-400 mb-1">{language === "ar" ? "الخلفية" : "Background"}</p>
+        {renderBackgroundFill()}
+      </div>
+      <div className="border-t py-2">
         <p className="text-[10px] text-slate-400 mb-1">{SIMPLE_MODE_LABELS.material[language === "ar" ? "ar" : "en"]}</p>
         {configuration.boardStock ? (
           <p className="text-xs">{MATERIAL_TYPES.find((m) => m.id === model.material)?.name[language === "ar" ? "ar" : "en"] ?? model.material}</p>
@@ -695,6 +800,16 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
             {language === "ar" ? "الأبعاد (ملم)" : "Dimensions (mm)"}
           </AccordionTrigger>
           <AccordionContent className="pb-3">            {renderDimensionFields()}
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Background (Q5) */}
+        <AccordionItem value="background" className="border rounded-lg px-3">
+          <AccordionTrigger className="text-[11px] font-semibold py-2 hover:no-underline">
+            {language === "ar" ? "الخلفية" : "Background"}
+          </AccordionTrigger>
+          <AccordionContent className="pb-3">
+            {renderBackgroundFill()}
           </AccordionContent>
         </AccordionItem>
 
