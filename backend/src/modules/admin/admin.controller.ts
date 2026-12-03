@@ -3,6 +3,15 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { sumByCurrency } from "../../utils/currency-summary";
 import { prisma } from '../../lib/prisma';
 import { NotFoundError, ValidationError } from '../../utils/errors';
+import type { AuthenticatedRequest } from '../../middleware/auth.middleware';
+import {
+  createVendorPriceTier,
+  deleteVendorPriceTier,
+  getVendorSupplierProfile,
+  replaceVendorCapabilities,
+  updateVendorPriceTier,
+  updateVendorSupplierProfile,
+} from './vendor-supplier.service';
 import { z } from 'zod';
 
 const updateVendorSchema = z.object({
@@ -151,7 +160,7 @@ export class AdminController {
         orderBy: [{ createdAt: 'desc' },{id:'desc'}],
         include: {
           user: { select: { email: true, firstName: true, lastName: true, lastLoginAt: true } },
-          _count: { select: { purchaseOrders: true, handshakes: true, productions: true, reviews: true } },
+          _count: { select: { purchaseOrders: true, handshakes: true, productions: true, reviews: true, capabilities: true, priceTiers: true } },
         },
       }),
       prisma.vendor.count({ where }),
@@ -181,6 +190,65 @@ export class AdminController {
     });
 
     return reply.send({ success: true, data: vendor });
+  }
+
+  // Batch T210m (roadmap step 1): the internal supplier profile
+  // — classification, verification status, monthly capacity,
+  // capabilities and the per-supplier price list. Maintained
+  // through vendor-supplier.service (validated, transactional,
+  // audited); these endpoints are admin-gated in admin.routes
+  // like every route here. The price list is internal: no
+  // customer- or vendor-facing surface reads it.
+
+  /** The vendor's supplier profile: fields + capabilities + price tiers. */
+  async getVendorSupplier(request: FastifyRequest, reply: FastifyReply) {
+    const vendorId = (request.params as { id: string }).id;
+    const data = await getVendorSupplierProfile(vendorId);
+    return reply.send({ success: true, data });
+  }
+
+  /** Set classification / status / monthly capacity (audited). */
+  async updateVendorSupplierProfile(request: FastifyRequest, reply: FastifyReply) {
+    const vendorId = (request.params as { id: string }).id;
+    const actor = (request as AuthenticatedRequest).user;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const data = await updateVendorSupplierProfile(actor.userId, vendorId, body);
+    return reply.send({ success: true, data });
+  }
+
+  /** Replace the vendor's capability set (audited). */
+  async replaceVendorCapabilities(request: FastifyRequest, reply: FastifyReply) {
+    const vendorId = (request.params as { id: string }).id;
+    const actor = (request as AuthenticatedRequest).user;
+    const body = (request.body ?? {}) as { capabilities?: unknown };
+    const data = await replaceVendorCapabilities(actor.userId, vendorId, body.capabilities);
+    return reply.send({ success: true, data });
+  }
+
+  /** Add one price tier to the vendor's price list (audited). */
+  async createVendorPriceTier(request: FastifyRequest, reply: FastifyReply) {
+    const vendorId = (request.params as { id: string }).id;
+    const actor = (request as AuthenticatedRequest).user;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const data = await createVendorPriceTier(actor.userId, vendorId, body);
+    return reply.send({ success: true, data });
+  }
+
+  /** Edit one price tier of this vendor (audited). */
+  async updateVendorPriceTier(request: FastifyRequest, reply: FastifyReply) {
+    const { id: vendorId, tierId } = request.params as { id: string; tierId: string };
+    const actor = (request as AuthenticatedRequest).user;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const data = await updateVendorPriceTier(actor.userId, vendorId, tierId, body);
+    return reply.send({ success: true, data });
+  }
+
+  /** Remove one price tier of this vendor (audited). */
+  async deleteVendorPriceTier(request: FastifyRequest, reply: FastifyReply) {
+    const { id: vendorId, tierId } = request.params as { id: string; tierId: string };
+    const actor = (request as AuthenticatedRequest).user;
+    const data = await deleteVendorPriceTier(actor.userId, vendorId, tierId);
+    return reply.send({ success: true, data });
   }
 
   /** QA sample review queue with order/production context, newest first. */

@@ -1,5 +1,12 @@
 import type { MoneyGroup } from "@/components/admin/money";
-import { apiGet, apiPatch } from './client'
+import { apiClient, apiDelete, apiGet, apiPatch, apiPost } from './client'
+import type {
+  VendorCapabilityRow,
+  VendorPriceTierRow,
+  VendorSupplierView,
+} from '../admin/vendor-supplier'
+
+export type { VendorCapabilityRow, VendorPriceTierRow, VendorSupplierView }
 
 /**
  * Platform operations console API (SPEC-029 Phase 4).
@@ -49,9 +56,15 @@ export interface AdminVendor {
   country: string
   isActive: boolean
   qualityRating: number
+  // Batch T210m (roadmap step 1): the internal supplier profile
+  // fields. Admin surface only — no customer-facing module
+  // carries them.
+  classification?: 'PRIMARY' | 'SECONDARY' | 'SPECIALIZED' | null
+  status?: string
+  monthlyCapacity?: number | null
   createdAt: string
   user?: { email?: string; firstName?: string | null; lastName?: string | null; lastLoginAt?: string | null } | null
-  _count?: { purchaseOrders: number; handshakes: number; productions: number; reviews: number }
+  _count?: { purchaseOrders: number; handshakes: number; productions: number; reviews: number; capabilities?: number; priceTiers?: number }
 }
 
 export interface AdminCustomer {
@@ -95,6 +108,36 @@ export const adminApi = {
 
   updateVendor: (id: string, data: { isActive?: boolean; qualityRating?: number }) =>
     apiPatch<AdminVendor>(`/admin/vendors/${id}`, data),
+
+  // Batch T210m (roadmap step 1): supplier-profile maintenance.
+  // All ADMIN-gated server-side; the price list is internal and
+  // is never exposed outside this admin module.
+  getVendorSupplier: (id: string) =>
+    apiGet<VendorSupplierView>(`/admin/vendors/${id}/supplier`),
+
+  updateVendorSupplierProfile: (
+    id: string,
+    data: { classification?: string | null; status?: string; monthlyCapacity?: number | null },
+  ) =>
+    apiPatch<{ classification: string | null; status: string; monthlyCapacity: number | null }>(
+      `/admin/vendors/${id}/supplier-profile`,
+      data,
+    ),
+
+  replaceVendorCapabilities: (id: string, capabilities: Partial<VendorCapabilityRow>[]) =>
+    apiClient<VendorCapabilityRow[]>(`/admin/vendors/${id}/capabilities`, {
+      method: 'PUT',
+      body: JSON.stringify({ capabilities }),
+    }),
+
+  createVendorPriceTier: (id: string, data: Record<string, unknown>) =>
+    apiPost<VendorPriceTierRow>(`/admin/vendors/${id}/price-tiers`, data),
+
+  updateVendorPriceTier: (id: string, tierId: string, data: Record<string, unknown>) =>
+    apiPatch<VendorPriceTierRow>(`/admin/vendors/${id}/price-tiers/${tierId}`, data),
+
+  deleteVendorPriceTier: (id: string, tierId: string) =>
+    apiDelete<{ deleted: boolean; tierId: string }>(`/admin/vendors/${id}/price-tiers/${tierId}`),
 
   getCustomers: (params?: { page?: number; limit?: number; search?: string }) => {
     const query: Record<string, string> = {}

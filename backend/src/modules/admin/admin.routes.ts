@@ -28,6 +28,41 @@ export const adminRoutes: FastifyPluginAsync = async (fastify) => {
     return adminController.updateVendor(request, reply);
   });
 
+  // Batch T210m (roadmap step 1): the internal supplier profile
+  // (classification / status / monthly capacity), the capability
+  // mapping, and the per-supplier price list. Admin-gated like
+  // every route in this file; the price list is never exposed on
+  // any customer- or vendor-facing route.
+  fastify.get('/admin/vendors/:id/supplier', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return adminController.getVendorSupplier(request, reply);
+  });
+
+  fastify.patch('/admin/vendors/:id/supplier-profile', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return adminController.updateVendorSupplierProfile(request, reply);
+  });
+
+  fastify.put('/admin/vendors/:id/capabilities', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return adminController.replaceVendorCapabilities(request, reply);
+  });
+
+  fastify.post('/admin/vendors/:id/price-tiers', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return adminController.createVendorPriceTier(request, reply);
+  });
+
+  fastify.patch('/admin/vendors/:id/price-tiers/:tierId', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return adminController.updateVendorPriceTier(request, reply);
+  });
+
+  fastify.delete('/admin/vendors/:id/price-tiers/:tierId', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return adminController.deleteVendorPriceTier(request, reply);
+  });
+
   fastify.get('/admin/customers', async (request, reply) => {
     await requireAdmin(request, reply);
     return adminController.getCustomers(request, reply);

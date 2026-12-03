@@ -13,6 +13,8 @@ import { useLanguage } from "@/providers/language-provider"
 import { useAuth } from "@/providers/auth-provider"
 import { useToast } from "@/hooks/use-toast"
 import { adminApi, type AdminVendor, type Pagination } from "@/lib/api/admin"
+import { VendorSupplierEditor } from "@/components/admin/vendor-supplier-editor"
+import { classificationLabel, statusLabel } from "@/lib/admin/vendor-supplier"
 import { Factory, CheckCircle2, Star, Loader2 } from "lucide-react"
 
 export default function AdminVendorsPage() {
@@ -28,6 +30,10 @@ export default function AdminVendorsPage() {
   const loadSeq = useRef(0)
   const [error, setError] = useState<string | null>(null)
   const [toggling, setToggling] = useState<string | null>(null)
+  // Batch T210m: the vendor whose internal supplier profile
+  // (classification / status / capacity / capabilities / price
+  // list) is open in the editor below the directory.
+  const [selectedVendor, setSelectedVendor] = useState<AdminVendor | null>(null)
 
   useEffect(() => {
     if (!authLoading && (!user || user.role !== "ADMIN")) {
@@ -150,6 +156,30 @@ export default function AdminVendorsPage() {
         />
       ),
     },
+    {
+      // Batch T210m: the internal supplier profile at a glance —
+      // classification + verification status (admin surface only).
+      header: "Supplier profile",
+      cell: (v) => (
+        <div className="text-sm">
+          <p className="text-slate-700">{classificationLabel(v.classification, language)}</p>
+          <p className="text-xs text-slate-400">
+            {statusLabel(v.status, language)}
+            {v.monthlyCapacity != null
+              ? ` · ${v.monthlyCapacity.toLocaleString()} ${language === "ar" ? "وحدة/شهر" : "units/mo"}`
+              : ""}
+          </p>
+        </div>
+      ),
+    },
+    {
+      header: "",
+      cell: (v) => (
+        <Button variant="outline" size="sm" onClick={() => setSelectedVendor(v)}>
+          {language === "ar" ? "ملف المورّد" : "Supplier profile"}
+        </Button>
+      ),
+    },
   ]
 
   return (
@@ -209,6 +239,14 @@ export default function AdminVendorsPage() {
           )}
         </CardContent>
       </Card>
+
+      {selectedVendor && (
+        <VendorSupplierEditor
+          vendor={selectedVendor}
+          onClose={() => setSelectedVendor(null)}
+          onChanged={load}
+        />
+      )}
     </div>
   )
 }

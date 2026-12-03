@@ -118,6 +118,9 @@ enum AuditAction {
   BANK_TRANSFER_DETAILS_CHANGED
   SITE_CONTACT_CHANGED
   SHIPPING_RATE_SETTING_CHANGED
+  VENDOR_SUPPLIER_PROFILE_CHANGED
+  VENDOR_CAPABILITY_CHANGED
+  VENDOR_PRICE_TIER_CHANGED
   DIELINE_UPLOADED
   DIELINE_MAP_SAVED
   DIELINE_CONFIRMED
@@ -240,6 +243,16 @@ model Customer {
   @@map("customers")
 }
 
+// Batch T210m (roadmap step 1, T205m §5.3.1): the supplier
+// classification of a production partner in the managed
+// platform model. Internal only — never a customer-facing
+// value.
+enum VendorClassification {
+  PRIMARY
+  SECONDARY
+  SPECIALIZED
+}
+
 model Vendor {
   id               String   @id @default(cuid())
   userId           String   @unique
@@ -257,17 +270,86 @@ model Vendor {
   qualityRating    Float    @default(0)
   averageLeadTime  Int? // in days
   minOrderQuantity Int? // MOQ
+  // Batch T210m (roadmap step 1): the internal supplier profile.
+  // classification is null until an admin classifies the partner;
+  // status is the verification lifecycle (pending | verified |
+  // suspended, validated in vendor-supplier.service) while
+  // isActive stays the operational switch the router reads;
+  // monthlyCapacity is units/month. All three are maintained
+  // from the admin vendors surface only — the vendor portal's
+  // profile serializer is an allowlist that does not carry them.
+  classification   VendorClassification?
+  status           String              @default("pending")
+  monthlyCapacity  Int?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   // Relations
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   purchaseOrders PurchaseOrder[]
   handshakes     Handshake[]
   productions    Production[]
   reviews        Review[]
+  capabilities   VendorCapability[]
+  priceTiers     VendorPriceTier[]
 
   @@map("vendors")
+}
+
+// Batch T210m (roadmap step 1): what a production partner can
+// make — the specialization mapping "suitable suppliers" means
+// in managed sourcing, and what the vendor router's capability
+// filter will query (roadmap step 6). A row names a catalogue
+// product (productId) and/or the catalogue's own vocabulary
+// (boxType, pricingFamily in shared/catalog/products.ts).
+// Admin-maintained only.
+model VendorCapability {
+  id            String   @id @default(cuid())
+  vendorId      String
+  productId     String?
+  boxType       String?
+  pricingFamily String? // "box" | "bag" | "label" (catalogue vocabulary)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  vendor  Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([vendorId])
+  @@index([productId])
+  @@map("vendor_capabilities")
+}
+
+// Batch T210m (roadmap step 1): one row of a partner's internal
+// price list — the agreed manufacturing cost basis for a
+// product/material over a quantity range, with the validity
+// discipline of PricingRule. INTERNAL ONLY: a supplier price is
+// never shown to a customer. This batch builds the store and
+// its admin maintenance; the pricing engine and PO costing read
+// it only in roadmap steps 5–6.
+model VendorPriceTier {
+  id            String    @id @default(cuid())
+  vendorId      String
+  productId     String?
+  materialCode  String? // → Material.code
+  minQuantity   Int
+  maxQuantity   Int? // null = open-ended
+  unitCost      Decimal   @db.Decimal(10, 2)
+  leadTimeDays  Int?
+  validFrom     DateTime  @default(now())
+  validUntil    DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  vendor   Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  product  Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  material Material? @relation(fields: [materialCode], references: [code], onDelete: SetNull)
+
+  @@index([vendorId])
+  @@index([productId])
+  @@map("vendor_price_tiers")
 }
 
 model Order {
@@ -784,6 +866,8 @@ model Material {
   lastUpdated DateTime @default(now()) @updatedAt
   metadata    Json? // Additional material properties
 
+  vendorPriceTiers VendorPriceTier[]
+
   @@map("materials")
 }
 
@@ -911,6 +995,8 @@ model Product {
   optionValues ProductOptionValue[]
   cartItems   CartItem[]
   orderItems  OrderItem[]
+  vendorCapabilities VendorCapability[]
+  vendorPriceTiers   VendorPriceTier[]
 
   @@index([subcategoryId, isActive])
   @@index([productType, isActive])
