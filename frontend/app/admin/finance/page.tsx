@@ -4,6 +4,7 @@ import { PendingTransfers } from "@/components/admin/pending-transfers";
 import { TaxSettings } from "@/components/admin/tax-settings";
 import { BankTransferSettings } from "@/components/admin/bank-transfer-settings";
 import { SiteContactSettings } from "@/components/admin/site-contact-settings";
+import { ProviderReadiness } from "@/components/admin/provider-readiness";
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -119,6 +120,7 @@ export default function AdminFinancePage() {
             <TaxSettings />
             <BankTransferSettings />
             <SiteContactSettings />
+            <ProviderReadiness />
           </div>
 
           <div className="grid lg:grid-cols-2 gap-6">

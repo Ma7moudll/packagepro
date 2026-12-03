@@ -32,4 +32,10 @@ export async function settingsRoutes(fastify: FastifyInstance) {
   fastify.get('/settings/site-contact', async (request, reply) => {
     return settingsController.getSiteContactPublic(request, reply);
   });
+
+  // Batch T207m: admin provider readiness (env presence only,
+  // variable names — never values; no write route exists).
+  fastify.get('/admin/settings/provider-readiness', async (request, reply) => {
+    return settingsController.getProviderReadiness(request, reply);
+  });
 }

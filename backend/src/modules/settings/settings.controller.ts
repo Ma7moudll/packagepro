@@ -10,6 +10,7 @@ import {
   getSiteContactSetting,
   updateSiteContactSetting,
 } from './site-contact-settings.service';
+import { getProviderReadiness } from './provider-readiness.service';
 
 // Batch T81: the admin VAT-setting endpoints. Admin-gated like
 // the payment confirm (authenticate + requireAdmin in the
@@ -70,6 +71,17 @@ export class SettingsController {
       Record<'phone' | 'email' | 'addressEn' | 'addressAr', unknown>
     >;
     const data = await updateSiteContactSetting(actor.userId, body);
+    return reply.send({ success: true, data });
+  }
+
+  // Batch T207m: the provider-readiness report, gated exactly
+  // like the reads above. Read-only: it reports env presence
+  // per provider (variable names only — the service never
+  // reads a value into the payload) and accepts no input.
+  async getProviderReadiness(request: FastifyRequest, reply: FastifyReply) {
+    await authenticate(request, reply);
+    await requireAdmin(request, reply);
+    const data = getProviderReadiness();
     return reply.send({ success: true, data });
   }
 

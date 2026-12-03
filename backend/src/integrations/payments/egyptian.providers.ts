@@ -36,7 +36,7 @@ import { getEffectiveBankTransferDetails } from '../../modules/settings/bank-tra
  *                     transfer arrives). Stubbed until the ops flow is
  *                     confirmed with the product owner.
  */
-const REQUIRED_ENV: Record<PaymentProviderKey, string[]> = {
+export const REQUIRED_ENV: Record<PaymentProviderKey, string[]> = {
   fawry: ['FAWRY_MERCHANT_CODE', 'FAWRY_SECURITY_KEY'],
   instapay: ['INSTAPAY_MERCHANT_ID', 'INSTAPAY_API_KEY'],
   vodafone_cash: ['VODAFONE_CASH_MERCHANT_ID', 'VODAFONE_CASH_API_KEY'],

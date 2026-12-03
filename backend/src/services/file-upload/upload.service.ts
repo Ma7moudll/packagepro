@@ -106,7 +106,7 @@ function extensionForUpload(mimeType: string, fileName: string): string {
 // CI) — uploads are written to disk under LOCAL_UPLOAD_DIR and served back
 // through GET /api/files/<key>.
 const LOCAL_UPLOAD_DIR = path.resolve(process.cwd(), '.data/uploads');
-const isPlaceholder = (value?: string) =>
+export const isPlaceholder = (value?: string) =>
   !value || /^(your|change[-_]?me|<|example)/i.test(value.trim());
 export function isS3Configured(): boolean {
   return (
