@@ -1,6 +1,6 @@
 "use client"
 
-import {useEffect, useState} from "react"
+import {useEffect, useRef, useState} from "react"
 import {useDesignStore} from "@/lib/editor/state/store"
 import {useLanguage} from "@/providers/language-provider"
 import {captureLiveScene, sceneRevision, type SceneImage} from "@/lib/editor/services/scene-capture"
@@ -11,6 +11,11 @@ import {Camera} from "lucide-react"
 export function MockupGallery({open:controlledOpen,onOpenChange,hideTrigger=false}:{open?:boolean;onOpenChange?:(open:boolean)=>void;hideTrigger?:boolean}={}) {
   const {language}=useLanguage()
   const ar=language==="ar"
+  // T214m: opened from the editor header via controlled state
+  // (hideTrigger), so Radix has no trigger to return focus to
+  // on close. Capture the pre-open focused element and return
+  // to it, instead of dropping focus to <body>.
+  const returnFocusRef=useRef<HTMLElement|null>(null)
   const [internalOpen,setInternalOpen]=useState(false)
   const open=controlledOpen??internalOpen
   const setOpen=(value:boolean)=>{setInternalOpen(value);onOpenChange?.(value)}
@@ -33,7 +38,7 @@ export function MockupGallery({open:controlledOpen,onOpenChange,hideTrigger=fals
   }
   return <Dialog open={open} onOpenChange={setOpen}>
     {!hideTrigger&&<DialogTrigger asChild><Button variant="outline" size="sm"><Camera className="h-4 w-4 mr-2"/>{ar?"معاينة Mockup":"Mockup Preview"}</Button></DialogTrigger>}
-    <DialogContent className="w-[calc(100%-2rem)] sm:max-w-4xl max-h-[85vh] flex flex-col p-4 sm:p-6 [&>button[data-slot=dialog-close]]:left-3 [&>button[data-slot=dialog-close]]:right-auto [&>button[data-slot=dialog-close]]:top-3 [&>button[data-slot=dialog-close]]:h-8 [&>button[data-slot=dialog-close]]:w-8 [&>button[data-slot=dialog-close]]:flex [&>button[data-slot=dialog-close]]:items-center [&>button[data-slot=dialog-close]]:justify-center">
+    <DialogContent className="w-[calc(100%-2rem)] sm:max-w-4xl max-h-[85vh] flex flex-col p-4 sm:p-6 [&>button[data-slot=dialog-close]]:left-3 [&>button[data-slot=dialog-close]]:right-auto [&>button[data-slot=dialog-close]]:top-3 [&>button[data-slot=dialog-close]]:h-8 [&>button[data-slot=dialog-close]]:w-8 [&>button[data-slot=dialog-close]]:flex [&>button[data-slot=dialog-close]]:items-center [&>button[data-slot=dialog-close]]:justify-center" onOpenAutoFocus={()=>{returnFocusRef.current=document.activeElement as HTMLElement|null}} onCloseAutoFocus={(event)=>{event.preventDefault();returnFocusRef.current?.focus()}}>
       <DialogHeader className="shrink-0"><DialogTitle className="px-10 min-h-8 leading-6">{ar?"لقطة المشهد ثلاثي الأبعاد":"3D scene capture"}</DialogTitle></DialogHeader>
       <div data-scene-body className="overflow-y-auto min-h-0 space-y-4">
         <p role="status" className="text-sm text-slate-600">{ar?"لقطة RGB محلية للعرض الحالي للصندوق البريدي، بخامته وتصميمه وإضاءته وخلفيته الرمادية الحالية. ليست ملف طباعة أو محاكاة معتمدة للخامة. المنتجات الأخرى غير مدعومة حاليًا.":"Local RGB snapshot of the current mailer view, including its material, artwork, lighting and current gray background. Not a print file or a certified material simulation. Other products are not supported yet."}</p>

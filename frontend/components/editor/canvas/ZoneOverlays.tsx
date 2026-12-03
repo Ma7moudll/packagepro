@@ -171,6 +171,7 @@ export function ZoneSettings() {
                 <span className="text-xs font-mono">{bleedSize}mm</span>
               </div>
               <Slider
+                aria-label={language === "ar" ? "حجم Bleed" : "Bleed Size"}
                 value={[bleedSize]}
                 onValueChange={([v]) => setBleedSize(v)}
                 min={1}
@@ -200,6 +201,7 @@ export function ZoneSettings() {
                 <span className="text-xs font-mono">{safeZoneSize}mm</span>
               </div>
               <Slider
+                aria-label={language === "ar" ? "حجم المنطقة الآمنة" : "Safe Zone Size"}
                 value={[safeZoneSize]}
                 onValueChange={([v]) => setSafeZoneSize(v)}
                 min={2}

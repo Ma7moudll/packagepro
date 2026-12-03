@@ -146,7 +146,7 @@ export function WallViewCanvas() {
           <h3 className="text-sm font-semibold text-slate-700">
             {language === "ar" ? "عرض الجدار" : "Wall View"}
           </h3>
-          <Button variant="ghost" size="icon" onClick={handleReset}>
+          <Button variant="ghost" size="icon" onClick={handleReset} aria-label={language === "ar" ? "إعادة ضبط العرض" : "Reset view"}>
             <RotateCcw className="h-4 w-4" />
           </Button>
         </div>
@@ -160,10 +160,11 @@ export function WallViewCanvas() {
             <span className="text-xs text-slate-500">{Math.round(zoom * 100)}%</span>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.max(0.1, z - 0.1))}>
+            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.max(0.1, z - 0.1))} aria-label={language === "ar" ? "تصغير" : "Zoom out"}>
               <ZoomOut className="h-3 w-3" />
             </Button>
             <Slider
+              aria-label={language === "ar" ? "التكبير" : "Zoom"}
               value={[zoom]}
               onValueChange={([v]) => setZoom(v)}
               min={0.1}
@@ -171,7 +172,7 @@ export function WallViewCanvas() {
               step={0.05}
               className="flex-1"
             />
-            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.min(1, z + 0.1))}>
+            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.min(1, z + 0.1))} aria-label={language === "ar" ? "تكبير" : "Zoom in"}>
               <ZoomIn className="h-3 w-3" />
             </Button>
           </div>

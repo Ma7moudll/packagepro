@@ -108,6 +108,8 @@ export function EditorBottomBar() {
                   "h-7 w-7 rounded-md",
                   viewMode === "2d" && "bg-white shadow-sm"
                 )}
+                aria-label="2D"
+                aria-pressed={viewMode === "2d"}
                 onClick={() => setViewMode("2d")}
               >
                 <Square className="h-3.5 w-3.5" />
@@ -125,6 +127,8 @@ export function EditorBottomBar() {
                   "h-7 w-7 rounded-md",
                   viewMode === "3d" && "bg-white shadow-sm"
                 )}
+                aria-label="3D"
+                aria-pressed={viewMode === "3d"}
                 onClick={() => setViewMode("3d")}
               >
                 <Box className="h-3.5 w-3.5" />
@@ -142,6 +146,8 @@ export function EditorBottomBar() {
                   "h-7 w-7 rounded-md",
                   viewMode === "dieline" && "bg-white shadow-sm"
                 )}
+                aria-label={language === "ar" ? "مخطط" : "Dieline"}
+                aria-pressed={viewMode === "dieline"}
                 onClick={() => setViewMode("dieline")}
               >
                 <LayoutPanelLeft className="h-3.5 w-3.5" />
@@ -159,6 +165,8 @@ export function EditorBottomBar() {
                   "h-7 w-7 rounded-md",
                   viewMode === "wall" && "bg-white shadow-sm"
                 )}
+                aria-label={language === "ar" ? "جدار" : "Wall"}
+                aria-pressed={viewMode === "wall"}
                 onClick={() => setViewMode("wall")}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -207,6 +215,9 @@ export function EditorBottomBar() {
               
               <div className="w-16 hidden md:block">
                 <Slider
+                  aria-label={boxOpenState > 0.5
+                    ? (language === "ar" ? "إغلاق العبوة" : "Close package")
+                    : (language === "ar" ? "فتح العبوة" : "Open package")}
                   value={[boxOpenState * 100]}
                   onValueChange={([v]) => setBoxOpenState(v / 100)}
                   min={0}
@@ -230,6 +241,7 @@ export function EditorBottomBar() {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md hover:bg-white"
+                aria-label={language === "ar" ? "يسار" : "Left"}
                 onClick={() => handleAlign("left")}
                 disabled={!hasSelection}
               >
@@ -245,6 +257,7 @@ export function EditorBottomBar() {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md hover:bg-white"
+                aria-label={language === "ar" ? "وسط" : "Center"}
                 onClick={() => handleAlign("center")}
                 disabled={!hasSelection}
               >
@@ -260,6 +273,7 @@ export function EditorBottomBar() {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md hover:bg-white"
+                aria-label={language === "ar" ? "يمين" : "Right"}
                 onClick={() => handleAlign("right")}
                 disabled={!hasSelection}
               >
@@ -277,6 +291,7 @@ export function EditorBottomBar() {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md hover:bg-white"
+                aria-label={language === "ar" ? "أعلى" : "Top"}
                 onClick={() => handleAlign("top")}
                 disabled={!hasSelection}
               >
@@ -292,6 +307,7 @@ export function EditorBottomBar() {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md hover:bg-white"
+                aria-label={language === "ar" ? "وسط عمودي" : "Middle"}
                 onClick={() => handleAlign("middle")}
                 disabled={!hasSelection}
               >
@@ -307,6 +323,7 @@ export function EditorBottomBar() {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md hover:bg-white"
+                aria-label={language === "ar" ? "أسفل" : "Bottom"}
                 onClick={() => handleAlign("bottom")}
                 disabled={!hasSelection}
               >
@@ -382,6 +399,7 @@ export function EditorBottomBar() {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md hover:bg-white"
+                aria-label={language === "ar" ? "نسخ" : "Duplicate"}
                 onClick={handleDuplicate}
                 disabled={!hasSelection}
               >
@@ -402,6 +420,9 @@ export function EditorBottomBar() {
                   "h-7 w-7 rounded-md",
                   isLocked ? "bg-amber-100 text-amber-600" : "hover:bg-white"
                 )}
+                aria-label={isLocked
+                  ? (language === "ar" ? "فك القفل" : "Unlock")
+                  : (language === "ar" ? "قفل" : "Lock")}
                 onClick={handleLock}
                 disabled={!hasSelection}
               >
@@ -423,6 +444,7 @@ export function EditorBottomBar() {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 rounded-md hover:bg-red-50 hover:text-red-500"
+                aria-label={language === "ar" ? "حذف" : "Delete"}
                 onClick={handleDelete}
                 disabled={!hasSelection}
               >

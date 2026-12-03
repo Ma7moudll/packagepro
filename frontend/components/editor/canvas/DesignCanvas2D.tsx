@@ -933,23 +933,23 @@ export function DesignCanvas2D() {
       {/* 2D Canvas Toolbar */}
       <div className="relative z-10 w-full min-w-0 shrink-0 p-2">
         <div className="flex max-w-full min-w-0 items-center gap-2 overflow-x-auto bg-white/95 backdrop-blur-sm rounded-lg border p-2 [&>button]:shrink-0">
-          <Button size="sm" variant="outline" onClick={() => handleZoom(0.1)}>
+          <Button size="sm" variant="outline" onClick={() => handleZoom(0.1)} aria-label={language === "ar" ? "تكبير" : "Zoom in"}>
             <ZoomIn className="h-4 w-4" />
           </Button>
-          <Button size="sm" variant="outline" onClick={() => handleZoom(-0.1)}>
+          <Button size="sm" variant="outline" onClick={() => handleZoom(-0.1)} aria-label={language === "ar" ? "تصغير" : "Zoom out"}>
             <ZoomOut className="h-4 w-4" />
           </Button>
-          <Button size="sm" variant="outline" onClick={resetCamera}>
+          <Button size="sm" variant="outline" onClick={resetCamera} aria-label={language === "ar" ? "إعادة ضبط العرض" : "Reset view"}>
             <RotateCcw className="h-4 w-4" />
           </Button>
-          <Button size="sm" variant={gridVisible ? "default" : "outline"} onClick={toggleGrid} title={language === "ar" ? "الشبكة" : "Grid"}>
+          <Button size="sm" variant={gridVisible ? "default" : "outline"} onClick={toggleGrid} title={language === "ar" ? "الشبكة" : "Grid"} aria-label={language === "ar" ? "الشبكة" : "Grid"}>
             <Grid className="h-4 w-4" />
           </Button>
-          <Button size="sm" variant={guidesVisible ? "default" : "outline"} onClick={toggleGuides} title={language === "ar" ? "المحاذاة الذكية" : "Smart Guides"}>
+          <Button size="sm" variant={guidesVisible ? "default" : "outline"} onClick={toggleGuides} title={language === "ar" ? "المحاذاة الذكية" : "Smart Guides"} aria-label={language === "ar" ? "المحاذاة الذكية" : "Smart Guides"}>
             <Magnet className="h-4 w-4" />
           </Button>
           <ZoneSettings />
-          <Button size="sm" variant="outline" onClick={exportDesign} title={language === "ar" ? "تنزيل الوجه الحالي (مرجع PNG)" : "Download current face (PNG reference)"}>
+          <Button size="sm" variant="outline" onClick={exportDesign} title={language === "ar" ? "تنزيل الوجه الحالي (مرجع PNG)" : "Download current face (PNG reference)"} aria-label={language === "ar" ? "تنزيل الوجه الحالي (مرجع PNG)" : "Download current face (PNG reference)"}>
             <Download className="h-4 w-4" />
           </Button>
 

@@ -195,13 +195,13 @@ export function M7DielineFallback() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => handleZoom(-0.1)}>
+          <Button variant="outline" size="sm" onClick={() => handleZoom(-0.1)} aria-label={language === "ar" ? "تصغير" : "Zoom out"}>
             <ZoomOut className="h-4 w-4" />
           </Button>
           <span className="text-xs text-slate-600 w-12 text-center">
             {Math.round(zoom * 100)}%
           </span>
-          <Button variant="outline" size="sm" onClick={() => handleZoom(0.1)}>
+          <Button variant="outline" size="sm" onClick={() => handleZoom(0.1)} aria-label={language === "ar" ? "تكبير" : "Zoom in"}>
             <ZoomIn className="h-4 w-4" />
           </Button>
           <div className="w-px h-6 bg-slate-200 mx-1" />

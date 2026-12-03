@@ -143,6 +143,7 @@ export function Footer() {
               <h4 className="font-medium">{footerText("newsletter", language)}</h4>
               <div className="flex gap-2">
                 <Input
+                  aria-label={footerText("emailPlaceholder", language)}
                   placeholder={footerText("emailPlaceholder", language)}
                   className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400"
                 />

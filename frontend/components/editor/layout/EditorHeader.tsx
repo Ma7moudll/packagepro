@@ -211,6 +211,9 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8 rounded-md text-slate-400 hover:text-slate-700"
+                  aria-label={leftSidebarOpen
+                    ? (language === "ar" ? "إخفاء الشريط الجانبي" : "Hide Sidebar")
+                    : (language === "ar" ? "إظهار الشريط الجانبي" : "Show Sidebar")}
                   onClick={() => setLeftSidebarOpen(!leftSidebarOpen)}
                 >
                   {leftSidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
@@ -230,6 +233,9 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
                   size="icon"
                   className="h-8 w-8 rounded-md text-slate-400 hover:text-slate-700"
                   data-toggle-properties
+                  aria-label={rightSidebarOpen
+                    ? (language === "ar" ? "إخفاء الخصائص" : "Hide Properties")
+                    : (language === "ar" ? "إظهار الخصائص" : "Show Properties")}
                   onClick={onPropertiesToggle ?? (() => setRightSidebarOpen(!rightSidebarOpen))}
                 >
                   {rightSidebarOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
@@ -325,6 +331,7 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8 rounded-md"
+                  aria-label={language === "ar" ? "تراجع (Ctrl+Z)" : "Undo (Ctrl+Z)"}
                   onClick={undo}
                   disabled={!canUndo}
                 >
@@ -342,6 +349,7 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8 rounded-md"
+                  aria-label={language === "ar" ? "إعادة (Ctrl+Y)" : "Redo (Ctrl+Y)"}
                   onClick={redo}
                   disabled={!canRedo}
                 >
@@ -460,16 +468,17 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
           {/* Close */}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Link href="/">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 rounded-lg hover:bg-red-50 hover:text-red-500"
-                  aria-label={language === "ar" ? "إغلاق المحرر" : "Close Editor"}
-                >
+              <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-lg hover:bg-red-50 hover:text-red-500"
+                aria-label={language === "ar" ? "إغلاق المحرر" : "Close Editor"}
+              >
+                <Link href="/">
                   <X className="h-4 w-4" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">
               {language === "ar" ? "إغلاق المحرر" : "Close Editor"}
