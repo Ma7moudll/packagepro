@@ -1,10 +1,11 @@
 "use client"
 
 import { useDesignStore } from "@/lib/editor/state/store"
+import { applyPatternToWholeBox } from "@/lib/editor/pattern-whole-box"
 import { useLanguage } from "@/providers/language-provider"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Search, Grid2X2 } from "lucide-react"
+import { Search, Grid2X2, Box } from "lucide-react"
 import { useState } from "react"
 
 const SVG_PATTERNS: Record<string, string> = {
@@ -36,26 +37,40 @@ const PATTERN_CATEGORIES = [
   }
 ]
 
+// The one layer template both pattern actions build from, so the
+// whole-box application can never drift from the single-face
+// placement's settings.
+function patternTemplate(name: string) {
+  return {
+    type: "image" as const,
+    name: `${name} Pattern`,
+    visible: true,
+    locked: false,
+    opacity: 0.15,
+    blendMode: "multiply" as const,
+    rotation: 0,
+    scale: { x: 10, y: 10 }, // Scale up to cover most of the face
+    imageProperties: { src: SVG_PATTERNS[name] },
+  }
+}
+
 export function PatternsPanel() {
   const { language } = useLanguage()
   const [search, setSearch] = useState("")
   const addLayer = useDesignStore((s) => s.addLayer)
+  const applyCoreState = useDesignStore((s) => s.applyCoreState)
   const selectedFace = useDesignStore((s) => s.ui.selectedFace)
 
+  // Default (unchanged): the tile places the pattern on the
+  // currently selected face only.
   const applyPattern = (name: string) => {
-    const src = SVG_PATTERNS[name]
-    addLayer({
-      type: "image",
-      name: `${name} Pattern`,
-      visible: true,
-      locked: false,
-      opacity: 0.15,
-      blendMode: "multiply",
-      rotation: 0,
-      scale: { x: 10, y: 10 }, // Scale up to cover most of the face
-      faceId: selectedFace,
-      imageProperties: { src }
-    })
+    addLayer({ ...patternTemplate(name), faceId: selectedFace })
+  }
+
+  // T218m addition: the tile's corner action applies the same
+  // pattern to every face the model enumerates, in one commit.
+  const applyPatternToBox = (name: string) => {
+    applyCoreState((core) => applyPatternToWholeBox(core, patternTemplate(name)))
   }
 
   const filteredCategories = PATTERN_CATEGORIES.map(cat => ({
@@ -91,17 +106,28 @@ export function PatternsPanel() {
               </h4>
               <div className="grid grid-cols-2 gap-3">
                 {category.patterns.map((pattern) => (
-                  <button
+                  <div
                     key={pattern}
-                    onClick={() => applyPattern(pattern)}
-                    className="group relative aspect-square bg-slate-50 rounded-2xl border border-slate-100 hover:border-slate-900 hover:shadow-2xl hover:shadow-slate-200 transition-all overflow-hidden flex flex-col items-center justify-center p-2"
+                    className="group relative aspect-square bg-slate-50 rounded-2xl border border-slate-100 hover:border-slate-900 hover:shadow-2xl hover:shadow-slate-200 transition-all overflow-hidden"
                   >
-                    <div className="absolute inset-0 opacity-10 group-hover:opacity-20 transition-opacity" style={{ backgroundImage: `url(${SVG_PATTERNS[pattern]})`, backgroundSize: '20px' }} />
-                    <Grid2X2 className="w-5 h-5 text-slate-300 group-hover:text-slate-900 mb-2 transition-colors relative z-10" />
-                    <span className="text-[10px] font-bold text-slate-600 relative z-10">
-                      {pattern}
-                    </span>
-                  </button>
+                    <button
+                      onClick={() => applyPattern(pattern)}
+                      className="absolute inset-0 flex flex-col items-center justify-center p-2"
+                    >
+                      <div className="absolute inset-0 opacity-10 group-hover:opacity-20 transition-opacity" style={{ backgroundImage: `url(${SVG_PATTERNS[pattern]})`, backgroundSize: '20px' }} />
+                      <Grid2X2 className="w-5 h-5 text-slate-300 group-hover:text-slate-900 mb-2 transition-colors relative z-10" />
+                      <span className="text-[10px] font-bold text-slate-600 relative z-10">
+                        {pattern}
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => applyPatternToBox(pattern)}
+                      className="absolute right-1.5 top-1.5 z-20 flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 transition-colors hover:border-slate-900 hover:text-slate-900"
+                    >
+                      <Box className="w-3 h-3" />
+                      {language === "ar" ? "الكل" : "All"}
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
