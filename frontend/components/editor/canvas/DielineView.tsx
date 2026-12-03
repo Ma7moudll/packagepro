@@ -435,7 +435,7 @@ export function DielineView({
       </div>
 
       {/* Legend */}
-      <div className="flex items-center justify-center gap-5 px-4 py-2 bg-white border-t">
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-4 py-2 bg-white border-t">
         <LegendItem
           swatch={<div className="w-8 h-0.5 bg-slate-800" />}
           label={language === "ar" ? "خط القطع" : "Cut"}

@@ -402,7 +402,7 @@ export function TemplateLibrary() {
                 </button>
               </DialogTrigger>
 
-              <DialogContent className="max-w-lg">
+              <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
                 <DialogHeader>
                   <DialogTitle>
                     {language === "ar" ? template.name.ar : template.name.en}

@@ -78,7 +78,7 @@ function ExportDialogInner() {
           {language === "ar" ? "تصدير" : "Export"}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" data-preview-export-dialog>
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg max-h-[90vh] overflow-y-auto" data-preview-export-dialog>
         <DialogHeader>
           <DialogTitle>{language === "ar" ? "تصدير التصميم" : "Export Design"}</DialogTitle>
         </DialogHeader>

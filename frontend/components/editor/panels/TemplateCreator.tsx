@@ -73,7 +73,7 @@ export function TemplateCreator() {
           {language === "ar" ? "حفظ كقالب" : "Save as Template"}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {language === "ar" ? "إنشاء قالب جديد" : "Create New Template"}

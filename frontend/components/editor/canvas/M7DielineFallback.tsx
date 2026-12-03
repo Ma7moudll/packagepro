@@ -288,7 +288,7 @@ export function M7DielineFallback() {
       </div>
 
       {/* Legend */}
-      <div className="flex items-center justify-center gap-6 px-4 py-2 bg-white border-t">
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 px-4 py-2 bg-white border-t">
         <div className="flex items-center gap-2">
           <div className="w-8 h-0.5 border-t-2 border-dashed border-slate-400" />
           <span className="text-xs text-slate-600">
