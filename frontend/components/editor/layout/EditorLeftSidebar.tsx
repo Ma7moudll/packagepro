@@ -93,10 +93,10 @@ export function EditorLeftSidebar() {
           })
         }}
       >
-        <div className="w-8 h-8 rounded bg-slate-100 flex items-center justify-center mr-3">
+        <div className="w-8 h-8 rounded bg-slate-100 flex items-center justify-center me-3">
           <span className="text-lg font-black">H</span>
         </div>
-        <div className="text-left">
+        <div className="text-start">
           <div className="text-sm font-semibold">{language === "ar" ? "عنوان" : "Heading"}</div>
           <div className="text-[10px] text-slate-400">{language === "ar" ? "نص كبير" : "Large bold"}</div>
         </div>
@@ -122,7 +122,7 @@ export function EditorLeftSidebar() {
           })
         }}
       >
-        <div className="w-6 h-6 rounded bg-slate-50 flex items-center justify-center mr-3">
+        <div className="w-6 h-6 rounded bg-slate-50 flex items-center justify-center me-3">
           <span className="text-sm font-semibold">S</span>
         </div>
         <span className="text-sm">{language === "ar" ? "عنوان فرعي" : "Subheading"}</span>
@@ -148,7 +148,7 @@ export function EditorLeftSidebar() {
           })
         }}
       >
-        <div className="w-5 h-5 rounded bg-slate-50 flex items-center justify-center mr-3">
+        <div className="w-5 h-5 rounded bg-slate-50 flex items-center justify-center me-3">
           <span className="text-xs">Aa</span>
         </div>
         <span className="text-xs">{language === "ar" ? "نص عادي" : "Body text"}</span>
@@ -235,7 +235,7 @@ export function EditorLeftSidebar() {
               {simpleMode ? (
                 renderTextPanel()
               ) : (
-                <Tabs defaultValue="basic" className="w-full">
+                <Tabs defaultValue="basic" className="w-full" dir={isRTL ? "rtl" : "ltr"}>
                 <TabsList className="w-full h-8 mb-2">
                   <TabsTrigger value="basic" className="flex-1 text-[10px]">
                     {language === "ar" ? "أساسي" : "Basic"}
@@ -267,7 +267,7 @@ export function EditorLeftSidebar() {
               {simpleMode ? (
                 renderShapesPanel()
               ) : (
-                <Tabs defaultValue="basic" className="w-full">
+                <Tabs defaultValue="basic" className="w-full" dir={isRTL ? "rtl" : "ltr"}>
                 <TabsList className="w-full h-8 mb-2">
                   <TabsTrigger value="basic" className="flex-1 text-[10px]">
                     {language === "ar" ? "أساسي" : "Basic"}

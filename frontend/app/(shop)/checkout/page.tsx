@@ -498,7 +498,7 @@ export default function CheckoutPage() {
                       {language === "ar"
                         ? "المتابعة للدفع"
                         : "Continue to Payment"}
-                      <ArrowRight className="h-4 w-4 ml-2" />
+                      <ArrowRight className="h-4 w-4 ms-2 rtl:-scale-x-100" />
                     </Button>
                   </form>
                 </CardContent>
@@ -594,7 +594,7 @@ export default function CheckoutPage() {
                     onClick={() => setStep("shipping")}
                     className="w-full"
                   >
-                    <ArrowLeft className="h-4 w-4 mr-2" />
+                    <ArrowLeft className="h-4 w-4 me-2 rtl:-scale-x-100" />
                     {language === "ar" ? "العودة للشحن" : "Back to shipping"}
                   </Button>
                 </CardContent>

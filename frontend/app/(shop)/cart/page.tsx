@@ -304,13 +304,13 @@ export default function CartPage() {
                 {unavailableCartLines(cart?.items).length > 0 ? (
                   <Button className="w-full" size="lg" disabled>
                     {language === "ar" ? "إتمام الطلب" : "Proceed to Checkout"}
-                    <ArrowRight className="h-4 w-4 mr-2" />
+                    <ArrowRight className="h-4 w-4 me-2 rtl:-scale-x-100" />
                   </Button>
                 ) : (
                 <Link href="/checkout">
                   <Button className="w-full" size="lg">
                     {language === "ar" ? "إتمام الطلب" : "Proceed to Checkout"}
-                    <ArrowRight className="h-4 w-4 mr-2" />
+                    <ArrowRight className="h-4 w-4 me-2 rtl:-scale-x-100" />
                   </Button>
                 </Link>
                 )}

@@ -141,14 +141,14 @@ export default function ProductsPage() {
       <div className="mx-auto max-w-7xl px-4 py-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="relative w-full md:max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               data-testid="product-search"
               aria-label={s("searchLabel")}
               placeholder={s("searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
 
@@ -288,7 +288,7 @@ export default function ProductsPage() {
                         onClick={() => router.push(`/products/${p.slug}`)}
                       >
                         {quoteRequired ? s("requestQuote") : s("configure")}
-                        <ArrowRight className="ml-2 h-4 w-4" />
+                        <ArrowRight className="ms-2 h-4 w-4 rtl:-scale-x-100" />
                       </Button>
                     </div>
                   </div>

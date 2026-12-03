@@ -363,8 +363,8 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
               every handler is unchanged. */}
           {!simpleMode && (
           <div className="hidden xl:flex items-center gap-2">
-            <Button variant="outline" size="sm" className="h-8" onClick={() => setMockupOpen(true)}><Camera className="h-4 w-4 mr-2" />{language === "ar" ? "معاينة النموذج" : "Mockup Preview"}</Button>
-            <Button variant="outline" size="sm" className="h-8" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4 mr-2" />{language === "ar" ? "مشاركة" : "Share"}</Button>
+            <Button variant="outline" size="sm" className="h-8" onClick={() => setMockupOpen(true)}><Camera className="h-4 w-4 me-2" />{language === "ar" ? "معاينة النموذج" : "Mockup Preview"}</Button>
+            <Button variant="outline" size="sm" className="h-8" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4 me-2" />{language === "ar" ? "مشاركة" : "Share"}</Button>
           </div>
 
           )}
@@ -385,15 +385,15 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setMockupOpen(true)}>
-                  <Camera className="h-4 w-4 mr-2" />
+                  <Camera className="h-4 w-4 me-2" />
                   {language === "ar" ? "معاينة النموذج" : "Mockup Preview"}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setShareOpen(true)}>
-                  <Share2 className="h-4 w-4 mr-2" />
+                  <Share2 className="h-4 w-4 me-2" />
                   {language === "ar" ? "مشاركة" : "Share"}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setShowTutorial(true)}>
-                  <HelpCircle className="h-4 w-4 mr-2" />
+                  <HelpCircle className="h-4 w-4 me-2" />
                   {language === "ar" ? "دليل الاستخدام" : "Tutorial"}
                 </DropdownMenuItem>
               </DropdownMenuContent>

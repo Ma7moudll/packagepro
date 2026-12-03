@@ -82,18 +82,18 @@ export function EditorShell({ headerExtra, center, onSessionSaved }: EditorShell
                   <DialogContent className="max-h-[80dvh] overflow-y-auto">
                     <DialogHeader>
                       <DialogTitle className="pr-8">Unsupported artwork</DialogTitle>
-                      <DialogDescription className="break-words text-left leading-relaxed">{unsupportedArtworkNotice}</DialogDescription>
+                      <DialogDescription className="break-words text-start leading-relaxed">{unsupportedArtworkNotice}</DialogDescription>
                     </DialogHeader>
                     {recoveryWarning&&<div data-ziplock-recovery dir={contentDirection} className="space-y-3 text-sm">
                       <p>{language==='ar'?'الطبقات محفوظة على أسطح غير ممثلة. يمكنك تحديد طبقة في الخصائص أو تأكيد حذفها. التراجع يعيد الطبقة وحظر الإخراج.':'These saved layers are on surfaces not shown by this preview. Select a layer in Properties or confirm deletion. Undo restores the layer and output block.'}</p>
                       {recoveryLayers.map(layer=><div key={layer.id} data-recovery-layer={layer.id} className="rounded border p-2 space-y-2 break-words">
                         <p>{layer.name||layer.id} ({String(layer.faceId)})</p>
-                        <button type="button" className="underline mr-3" onClick={()=>{useDesignStore.getState().setSelectedLayers([layer.id]);setRightPanelTouched(true);useDesignStore.getState().setRightSidebarOpen(true);setNoticeExpanded(false)}}>{language==='ar'?'تحديد في الخصائص':'Select in Properties'}</button>
+                        <button type="button" className="underline me-3" onClick={()=>{useDesignStore.getState().setSelectedLayers([layer.id]);setRightPanelTouched(true);useDesignStore.getState().setRightSidebarOpen(true);setNoticeExpanded(false)}}>{language==='ar'?'تحديد في الخصائص':'Select in Properties'}</button>
                         <button type="button" disabled={layer.locked} className="underline text-red-700 disabled:opacity-50" onClick={()=>{if(!layer.locked)setDeleteCandidate(layer.id)}}>{language==='ar'?'حذف الطبقة':'Delete layer'}</button>
-                        {layer.locked&&<button type="button" className="underline ml-3" onClick={()=>{useDesignStore.getState().updateLayer(layer.id,l=>({...l,locked:false}));setDeleteCandidate(null)}}>{language==='ar'?'إلغاء قفل الطبقة':'Unlock layer'}</button>}
+                        {layer.locked&&<button type="button" className="underline ms-3" onClick={()=>{useDesignStore.getState().updateLayer(layer.id,l=>({...l,locked:false}));setDeleteCandidate(null)}}>{language==='ar'?'إلغاء قفل الطبقة':'Unlock layer'}</button>}
                         {deleteCandidate===layer.id&&!layer.locked&&<div role="group" aria-label={language==='ar'?'تأكيد حذف الطبقة':'Confirm layer deletion'}>
                           <p>{language==='ar'?'حذف هذه الطبقة المحفوظة؟ يمكنك التراجع بعد الحذف.':'Delete this saved layer? You can Undo after deletion.'}</p>
-                          <button type="button" className="underline mr-3" onClick={()=>{if(!useDesignStore.getState().layers.find(l=>l.id===layer.id)?.locked)useDesignStore.getState().removeLayer(layer.id);setDeleteCandidate(null)}}>{language==='ar'?'تأكيد الحذف':'Confirm delete'}</button>
+                          <button type="button" className="underline me-3" onClick={()=>{if(!useDesignStore.getState().layers.find(l=>l.id===layer.id)?.locked)useDesignStore.getState().removeLayer(layer.id);setDeleteCandidate(null)}}>{language==='ar'?'تأكيد الحذف':'Confirm delete'}</button>
                           <button type="button" className="underline" onClick={()=>setDeleteCandidate(null)}>{language==='ar'?'إلغاء':'Cancel'}</button>
                         </div>}
                       </div>)}

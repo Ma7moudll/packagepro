@@ -291,7 +291,7 @@ export default function HomePage() {
                   >
                     <Link href={`/products?category=${category.categoryKey}`}>
                       {language === "ar" ? "تصفح المنتجات" : "Browse Products"}
-                      <ArrowRight className="w-4 h-4 mr-2" />
+                      <ArrowRight className="w-4 h-4 me-2 rtl:-scale-x-100" />
                     </Link>
                   </Button>
                 </CardContent>
@@ -399,7 +399,7 @@ export default function HomePage() {
             <Button asChild size="lg" className="bg-green-600 hover:bg-green-700 max-w-full whitespace-normal h-auto min-h-10 text-center">
               <Link href="/products">
                 {language === "ar" ? "تصفح المنتجات" : "Browse Products"}
-                <ArrowRight className="w-5 h-5 mr-2" />
+                <ArrowRight className="w-5 h-5 me-2 rtl:-scale-x-100" />
               </Link>
             </Button>
           </div>
@@ -495,7 +495,7 @@ export default function HomePage() {
             <Button asChild size="lg" variant="secondary" className="text-emerald-600">
               <Link href="/products">
                 {language === "ar" ? "تصفح المنتجات" : "Browse Products"}
-                <ArrowRight className="w-5 h-5 mr-2" />
+                <ArrowRight className="w-5 h-5 me-2 rtl:-scale-x-100" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="border-white text-white hover:bg-white/10">

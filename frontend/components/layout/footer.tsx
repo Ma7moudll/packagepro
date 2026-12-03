@@ -41,12 +41,12 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Company Info */}
           <div className="space-y-4">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-2">
               <Package className="h-8 w-8 text-emerald-400" />
               <span className="text-2xl font-bold">PackagePro</span>
             </div>
             <p className="text-slate-300">{footerText("tagline", language)}</p>
-            <div className="flex space-x-4">
+            <div className="flex gap-4">
               <Button variant="ghost" size="sm" className="text-slate-300 hover:text-white">
                 <MessageCircle className="h-5 w-5" />
               </Button>
@@ -117,19 +117,19 @@ export function Footer() {
                 <h3 className="text-lg font-semibold">{footerText("contactInfo", language)}</h3>
                 <div className="space-y-3">
                   {contact.phone && (
-                    <div className="flex items-center space-x-3">
+                    <div className="flex items-center gap-3">
                       <Phone className="h-5 w-5 text-emerald-400" />
                       <span className="text-slate-300" dir="ltr">{contact.phone}</span>
                     </div>
                   )}
                   {contact.email && (
-                    <div className="flex items-center space-x-3">
+                    <div className="flex items-center gap-3">
                       <Mail className="h-5 w-5 text-emerald-400" />
                       <span className="text-slate-300">{contact.email}</span>
                     </div>
                   )}
                   {contact.address && (
-                    <div className="flex items-center space-x-3">
+                    <div className="flex items-center gap-3">
                       <MapPin className="h-5 w-5 text-emerald-400" />
                       <span className="text-slate-300">{contact.address}</span>
                     </div>
@@ -141,7 +141,7 @@ export function Footer() {
             {/* Newsletter */}
             <div className="space-y-2">
               <h4 className="font-medium">{footerText("newsletter", language)}</h4>
-              <div className="flex space-x-2">
+              <div className="flex gap-2">
                 <Input
                   placeholder={footerText("emailPlaceholder", language)}
                   className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400"
