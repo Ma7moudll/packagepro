@@ -83,8 +83,8 @@ export function RequestQuoteAction({
   if (phase === "sent") {
     return (
       <div className="space-y-2" data-testid="request-quote-sent" role="status">
-        <p className="flex items-center gap-2 text-sm text-emerald-700">
-          <CheckCircle2 className="h-4 w-4" />
+        <p className="flex items-start gap-2 text-sm text-emerald-700">
+          <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
           {t(
             "Request sent. We review the configuration and send one quote — no price is shown until then.",
             "تم إرسال الطلب. نراجع المواصفات ونرسل عرض سعر واحدًا — لا يظهر أي سعر قبل ذلك.",
@@ -99,11 +99,11 @@ export function RequestQuoteAction({
 
   return (
     <div className="space-y-2" data-testid="request-quote-action">
-      <Button onClick={submit} disabled={phase === "sending"} size="sm" className="bg-slate-900 hover:bg-slate-800">
+      <Button onClick={submit} disabled={phase === "sending"} size="sm" className="w-full h-auto py-2 whitespace-normal text-center leading-snug bg-slate-900 hover:bg-slate-800">
         {phase === "sending" ? (
-          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          <Loader2 className="h-4 w-4 mr-2 shrink-0 animate-spin" />
         ) : (
-          <FileText className="h-4 w-4 mr-2" />
+          <FileText className="h-4 w-4 mr-2 shrink-0" />
         )}
         {phase === "sending"
           ? t("Sending request…", "جارٍ إرسال الطلب…")
