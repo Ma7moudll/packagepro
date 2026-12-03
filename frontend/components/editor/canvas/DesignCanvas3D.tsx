@@ -8,7 +8,6 @@ import { Canvas, useThree, useFrame } from "@react-three/fiber"
 import { useState, useEffect, useCallback, useRef, useMemo, Suspense, useSyncExternalStore } from "react"
 import {
   cancelPlacement,
-  enterFaceView,
   getPendingPlacement,
   placePendingOnFace,
   subscribePlacement,
@@ -51,6 +50,115 @@ function CartonAppearanceCaption() {
   )
 }
 
+// Loading fallback
+function LoadingBox() {
+  return (
+    <mesh>
+      <boxGeometry args={[1, 0.5, 0.8]} />
+      <meshStandardMaterial color="#e0d0c0" wireframe />
+    </mesh>
+  )
+}
+
+/**
+ * M7-D: resolves a raycast intersection to a stable Face ID via the explicit
+ * `mesh.userData.faceId` metadata attached to every printable surface in
+ * BoxModels. The id must come from the ProductStructure face list (model.faces);
+ * anything else (decorative meshes, ground, shadows) is ignored.
+ */
+function useFaceValidity() {
+  return useCallback((faceId: string): boolean => {
+    const faces = useDesignStore.getState().model.faces
+    if (faces.some((f) => f.id === faceId)) return true
+    // `inside_*` faces map to their outer ProductStructure sibling.
+    return faces.some((f) => f.id === faceId.replace("inside_", ""))
+  }, [])
+}
+
+/**
+ * M7-D: selection highlight — dims every printable mesh belonging to the
+ * currently selected face by swapping in a cloned (emissive) material. The
+ * clone is reverted when the selection changes or the component/effect re-runs,
+ * so shared fallback materials are never mutated across faces.
+ */
+function FaceHighlight({ selectedFace, color = "#1d4ed8" }: { selectedFace: FaceId; color?: string }) {
+  const { scene } = useThree()
+  const model = useDesignStore((s) => s.model)
+  const layers = useDesignStore((s) => s.layers)
+
+  useEffect(() => {
+    // Outline the selected face instead of tinting it: an amber emissive
+    // clone repainted the whole face tan and masked the real board color.
+    const attached: Array<{ mesh: THREE.Mesh; line: THREE.LineSegments }> = []
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      const fid = (mesh.userData as any)?.faceId
+      const inner = (mesh.userData as any)?.insideFaceId
+      if ((!fid || fid !== selectedFace) && inner !== selectedFace) return
+      const line = new THREE.LineSegments(
+        new THREE.EdgesGeometry(mesh.geometry, 30),
+        new THREE.LineBasicMaterial({ color })
+      )
+      ;(line as any).__m7dFaceOutline = true
+      mesh.add(line)
+      attached.push({ mesh, line })
+    })
+    return () => {
+      attached.forEach(({ mesh, line }) => {
+        mesh.remove(line)
+        line.geometry.dispose()
+        ;(line.material as THREE.Material).dispose()
+      })
+    }
+  }, [scene, selectedFace, color, model, layers])
+
+  return null
+}
+
+/**
+ * M7-D: gentle continuous rotation of the physical model (standard packaging
+ * preview behaviour). Exposes a small harness (`__editorSpinBox`) so E2E tests
+ * can pin the box to a fixed azimuth; picking itself always uses the real
+ * raycaster — this only turns the model like a user turntable.
+ */
+const spinConfig = {
+  active: true,
+  speed: 0.5,
+  yOverride: null as number | null,
+}
+
+function SpinBox({ children }: { children: React.ReactNode }) {
+  const groupRef = useRef<THREE.Group>(null)
+  useFrame((_, delta) => {
+    const g = groupRef.current
+    if (!g) return
+    if (spinConfig.yOverride !== null) {
+      g.rotation.y = spinConfig.yOverride
+    } else if (spinConfig.active) {
+      g.rotation.y += delta * spinConfig.speed
+    }
+  })
+  useEffect(() => {
+    ;(window as any).__editorSpinBox = spinConfig
+    return () => {
+      delete (window as any).__editorSpinBox
+    }
+  }, [])
+  return <group ref={groupRef}>{children}</group>
+}
+
+/**
+ * M7-D E2E harness: drives the REAL raycaster against the REAL scene and camera
+ * (no fake picking) and applies the same selection path used by pointer clicks.
+ *   - __editorPickFace(clientX, clientY[, {apply}]) -> NDC via live canvas rect,
+ *     raycast, pick first hit carrying userData.faceId, return faceId (or null).
+ *   - __editorPickFaceAt(ndcX, ndcY[, {apply}]) -> same, with explicit NDC.
+ *   - __editorPickScan({step}) -> grid-scan NDC with the SAME raycast path and
+ *     returns every distinct faceId currently visible + a hit ndc for each.
+ *   - __editor3DFaces() -> per tagged mesh {faceId, position, ndc, visible}
+ *     for projecting / aiming deterministic probes.
+ */
 function PickBridge() {
   const { scene, camera, gl } = useThree()
   const isValidFace = useFaceValidity()

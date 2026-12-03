@@ -389,6 +389,16 @@ test("PIN (source): DesignCanvas3D wires the overlay and the placement commit", 
   assert.match(overlay, /cancelPlacement/, "the banner cancels the placement")
 })
 
+test("PIN (source): DesignCanvas3D keeps its pre-Q4 internal definitions intact", () => {
+  // The Q4 wiring must not disturb the components this file already
+  // carried (a wiring edit once removed them; the lib-level suite
+  // cannot see a missing component definition, so pin them here).
+  const src = readFileSync(resolve("components/editor/canvas/DesignCanvas3D.tsx"), "utf8")
+  for (const name of ["function LoadingBox", "function useFaceValidity", "function FaceHighlight", "function SpinBox", "function PickBridge"]) {
+    assert.match(src, new RegExp(name.replace(" ", "\\s+")), `${name} still defined`)
+  }
+})
+
 test("PIN (source): the add panels route their adds through requestAdd", () => {
   for (const rel of [
     "components/editor/layout/EditorLeftSidebar.tsx",
