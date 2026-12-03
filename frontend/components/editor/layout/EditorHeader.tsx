@@ -5,6 +5,8 @@ import Link from "next/link"
 import { useSearchParams, useRouter } from "next/navigation"
 import {cartDesignFingerprint} from "@/lib/editor/cart-design-fingerprint"
 import {editorRequiresQuote} from "@/lib/editor/quote-policy"
+import {useEditorPresetQuote} from "@/lib/editor/hooks/useEditorPresetQuote"
+import {headerTotalDisplay} from "@/lib/editor/header-total"
 import { useDesignStore } from "@/lib/editor/state/store"
 import { editorSimpleModeEnabled } from "@/lib/editor/simple-mode-flags"
 import { Button } from "@/components/ui/button"
@@ -75,6 +77,14 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
   const simpleModeStored = useDesignStore((s) => s.ui.simpleMode)
   const simpleMode = editorSimpleModeEnabled() && simpleModeStored
   const customQuote = useDesignStore(editorRequiresQuote)
+  // T220m: the header displays the SAME resolved price state
+  // the panel footer shows (the study-Q4 decision). This is
+  // display plumbing only — the existing resolution hook is
+  // consumed exactly as the panel consumes it, and the text is
+  // mapped by the display-only header-total module. No price
+  // logic, calculation, or data flow changes.
+  const pricing = useEditorPresetQuote()
+  const headerTotal = headerTotalDisplay(pricing, language)
   const layersCount = useDesignStore((s) => s.layers.length)
   const pastLength = useDesignStore((s) => s.history.past.length)
   const futureLength = useDesignStore((s) => s.history.future.length)
@@ -432,6 +442,26 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
 
           )}
           <div className="hidden xl:block h-5 w-px bg-slate-200" />
+
+          {/* T220m: the resolved price state beside the cart
+              button — non-interactive text (no tab stop, no
+              click), shown from the same width at which the
+              cart button shows its own text label. It never
+              enables anything: the cart button keeps its own
+              disabled semantics. */}
+          <span
+            data-testid="editor-header-total"
+            data-kind={headerTotal.kind}
+            className={`hidden min-[480px]:block whitespace-nowrap ${
+              headerTotal.kind === "total"
+                ? "text-sm font-semibold text-slate-900"
+                : headerTotal.kind === "quote-required"
+                  ? "text-xs font-normal text-amber-700"
+                  : "text-xs font-normal text-slate-400"
+            }`}
+          >
+            {headerTotal.text}
+          </span>
 
           {/* Add to Cart */}
           <AddToCart
