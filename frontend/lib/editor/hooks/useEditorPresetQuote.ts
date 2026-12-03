@@ -1,26 +1,19 @@
 'use client'
 import {useEffect, useState} from 'react'
-import {catalogApi} from '../../api/catalog'
 import {useDesignStore} from '../state/store'
 import {editorRequiresQuote} from '../quote-policy'
-import {normalizePresetQuote, preparePresetQuote, PresetQuoteRequired, type EditorPresetQuote} from '../preset-catalog-quote'
+import {PresetQuoteRequired} from '../preset-catalog-quote'
+import {requestEditorPriceQuote, type EditorPriceQuote} from '../catalog-quote'
 import type {DesignCoreState} from '../state/types'
 
-// Coalesce only concurrent reads. No persistent catalog/rate cache.
-const inFlight = new Map<string, Promise<any>>()
-function together<T>(key:string, run:()=>Promise<T>):Promise<T>{
- const found=inFlight.get(key);if(found)return found
- const pending=run();inFlight.set(key,pending)
- pending.then(()=>inFlight.delete(key),()=>inFlight.delete(key));return pending
-}
-export async function requestEditorPresetQuote(core:DesignCoreState,quantity:number):Promise<EditorPresetQuote>{
- if(editorRequiresQuote(core)||!core.product||!core.productConfig?.variantId)throw new PresetQuoteRequired('Quote required')
- const detail=await together('detail:'+core.product.slug,()=>catalogApi.detail(core.product!.slug))
- if(!detail.success||!detail.data)throw new Error('Price unavailable')
- const prepared=preparePresetQuote(core,detail.data,quantity)
- const response=await together('quote:'+prepared.slug+':'+JSON.stringify(prepared.body),()=>catalogApi.quote(prepared.slug,prepared.body))
- if(!response.success||!response.data)throw new Error('Price unavailable')
- return normalizePresetQuote(prepared,response.data)
+export type {EditorPriceQuote} from '../catalog-quote'
+
+/** The editor surface's price resolution lives in the
+ *  framework-free catalog-quote module (two stages: the strict
+ *  preset bridge, then the real pricing path — Q2); this is the
+ *  long-standing entry point the surfaces call. */
+export async function requestEditorPresetQuote(core:DesignCoreState,quantity:number):Promise<EditorPriceQuote>{
+ return requestEditorPriceQuote(core,quantity)
 }
 export function useEditorPresetQuote(quantityOverride?:number){
  const core=useDesignStore(s=>s.history.present)
@@ -28,7 +21,7 @@ export function useEditorPresetQuote(quantityOverride?:number){
  const [retryCount,setRetryCount]=useState(0)
  const blocked=editorRequiresQuote(core)
  const key=JSON.stringify({model:core.model,product:core.product,config:core.productConfig,blocked,quantity,retryCount})
- const [result,setResult]=useState<{key:string;quote:EditorPresetQuote|null;status:'ready'|'unpriced'|'error';error?:string}|null>(null)
+ const [result,setResult]=useState<{key:string;quote:EditorPriceQuote|null;status:'ready'|'unpriced'|'error';error?:string}|null>(null)
  useEffect(()=>{
   let cancelled=false
   if(blocked){setResult({key,quote:null,status:'unpriced'});return}
