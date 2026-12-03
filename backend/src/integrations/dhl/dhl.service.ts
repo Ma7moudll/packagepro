@@ -9,6 +9,45 @@ const DHL_BASE_URL = process.env.DHL_BASE_URL || 'https://api.dhl.com';
 const DHL_ACCOUNT_NUMBER = process.env.DHL_ACCOUNT_NUMBER || '';
 
 /**
+ * The credentials createShipment cannot run without — the exact
+ * set this module reads: key + secret authenticate every call,
+ * and the account number is sent as the shipment account
+ * `number` in every create request. DHL_BASE_URL is not in the
+ * set: it has a compiled-in default above. Kept in agreement
+ * with the admin readiness report (provider-readiness.service.ts,
+ * T207m), which reports the same set for DHL: the test beside
+ * this file (dhl-create-shipment-config.test.ts) deep-equals
+ * the two, so they cannot drift apart silently.
+ */
+export const DHL_REQUIRED_ENV = [
+  'DHL_API_KEY',
+  'DHL_API_SECRET',
+  'DHL_ACCOUNT_NUMBER',
+];
+
+/**
+ * Fail closed on a misconfigured deployment, before any remote
+ * call is constructed or attempted — the same explicit-throw
+ * discipline the webhook verification path uses below
+ * (fetchVerifiedShipmentState). Checks the module-level values
+ * createShipment itself sends, so the refusal guards exactly
+ * the credentials the request would have carried.
+ */
+function assertDhlCredentialsConfigured(): void {
+  const configured: Record<string, string> = {
+    DHL_API_KEY,
+    DHL_API_SECRET,
+    DHL_ACCOUNT_NUMBER,
+  };
+  const missing = DHL_REQUIRED_ENV.filter((name) => !configured[name]);
+  if (missing.length > 0) {
+    throw new Error(
+      `DHL credentials not configured — cannot create shipment (missing: ${missing.join(', ')})`
+    );
+  }
+}
+
+/**
  * SEC-03a — bounded verification window for webhook-triggered Track API
  * calls so a hung carrier endpoint cannot stall the webhook handler.
  */
@@ -90,6 +129,8 @@ export class DHLService {
     labelUrl: string;
     estimatedDeliveryDate: Date;
   }> {
+    assertDhlCredentialsConfigured();
+
     const order = await prisma.order.findUnique({
       where: { id: request.orderId },
     });
