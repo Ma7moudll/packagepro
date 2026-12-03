@@ -394,7 +394,13 @@ export function DesignCanvas3D({ productType }: DesignCanvas3DProps) {
 
   const handleFaceHover = (e: any) => {
     const faceId = resolveFaceFromEvent(e)
-    setPointedFace((prev) => (prev === faceId ? prev : faceId))
+    // Q4 resumption fix: a null resolution (the pointer crossing
+    // untagged geometry — e.g. the mailer cap's cut edges — on its
+    // way from the pointed face to the face-view chip) must not
+    // clear the pointed face, or the chip unmounts mid-path and
+    // the entry is unreachable. Only a resolved face updates the
+    // pointed face; clearing lives on the wrapper's onMouseLeave.
+    if (faceId) setPointedFace((prev) => (prev === faceId ? prev : faceId))
   }
 
   const reliefMasks = useMemo(() => generateReliefMasks(layers, model), [layers, model])
@@ -579,7 +585,15 @@ export function DesignCanvas3D({ productType }: DesignCanvas3DProps) {
               position={[0, 0, 0]}
               onClick={handleFaceSelect}
               onPointerMove={handleFaceHover}
-              onPointerLeave={() => setPointedFace(null)}
+              // Q4 resumption fix: no pointer-leave clearing here.
+              // The raycast leave fires the moment the pointer moves
+              // off the box toward the face-view chip (which sits at
+              // the top of the canvas container), unmounting the chip
+              // before it can ever be clicked — the entry was
+              // unreachable by a real pointer path (rig-verified).
+              // Clearing lives on the wrapper's onMouseLeave instead:
+              // leaving the whole canvas container clears the pointed
+              // face; moving within it — box or chip — keeps it.
             >
               <BoxModel
                 dimensions={model.dimensions}

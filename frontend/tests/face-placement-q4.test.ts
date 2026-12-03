@@ -389,6 +389,18 @@ test("PIN (source): DesignCanvas3D wires the overlay and the placement commit", 
   assert.match(overlay, /cancelPlacement/, "the banner cancels the placement")
 })
 
+test("PIN (source): the pointed face clears on container leave, never on raycast leave", () => {
+  // The face-view chip sits at the top of the canvas container,
+  // off the box: a raycast pointer-leave clear would unmount the
+  // chip before any real pointer path could reach it (the Q4
+  // resumption rig caught exactly that). The lifecycle that keeps
+  // the entry reachable: clear on the wrapper's mouse leave only.
+  const src = readFileSync(resolve("components/editor/canvas/DesignCanvas3D.tsx"), "utf8")
+  assert.match(src, /onMouseLeave=\{\(\) => setPointedFace\(null\)\}/, "the wrapper clears the pointed face")
+  assert.doesNotMatch(src, /onPointerLeave=\{\(\) => setPointedFace\(null\)\}/, "no raycast-leave clear remains")
+  assert.match(src, /if \(faceId\) setPointedFace/, "hover updates only on a resolved face (null resolutions never clear)")
+})
+
 test("PIN (source): DesignCanvas3D keeps its pre-Q4 internal definitions intact", () => {
   // The Q4 wiring must not disturb the components this file already
   // carried (a wiring edit once removed them; the lib-level suite
