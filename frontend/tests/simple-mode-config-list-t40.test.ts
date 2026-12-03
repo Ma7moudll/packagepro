@@ -31,7 +31,7 @@ test("the quantity select leaves the footer only in simple mode", () => {
 })
 
 test("the full-mode accordion still renders, with the board specification panel still full-mode only", () => {
-  assert.match(sidebar, /<Accordion type="single" collapsible defaultValue="product"/)
+  assert.match(sidebar, /<Accordion type="single" collapsible defaultValue="dimensions"/)
   assert.match(sidebar, /\{!simpleMode && <BoardSpecificationPanel/)
   assert.match(sidebar, /\{renderProductBlock\(\)\}/)
 })
