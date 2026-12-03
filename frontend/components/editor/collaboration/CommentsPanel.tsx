@@ -39,45 +39,9 @@ interface Comment {
   faceId?: string
 }
 
-// Sample comments for demo
-const SAMPLE_COMMENTS: Comment[] = [
-  {
-    id: "1",
-    authorName: "Ahmed",
-    authorInitials: "أ",
-    content: "يجب تكبير الشعار قليلاً",
-    timestamp: new Date(Date.now() - 3600000),
-    resolved: false,
-    replies: [
-      {
-        id: "1-1",
-        authorName: "Sara",
-        authorInitials: "س",
-        content: "تم تكبيره، هل هذا مناسب؟",
-        timestamp: new Date(Date.now() - 1800000),
-        resolved: false,
-        replies: [],
-      },
-    ],
-    position: { x: 200, y: 150 },
-    faceId: "front",
-  },
-  {
-    id: "2",
-    authorName: "Mohamed",
-    authorInitials: "م",
-    content: "اللون الأخضر يحتاج تعديل",
-    timestamp: new Date(Date.now() - 7200000),
-    resolved: true,
-    replies: [],
-    position: { x: 350, y: 250 },
-    faceId: "front",
-  },
-]
-
 export function CommentsPanel() {
   const { language } = useLanguage()
-  const [comments, setComments] = useState<Comment[]>(SAMPLE_COMMENTS)
+  const [comments, setComments] = useState<Comment[]>([])
   const [newComment, setNewComment] = useState("")
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const [replyText, setReplyText] = useState("")
