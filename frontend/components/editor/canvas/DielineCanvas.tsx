@@ -14,6 +14,7 @@ import { useDesignStore } from "@/lib/editor/state/store"
 import { generateTextureFromLayers } from "@/lib/editor/services/texture-generator"
 import { DielineView } from "@/components/editor/canvas/DielineView"
 import { DeferredDielinePlaceholder } from "@/components/editor/canvas/DeferredDielinePlaceholder"
+import { DielineWorkflowPanel } from "@/components/editor/canvas/DielineWorkflowPanel"
 import type { DielineResolution } from "@/lib/editor/geometry/resolve-dieline"
 
 interface DielineCanvasProps {
@@ -61,18 +62,30 @@ export function DielineCanvas({ resolution }: DielineCanvasProps) {
   // M8-J (spec §14): deferred products never render a net — not the canonical
   // DielineView, and not the frozen M7 generic fallback. Show the deferral
   // placeholder instead (fake geometry is never shipped).
-  if (product?.support === "deferred") {
-    return <DeferredDielinePlaceholder reason={product.supportReason} />
-  }
+  //
+  // Q6: the dieline workflow strip (template download / external design /
+  // ready-design upload state) renders above whichever surface this
+  // canvas resolves to — it is the one entry the three dieline states
+  // share. It consumes the resolution prop as-is; geometry still
+  // resolves exactly once, upstream in PackhelpEditor.
+  const surface =
+    product?.support === "deferred" ? (
+      <DeferredDielinePlaceholder reason={product.supportReason} />
+    ) : (
+      <DielineView
+        resolution={resolution}
+        backgroundColor={canvas.backgroundColor}
+        faceArtwork={faceArtwork}
+        artworkDimensionsUnavailable={!dimsMatch && layers.some(layer=>layer.visible)}
+        selectedFace={selectedFace}
+        onSelectFace={setSelectedFace}
+      />
+    )
 
   return (
-    <DielineView
-      resolution={resolution}
-      backgroundColor={canvas.backgroundColor}
-      faceArtwork={faceArtwork}
-      artworkDimensionsUnavailable={!dimsMatch && layers.some(layer=>layer.visible)}
-      selectedFace={selectedFace}
-      onSelectFace={setSelectedFace}
-    />
+    <div className="flex flex-col h-full">
+      <DielineWorkflowPanel resolution={resolution} />
+      <div className="flex-1 min-h-0">{surface}</div>
+    </div>
   )
 }
