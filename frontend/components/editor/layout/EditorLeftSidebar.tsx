@@ -194,35 +194,7 @@ export function EditorLeftSidebar() {
   const renderAddSection = () => (
     <ScrollArea className="flex-1 min-h-0">
       <div className="p-3 space-y-1">
-        <Accordion type="multiple" defaultValue={["upload", "text"]} className="space-y-1">
-          {/* Upload */}
-          <AccordionItem value="upload" className="border rounded-lg px-3">
-            <AccordionTrigger className="text-xs font-semibold py-2 hover:no-underline">
-              <span className="flex items-center gap-2">
-                <Upload className="h-4 w-4" />
-                {language === "ar" ? "رفع ملفات" : "Upload"}
-              </span>
-            </AccordionTrigger>
-            <AccordionContent className="pb-3">
-              <UploadPanel />
-            </AccordionContent>
-          </AccordionItem>
-
-          {/* Logo Upload */}
-          {!simpleMode && (
-          <AccordionItem value="logo" className="border rounded-lg px-3">
-            <AccordionTrigger className="text-xs font-semibold py-2 hover:no-underline">
-              <span className="flex items-center gap-2">
-                <ImageIcon className="h-4 w-4" />
-                {language === "ar" ? "شعار" : "Logo"}
-              </span>
-            </AccordionTrigger>
-            <AccordionContent className="pb-3">
-              <LogoUploadPanel />
-            </AccordionContent>
-          </AccordionItem>
-          )}
-
+        <Accordion type="multiple" defaultValue={["text"]} className="space-y-1">
           {/* Text */}
           <AccordionItem value="text" className="border rounded-lg px-3">
             <AccordionTrigger className="text-xs font-semibold py-2 hover:no-underline">
@@ -292,6 +264,34 @@ export function EditorLeftSidebar() {
               )}
             </AccordionContent>
           </AccordionItem>
+
+          {/* Upload */}
+          <AccordionItem value="upload" className="border rounded-lg px-3">
+            <AccordionTrigger className="text-xs font-semibold py-2 hover:no-underline">
+              <span className="flex items-center gap-2">
+                <Upload className="h-4 w-4" />
+                {language === "ar" ? "رفع ملفات" : "Upload"}
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="pb-3">
+              <UploadPanel />
+            </AccordionContent>
+          </AccordionItem>
+
+          {/* Logo Upload */}
+          {!simpleMode && (
+          <AccordionItem value="logo" className="border rounded-lg px-3">
+            <AccordionTrigger className="text-xs font-semibold py-2 hover:no-underline">
+              <span className="flex items-center gap-2">
+                <ImageIcon className="h-4 w-4" />
+                {language === "ar" ? "شعار" : "Logo"}
+              </span>
+            </AccordionTrigger>
+            <AccordionContent className="pb-3">
+              <LogoUploadPanel />
+            </AccordionContent>
+          </AccordionItem>
+          )}
         </Accordion>
       </div>
     </ScrollArea>

@@ -763,14 +763,13 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
           {renderSimpleConfigList()}
         </>
       ) : (
-      <Accordion type="single" collapsible defaultValue="product" className="space-y-1">
-        {/* Product Type */}
-        <AccordionItem value="product" className="border rounded-lg px-3">
+      <Accordion type="single" collapsible defaultValue="dimensions" className="space-y-1">
+        {/* Dimensions */}
+        <AccordionItem value="dimensions" className="border rounded-lg px-3">
           <AccordionTrigger className="text-[11px] font-semibold py-2 hover:no-underline">
-            {language === "ar" ? "نوع المنتج" : "Product Type"}
+            {language === "ar" ? "الأبعاد (ملم)" : "Dimensions (mm)"}
           </AccordionTrigger>
-          <AccordionContent className="pb-3 space-y-3">
-            {renderProductBlock()}
+          <AccordionContent className="pb-3">            {renderDimensionFields()}
           </AccordionContent>
         </AccordionItem>
 
@@ -794,15 +793,6 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
           </AccordionContent>
         </AccordionItem>
 
-        {/* Dimensions */}
-        <AccordionItem value="dimensions" className="border rounded-lg px-3">
-          <AccordionTrigger className="text-[11px] font-semibold py-2 hover:no-underline">
-            {language === "ar" ? "الأبعاد (ملم)" : "Dimensions (mm)"}
-          </AccordionTrigger>
-          <AccordionContent className="pb-3">            {renderDimensionFields()}
-          </AccordionContent>
-        </AccordionItem>
-
         {/* Background (Q5) */}
         <AccordionItem value="background" className="border rounded-lg px-3">
           <AccordionTrigger className="text-[11px] font-semibold py-2 hover:no-underline">
@@ -810,6 +800,16 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
           </AccordionTrigger>
           <AccordionContent className="pb-3">
             {renderBackgroundFill()}
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Product Type */}
+        <AccordionItem value="product" className="border rounded-lg px-3">
+          <AccordionTrigger className="text-[11px] font-semibold py-2 hover:no-underline">
+            {language === "ar" ? "نوع المنتج" : "Product Type"}
+          </AccordionTrigger>
+          <AccordionContent className="pb-3 space-y-3">
+            {renderProductBlock()}
           </AccordionContent>
         </AccordionItem>
 
