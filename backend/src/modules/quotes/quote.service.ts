@@ -1,0 +1,832 @@
+import { prisma } from '../../lib/prisma';
+import { NotFoundError, ValidationError } from '../../utils/errors';
+import { AuditAction } from '../../types';
+
+/**
+ * Batch T211m — roadmap step 2 (T205m §5.3.2): the managed-
+ * sourcing quote lifecycle. This service is the ONLY writer of
+ * QuoteRequest / Quote rows.
+ *
+ * The stages it implements (T205m §2.4):
+ * - G1 structured capture: a signed-in customer submits a request
+ *   carrying the configuration snapshot from the editor/cart
+ *   QUOTE_REQUIRED state — product, dimensions, options,
+ *   quantity, design/session references. The request carries NO
+ *   price: the create input is a strict key allowlist and any
+ *   price-shaped key (the caller's own or one smuggled into the
+ *   snapshot's top level) is refused by name. No price exists
+ *   anywhere until an admin composes one (G6).
+ * - G2 persistence + lifecycle: REQUESTED → IN_REVIEW (admin
+ *   begin-review) → QUOTED (only as the effect of issuing a
+ *   quote — there is no bare status write that reaches QUOTED)
+ *   → ACCEPTED | DECLINED (the customer, on the issued quote) |
+ *   EXPIRED (validity lapse, persisted on read or on a late
+ *   response attempt). SOURCING is part of the status vocabulary
+ *   (T205m §3.4) but no transition in this step enters it: RFQ
+ *   dispatch is roadmap step 3, and the transition guard refuses
+ *   it by name.
+ * - G3 the admin review queue: list/read with the full
+ *   configuration, the customer identity and internal notes.
+ * - G6 margin composition: an admin composes a DRAFT quote from
+ *   cost lines entered by hand (supplier response capture is
+ *   step 3) plus a margin rate; the totals are computed HERE,
+ *   never accepted from any client. Composing again replaces the
+ *   existing draft in one audited transaction.
+ * - G7 issue + acceptance: issuing requires a future validUntil
+ *   (no default validity window is invented — T205m D3 stays an
+ *   open decision, so the admin sets it at compose time) and
+ *   moves the request to QUOTED. The customer then accepts or
+ *   declines. Acceptance RECORDS the acceptance only: converting
+ *   an accepted quote into an order is roadmap step 4 (G8), and
+ *   no cart/order gate reads these tables.
+ *
+ * BOUNDARIES KEPT BY THIS BATCH:
+ * - A supplier cost never reaches a customer payload: lineItems,
+ *   marginRate, subtotal and marginAmount exist only on the
+ *   admin view. The customer projection of a quote carries only
+ *   unitPrice / totalPrice / currency / validUntil / status (the
+ *   PublicPricingBreakdown discipline, T205m §3.4), and a DRAFT
+ *   quote is not projected to the customer at all.
+ * - internalNotes is admin-only and never part of the customer
+ *   projection.
+ * - A customer reads only their own requests: another holder's
+ *   request id is "not found", exactly like the price-tier
+ *   scoping in vendor-supplier.service.
+ * - Every write is transactional with an audit row (the settings
+ *   / supplier pattern).
+ */
+
+export const QUOTE_REQUEST_STATUSES = [
+  'REQUESTED',
+  'IN_REVIEW',
+  'SOURCING',
+  'QUOTED',
+  'ACCEPTED',
+  'DECLINED',
+  'EXPIRED',
+] as const;
+export type QuoteRequestStatusValue = (typeof QUOTE_REQUEST_STATUSES)[number];
+
+export const QUOTE_STATUSES = ['DRAFT', 'ISSUED', 'ACCEPTED', 'DECLINED', 'EXPIRED'] as const;
+export type QuoteStatusValue = (typeof QUOTE_STATUSES)[number];
+
+const MAX_SNAPSHOT_BYTES = 65536;
+const PRICE_KEYS = ['price', 'unitPrice', 'totalPrice', 'marginRate', 'margin', 'unitCost', 'cost', 'amount'];
+
+// ---------------------------------------------------------------------------
+// Views
+// ---------------------------------------------------------------------------
+
+export interface QuoteCustomerView {
+  id: string;
+  unitPrice: number;
+  totalPrice: number;
+  currency: string;
+  validUntil: string;
+  status: string;
+  issuedAt: string | null;
+  respondedAt: string | null;
+}
+
+export interface QuoteRequestCustomerView {
+  id: string;
+  productId: string | null;
+  productSlug: string | null;
+  designId: string | null;
+  sessionId: string | null;
+  quantity: number;
+  configuration: unknown;
+  note: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  quote: QuoteCustomerView | null;
+}
+
+export interface QuoteAdminView extends QuoteCustomerView {
+  lineItems: QuoteLineItem[];
+  marginRate: number;
+  subtotal: number;
+  marginAmount: number;
+  createdAt: string;
+}
+
+export interface QuoteRequestAdminView extends Omit<QuoteRequestCustomerView, 'quote'> {
+  userId: string;
+  customerId: string | null;
+  customerEmail: string | null;
+  internalNotes: string | null;
+  quotes: QuoteAdminView[];
+}
+
+export interface QuoteLineItem {
+  label: string;
+  quantity: number;
+  unitCost: number;
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers (the vendor-supplier service's shapes)
+// ---------------------------------------------------------------------------
+
+const has = (input: Record<string, unknown>, key: string) =>
+  Object.prototype.hasOwnProperty.call(input, key);
+
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function isTwoDp(value: number): boolean {
+  return Math.round(value * 100) / 100 === value;
+}
+
+function isFourDp(value: number): boolean {
+  return Math.round(value * 10000) / 10000 === value;
+}
+
+function iso(value: Date | string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  return new Date(value).toISOString();
+}
+
+async function audit(
+  tx: typeof prisma,
+  actorUserId: string,
+  action: AuditAction,
+  resource: string,
+  details: { old: unknown; new: unknown },
+) {
+  await tx.auditLog.create({
+    data: {
+      userId: actorUserId,
+      action,
+      resource,
+      details: details as any,
+      ipAddress: 'unknown',
+      userAgent: 'unknown',
+      success: true,
+    },
+  });
+}
+
+/** Page/limit parsing mirroring parseAdminListQuery's rules (its
+ *  kind union is closed, so the rule is restated here, not forked). */
+export function parseQuoteListQuery(query: Record<string, unknown>): {
+  page: number;
+  limit: number;
+  skip: number;
+  status?: string;
+} {
+  const integer = (value: unknown, defaultValue: number) => {
+    if (value === undefined) return defaultValue;
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+      throw new ValidationError('page and limit must be positive decimal integers');
+    }
+    return Number(value);
+  };
+  const page = integer(query.page, 1);
+  const limit = integer(query.limit, 20);
+  const skip = (page - 1) * limit;
+  if (
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 100 ||
+    !Number.isSafeInteger(skip) ||
+    skip > 2147483647
+  ) {
+    throw new ValidationError('Invalid page or limit: limit must be 1 to 100 and offset within supported range');
+  }
+  let status: string | undefined;
+  if (query.status !== undefined) {
+    if (typeof query.status !== 'string' || !(QUOTE_REQUEST_STATUSES as readonly string[]).includes(query.status)) {
+      throw new ValidationError('Unknown list status');
+    }
+    status = query.status;
+  }
+  return { page, limit, skip, status };
+}
+
+// ---------------------------------------------------------------------------
+// Row → view projections. The customer projection is the ONLY
+// path by which quote data leaves this service toward a customer.
+// ---------------------------------------------------------------------------
+
+type QuoteRow = {
+  id: string;
+  quoteRequestId: string;
+  lineItems: unknown;
+  marginRate: unknown;
+  subtotal: unknown;
+  marginAmount: unknown;
+  unitPrice: unknown;
+  totalPrice: unknown;
+  currency: string;
+  validUntil: Date | string;
+  status: string;
+  issuedAt: Date | string | null;
+  respondedAt: Date | string | null;
+  createdAt: Date | string;
+};
+
+type QuoteRequestRow = {
+  id: string;
+  userId: string;
+  customerId: string | null;
+  productId: string | null;
+  productSlug: string | null;
+  designId: string | null;
+  sessionId: string | null;
+  quantity: number;
+  configuration: unknown;
+  note: string | null;
+  status: string;
+  internalNotes: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+};
+
+function quoteCustomerView(row: QuoteRow): QuoteCustomerView {
+  return {
+    id: row.id,
+    unitPrice: Number(row.unitPrice),
+    totalPrice: Number(row.totalPrice),
+    currency: row.currency,
+    validUntil: iso(row.validUntil)!,
+    status: row.status,
+    issuedAt: iso(row.issuedAt),
+    respondedAt: iso(row.respondedAt),
+  };
+}
+
+function quoteAdminView(row: QuoteRow): QuoteAdminView {
+  return {
+    ...quoteCustomerView(row),
+    lineItems: (row.lineItems as QuoteLineItem[]) ?? [],
+    marginRate: Number(row.marginRate),
+    subtotal: Number(row.subtotal),
+    marginAmount: Number(row.marginAmount),
+    createdAt: iso(row.createdAt)!,
+  };
+}
+
+/** The quote a customer may see: the latest non-DRAFT quote, if
+ *  any. A draft is admin work-in-progress and is projected as
+ *  "no quote yet", never as a price. */
+function currentCustomerQuote(quotes: QuoteRow[]): QuoteCustomerView | null {
+  const visible = quotes.filter((quote) => quote.status !== 'DRAFT');
+  if (visible.length === 0) return null;
+  return quoteCustomerView(visible[visible.length - 1]);
+}
+
+function requestCustomerView(row: QuoteRequestRow, quotes: QuoteRow[]): QuoteRequestCustomerView {
+  return {
+    id: row.id,
+    productId: row.productId ?? null,
+    productSlug: row.productSlug ?? null,
+    designId: row.designId ?? null,
+    sessionId: row.sessionId ?? null,
+    quantity: row.quantity,
+    configuration: row.configuration,
+    note: row.note ?? null,
+    status: row.status,
+    createdAt: iso(row.createdAt)!,
+    updatedAt: iso(row.updatedAt)!,
+    quote: currentCustomerQuote(quotes),
+  };
+}
+
+function requestAdminView(
+  row: QuoteRequestRow,
+  quotes: QuoteRow[],
+  customerEmail: string | null,
+): QuoteRequestAdminView {
+  const base = requestCustomerView(row, quotes);
+  return {
+    ...base,
+    userId: row.userId,
+    customerId: row.customerId ?? null,
+    customerEmail,
+    internalNotes: row.internalNotes ?? null,
+    quotes: quotes.map(quoteAdminView),
+  };
+}
+
+async function loadRequest(id: string): Promise<QuoteRequestRow> {
+  const row = await prisma.quoteRequest.findUnique({ where: { id } });
+  if (!row) throw new NotFoundError('Quote request');
+  return row as QuoteRequestRow;
+}
+
+async function loadQuotes(requestId: string): Promise<QuoteRow[]> {
+  const rows = await prisma.quote.findMany({
+    where: { quoteRequestId: requestId },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  return rows as QuoteRow[];
+}
+
+async function loadOwnRequest(userId: string, id: string): Promise<QuoteRequestRow> {
+  const row = await loadRequest(id);
+  if (row.userId !== userId) throw new NotFoundError('Quote request');
+  return row;
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle guard. Every status change in this service goes
+// through this table; a transition not listed is refused by name.
+// ---------------------------------------------------------------------------
+
+const REQUEST_TRANSITIONS: Record<string, readonly string[]> = {
+  REQUESTED: ['IN_REVIEW'],
+  IN_REVIEW: ['QUOTED'],
+  SOURCING: ['QUOTED'],
+  QUOTED: ['ACCEPTED', 'DECLINED', 'EXPIRED'],
+  ACCEPTED: [],
+  DECLINED: [],
+  EXPIRED: [],
+};
+
+export function assertRequestTransition(from: string, to: string) {
+  const allowed = REQUEST_TRANSITIONS[from] ?? [];
+  if (!allowed.includes(to)) {
+    throw new ValidationError(`a quote request in status ${from} cannot move to ${to}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// G1 — structured capture (customer)
+// ---------------------------------------------------------------------------
+
+export interface CreateQuoteRequestInput {
+  productId: string | null;
+  productSlug: string | null;
+  designId: string | null;
+  sessionId: string | null;
+  quantity: number;
+  configuration: Record<string, unknown>;
+  note: string | null;
+}
+
+const CREATE_KEYS = ['productId', 'productSlug', 'designId', 'sessionId', 'quantity', 'configuration', 'note'];
+
+export function validateCreateQuoteRequestInput(input: unknown): CreateQuoteRequestInput {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new ValidationError('a quote request body must be an object');
+  }
+  const raw = input as Record<string, unknown>;
+  for (const key of Object.keys(raw)) {
+    if (!CREATE_KEYS.includes(key)) {
+      throw new ValidationError(
+        `field not accepted on a quote request: ${key} — a request carries a configuration, never a price`,
+      );
+    }
+  }
+  const refText = (value: unknown, field: string, max: number): string | null => {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string' || value.length > max) {
+      throw new ValidationError(`${field} must be a string of at most ${max} characters`);
+    }
+    return value;
+  };
+  const productId = refText(raw.productId, 'productId', 100);
+  const productSlug = refText(raw.productSlug, 'productSlug', 200);
+  const designId = refText(raw.designId, 'designId', 100);
+  const sessionId = refText(raw.sessionId, 'sessionId', 200);
+  const note = refText(raw.note, 'note', 2000);
+
+  const quantity = raw.quantity;
+  if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000000) {
+    throw new ValidationError('quantity must be a positive integer');
+  }
+
+  const configuration = raw.configuration;
+  if (configuration === null || typeof configuration !== 'object' || Array.isArray(configuration)) {
+    throw new ValidationError('configuration must be an object — the configuration snapshot being quoted');
+  }
+  const snapshot = configuration as Record<string, unknown>;
+  for (const key of Object.keys(snapshot)) {
+    if (PRICE_KEYS.includes(key)) {
+      throw new ValidationError(
+        `configuration field not accepted: ${key} — a configuration carries specifications, never a price`,
+      );
+    }
+  }
+  if (JSON.stringify(snapshot).length > MAX_SNAPSHOT_BYTES) {
+    throw new ValidationError(`configuration snapshot exceeds ${MAX_SNAPSHOT_BYTES} bytes`);
+  }
+  return { productId, productSlug, designId, sessionId, quantity, configuration: snapshot, note };
+}
+
+export async function createQuoteRequest(
+  userId: string,
+  input: unknown,
+): Promise<QuoteRequestCustomerView> {
+  const data = validateCreateQuoteRequestInput(input);
+  if (data.productId !== null) {
+    const product = await prisma.product.findUnique({ where: { id: data.productId } });
+    if (!product) throw new ValidationError(`unknown productId: ${data.productId}`);
+  }
+  if (data.designId !== null) {
+    const design = await prisma.design.findUnique({ where: { id: data.designId } });
+    // The design must be the caller's own. An owned design is
+    // held by its holder alone; an unowned (session) design is
+    // held through the editor session this request carries —
+    // the cart flow's own reference for session designs.
+    // Anything else is "not found", so a design id cannot be
+    // probed through requests.
+    const designOwner = design ? (design as { ownerId?: string | null }).ownerId ?? null : null;
+    const designSession = design ? (design as { sessionId?: string | null }).sessionId ?? null : null;
+    const held =
+      design !== null &&
+      (designOwner !== null
+        ? designOwner === userId
+        : designSession !== null && designSession === data.sessionId);
+    if (!held) throw new NotFoundError('Design');
+  }
+  const customer = await prisma.customer.findUnique({ where: { userId } });
+  let created: QuoteRequestRow;
+  await prisma.$transaction(async (tx) => {
+    const row = await tx.quoteRequest.create({
+      data: {
+        userId,
+        customerId: customer ? (customer as { id: string }).id : null,
+        productId: data.productId,
+        productSlug: data.productSlug,
+        designId: data.designId,
+        sessionId: data.sessionId,
+        quantity: data.quantity,
+        configuration: data.configuration as any,
+        note: data.note,
+        status: 'REQUESTED',
+      },
+    });
+    created = row as QuoteRequestRow;
+    await audit(tx, userId, AuditAction.QUOTE_REQUEST_CREATED, `quote-request:${created.id}`, {
+      old: null,
+      new: { status: 'REQUESTED', quantity: data.quantity, productSlug: data.productSlug },
+    });
+  });
+  return requestCustomerView(created!, []);
+}
+
+// ---------------------------------------------------------------------------
+// Reads (customer + admin), with lazy expiry of lapsed quotes
+// ---------------------------------------------------------------------------
+
+/** If the request is QUOTED and its issued quote's validity has
+ *  lapsed, persist the EXPIRED transition (quote + request, one
+ *  audit row) and return the fresh rows. Otherwise returns the
+ *  rows unchanged. */
+async function expireIfLapsed(
+  row: QuoteRequestRow,
+  quotes: QuoteRow[],
+  actorUserId: string,
+  now: Date,
+  trigger: string,
+): Promise<{ row: QuoteRequestRow; quotes: QuoteRow[] }> {
+  if (row.status !== 'QUOTED') return { row, quotes };
+  const issued = quotes.find((quote) => quote.status === 'ISSUED');
+  if (!issued) return { row, quotes };
+  if (now.getTime() <= new Date(issued.validUntil).getTime()) return { row, quotes };
+  assertRequestTransition(row.status, 'EXPIRED');
+  await prisma.$transaction(async (tx) => {
+    await tx.quote.update({ where: { id: issued.id }, data: { status: 'EXPIRED' } });
+    await tx.quoteRequest.update({ where: { id: row.id }, data: { status: 'EXPIRED' } });
+    await audit(tx, actorUserId, AuditAction.QUOTE_EXPIRED, `quote-request:${row.id}`, {
+      old: { status: 'QUOTED', quoteStatus: 'ISSUED', validUntil: iso(issued.validUntil) },
+      new: { status: 'EXPIRED', quoteStatus: 'EXPIRED', trigger },
+    });
+  });
+  return { row: await loadRequest(row.id), quotes: await loadQuotes(row.id) };
+}
+
+export async function listMyQuoteRequests(
+  userId: string,
+  query: Record<string, unknown>,
+  now: Date = new Date(),
+): Promise<{ items: QuoteRequestCustomerView[]; total: number; page: number; limit: number }> {
+  const { page, limit, skip } = parseQuoteListQuery(query);
+  const [rows, total] = await Promise.all([
+    prisma.quoteRequest.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip,
+      take: limit,
+    }),
+    prisma.quoteRequest.count({ where: { userId } }),
+  ]);
+  const items: QuoteRequestCustomerView[] = [];
+  for (const rawRow of rows as QuoteRequestRow[]) {
+    const quotes = await loadQuotes(rawRow.id);
+    const fresh = await expireIfLapsed(rawRow, quotes, userId, now, 'customer-list');
+    items.push(requestCustomerView(fresh.row, fresh.quotes));
+  }
+  return { items, total, page, limit };
+}
+
+export async function getMyQuoteRequest(
+  userId: string,
+  id: string,
+  now: Date = new Date(),
+): Promise<QuoteRequestCustomerView> {
+  const row = await loadOwnRequest(userId, id);
+  const quotes = await loadQuotes(id);
+  const fresh = await expireIfLapsed(row, quotes, userId, now, 'customer-read');
+  return requestCustomerView(fresh.row, fresh.quotes);
+}
+
+export async function listQuoteRequestsAdmin(
+  actorUserId: string,
+  query: Record<string, unknown>,
+  now: Date = new Date(),
+): Promise<{ items: QuoteRequestAdminView[]; total: number; page: number; limit: number }> {
+  const { page, limit, skip, status } = parseQuoteListQuery(query);
+  const where = status ? { status } : {};
+  const [rows, total] = await Promise.all([
+    prisma.quoteRequest.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip,
+      take: limit,
+    }),
+    prisma.quoteRequest.count({ where }),
+  ]);
+  const items: QuoteRequestAdminView[] = [];
+  for (const rawRow of rows as QuoteRequestRow[]) {
+    const quotes = await loadQuotes(rawRow.id);
+    const fresh = await expireIfLapsed(rawRow, quotes, actorUserId, now, 'admin-list');
+    const user = await prisma.user.findUnique({ where: { id: fresh.row.userId } });
+    items.push(requestAdminView(fresh.row, fresh.quotes, user ? (user as { email: string }).email : null));
+  }
+  return { items, total, page, limit };
+}
+
+export async function getQuoteRequestAdmin(
+  id: string,
+  actorUserId: string,
+  now: Date = new Date(),
+): Promise<QuoteRequestAdminView> {
+  const row = await loadRequest(id);
+  const quotes = await loadQuotes(id);
+  const fresh = await expireIfLapsed(row, quotes, actorUserId, now, 'admin-read');
+  const user = await prisma.user.findUnique({ where: { id: fresh.row.userId } });
+  return requestAdminView(fresh.row, fresh.quotes, user ? (user as { email: string }).email : null);
+}
+
+// ---------------------------------------------------------------------------
+// G3 — the review queue's working transitions (admin)
+// ---------------------------------------------------------------------------
+
+export async function beginQuoteRequestReview(
+  actorUserId: string,
+  id: string,
+): Promise<QuoteRequestAdminView> {
+  const row = await loadRequest(id);
+  assertRequestTransition(row.status, 'IN_REVIEW');
+  await prisma.$transaction(async (tx) => {
+    await tx.quoteRequest.update({ where: { id }, data: { status: 'IN_REVIEW' } });
+    await audit(tx, actorUserId, AuditAction.QUOTE_REQUEST_REVIEW_STARTED, `quote-request:${id}`, {
+      old: { status: row.status },
+      new: { status: 'IN_REVIEW' },
+    });
+  });
+  return getQuoteRequestAdmin(id, actorUserId);
+}
+
+export async function updateQuoteRequestNotes(
+  actorUserId: string,
+  id: string,
+  input: { internalNotes?: unknown },
+): Promise<QuoteRequestAdminView> {
+  if (!has(input as Record<string, unknown>, 'internalNotes')) {
+    throw new ValidationError('No internalNotes field provided');
+  }
+  const value = (input as Record<string, unknown>).internalNotes;
+  if (value !== null && (typeof value !== 'string' || value.length > 5000)) {
+    throw new ValidationError('internalNotes must be a string of at most 5000 characters, or null');
+  }
+  const row = await loadRequest(id);
+  await prisma.$transaction(async (tx) => {
+    await tx.quoteRequest.update({ where: { id }, data: { internalNotes: value as string | null } });
+    await audit(tx, actorUserId, AuditAction.QUOTE_REQUEST_NOTES_UPDATED, `quote-request:${id}`, {
+      old: { internalNotes: row.internalNotes ?? null },
+      new: { internalNotes: value as string | null },
+    });
+  });
+  return getQuoteRequestAdmin(id, actorUserId);
+}
+
+// ---------------------------------------------------------------------------
+// G6 — margin composition (admin). The cost lines are entered by
+// an admin at this step; supplier response capture is step 3.
+// ---------------------------------------------------------------------------
+
+export interface ComposeQuoteInput {
+  lineItems: QuoteLineItem[];
+  marginRate: number;
+  validUntil: Date;
+}
+
+export function validateComposeQuoteInput(input: unknown): ComposeQuoteInput {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new ValidationError('a quote composition body must be an object');
+  }
+  const raw = input as Record<string, unknown>;
+  for (const key of Object.keys(raw)) {
+    if (!['lineItems', 'marginRate', 'validUntil'].includes(key)) {
+      throw new ValidationError(`field not accepted on a quote composition: ${key}`);
+    }
+  }
+  if (!Array.isArray(raw.lineItems) || raw.lineItems.length < 1 || raw.lineItems.length > 50) {
+    throw new ValidationError('lineItems must be an array of 1 to 50 cost lines');
+  }
+  const lineItems = raw.lineItems.map((entry, index) => {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new ValidationError(`lineItems[${index}] must be an object`);
+    }
+    const line = entry as Record<string, unknown>;
+    for (const key of Object.keys(line)) {
+      if (!['label', 'quantity', 'unitCost'].includes(key)) {
+        throw new ValidationError(`lineItems[${index}] field not accepted: ${key}`);
+      }
+    }
+    if (typeof line.label !== 'string' || line.label.trim().length === 0 || line.label.length > 200) {
+      throw new ValidationError(`lineItems[${index}].label must be a non-empty string of at most 200 characters`);
+    }
+    if (typeof line.quantity !== 'number' || !Number.isInteger(line.quantity) || line.quantity < 1) {
+      throw new ValidationError(`lineItems[${index}].quantity must be a positive integer`);
+    }
+    if (typeof line.unitCost !== 'number' || !Number.isFinite(line.unitCost) || line.unitCost < 0) {
+      throw new ValidationError(`lineItems[${index}].unitCost must be a number (EGP, 0 or more)`);
+    }
+    if (!isTwoDp(line.unitCost)) {
+      throw new ValidationError(`lineItems[${index}].unitCost may have at most 2 decimal places`);
+    }
+    return { label: line.label, quantity: line.quantity, unitCost: line.unitCost };
+  });
+  const marginRate = raw.marginRate;
+  if (typeof marginRate !== 'number' || !Number.isFinite(marginRate) || marginRate < 0 || marginRate >= 100) {
+    throw new ValidationError('marginRate must be a number (a fraction, 0 or more)');
+  }
+  if (!isFourDp(marginRate)) {
+    throw new ValidationError('marginRate may have at most 4 decimal places');
+  }
+  if (raw.validUntil === undefined || raw.validUntil === null || raw.validUntil === '') {
+    throw new ValidationError('validUntil is required — the quote validity is set explicitly, never defaulted');
+  }
+  const validUntil = raw.validUntil instanceof Date ? raw.validUntil : new Date(raw.validUntil as string);
+  if (Number.isNaN(validUntil.getTime())) {
+    throw new ValidationError('validUntil must be a valid date');
+  }
+  return { lineItems, marginRate, validUntil };
+}
+
+/** The composition arithmetic — the single place a managed-
+ *  sourcing price is computed. totalPrice is authoritative;
+ *  unitPrice is derived from it over the requested quantity. */
+export function composeQuoteTotals(
+  lineItems: QuoteLineItem[],
+  marginRate: number,
+  requestQuantity: number,
+): { subtotal: number; marginAmount: number; totalPrice: number; unitPrice: number } {
+  const subtotal = round2(
+    lineItems.reduce((sum, line) => sum + round2(line.quantity * line.unitCost), 0),
+  );
+  const marginAmount = round2(subtotal * marginRate);
+  const totalPrice = round2(subtotal + marginAmount);
+  const unitPrice = round2(totalPrice / requestQuantity);
+  return { subtotal, marginAmount, totalPrice, unitPrice };
+}
+
+export async function composeQuote(
+  actorUserId: string,
+  requestId: string,
+  input: unknown,
+): Promise<QuoteAdminView> {
+  const data = validateComposeQuoteInput(input);
+  const row = await loadRequest(requestId);
+  if (row.status !== 'IN_REVIEW') {
+    throw new ValidationError(
+      `a quote can only be composed on a request in review (status is ${row.status}) — take the request into review first`,
+    );
+  }
+  const totals = composeQuoteTotals(data.lineItems, data.marginRate, row.quantity);
+  const existing = await loadQuotes(requestId);
+  const replacedDraft = existing.find((quote) => quote.status === 'DRAFT') ?? null;
+  let created: QuoteRow;
+  await prisma.$transaction(async (tx) => {
+    if (replacedDraft) {
+      await tx.quote.delete({ where: { id: replacedDraft.id } });
+    }
+    const quote = await tx.quote.create({
+      data: {
+        quoteRequestId: requestId,
+        lineItems: data.lineItems as any,
+        marginRate: data.marginRate,
+        subtotal: totals.subtotal,
+        marginAmount: totals.marginAmount,
+        unitPrice: totals.unitPrice,
+        totalPrice: totals.totalPrice,
+        currency: 'EGP',
+        validUntil: data.validUntil,
+        status: 'DRAFT',
+      },
+    });
+    created = quote as QuoteRow;
+    await audit(tx, actorUserId, AuditAction.QUOTE_COMPOSED, `quote-request:${requestId}:quote:${created.id}`, {
+      old: replacedDraft ? { quoteId: replacedDraft.id, totalPrice: Number(replacedDraft.totalPrice) } : null,
+      new: {
+        quoteId: created.id,
+        subtotal: totals.subtotal,
+        marginRate: data.marginRate,
+        marginAmount: totals.marginAmount,
+        totalPrice: totals.totalPrice,
+        unitPrice: totals.unitPrice,
+        validUntil: data.validUntil.toISOString(),
+      },
+    });
+  });
+  return quoteAdminView(created!);
+}
+
+// ---------------------------------------------------------------------------
+// G7 — issue + customer response
+// ---------------------------------------------------------------------------
+
+export async function issueQuote(
+  actorUserId: string,
+  requestId: string,
+  quoteId: string,
+  now: Date = new Date(),
+): Promise<QuoteRequestAdminView> {
+  const row = await loadRequest(requestId);
+  const quotes = await loadQuotes(requestId);
+  const quote = quotes.find((entry) => entry.id === quoteId);
+  if (!quote) throw new NotFoundError('Quote');
+  if (quote.status !== 'DRAFT') {
+    throw new ValidationError(`only a draft quote can be issued (status is ${quote.status})`);
+  }
+  assertRequestTransition(row.status, 'QUOTED');
+  if (now.getTime() > new Date(quote.validUntil).getTime()) {
+    throw new ValidationError(
+      'the quote validity has already lapsed — compose a new draft with a future validUntil',
+    );
+  }
+  await prisma.$transaction(async (tx) => {
+    await tx.quote.update({
+      where: { id: quoteId },
+      data: { status: 'ISSUED', issuedAt: now },
+    });
+    await tx.quoteRequest.update({ where: { id: requestId }, data: { status: 'QUOTED' } });
+    await audit(tx, actorUserId, AuditAction.QUOTE_ISSUED, `quote-request:${requestId}:quote:${quoteId}`, {
+      old: { requestStatus: row.status, quoteStatus: 'DRAFT' },
+      new: {
+        requestStatus: 'QUOTED',
+        quoteStatus: 'ISSUED',
+        totalPrice: Number(quote.totalPrice),
+        validUntil: iso(quote.validUntil),
+      },
+    });
+  });
+  return getQuoteRequestAdmin(requestId, actorUserId, now);
+}
+
+export async function respondToQuote(
+  userId: string,
+  requestId: string,
+  decision: 'accept' | 'decline',
+  now: Date = new Date(),
+): Promise<QuoteRequestCustomerView> {
+  const row = await loadOwnRequest(userId, requestId);
+  const quotes = await loadQuotes(requestId);
+  const fresh = await expireIfLapsed(row, quotes, userId, now, `${decision}-attempt`);
+  if (fresh.row.status === 'EXPIRED') {
+    throw new ValidationError('QUOTE_EXPIRED: this quote is no longer valid — its validity window has lapsed');
+  }
+  const target = decision === 'accept' ? 'ACCEPTED' : 'DECLINED';
+  assertRequestTransition(fresh.row.status, target);
+  const issued = fresh.quotes.find((quote) => quote.status === 'ISSUED');
+  if (!issued) {
+    throw new ValidationError(`no issued quote is awaiting a response (status is ${fresh.row.status})`);
+  }
+  await prisma.$transaction(async (tx) => {
+    await tx.quote.update({
+      where: { id: issued.id },
+      data: { status: target, respondedAt: now },
+    });
+    await tx.quoteRequest.update({ where: { id: requestId }, data: { status: target } });
+    await audit(
+      tx,
+      userId,
+      decision === 'accept' ? AuditAction.QUOTE_ACCEPTED : AuditAction.QUOTE_DECLINED,
+      `quote-request:${requestId}:quote:${issued.id}`,
+      {
+        old: { requestStatus: 'QUOTED', quoteStatus: 'ISSUED' },
+        new: { requestStatus: target, quoteStatus: target, totalPrice: Number(issued.totalPrice) },
+      },
+    );
+  });
+  return getMyQuoteRequest(userId, requestId, now);
+}

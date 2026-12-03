@@ -24,6 +24,8 @@ import { useAuth } from "@/providers/auth-provider"
 import { useLanguage } from "@/providers/language-provider"
 import { cartApi } from "@/lib/api/cart"
 import { buildFlowCartItem } from "@/lib/editor/simple-flow-quote"
+import { buildFlowQuoteRequestBody } from "@/lib/editor/quote-request"
+import { RequestQuoteAction } from "@/components/editor/RequestQuoteAction"
 import { loadFlowState, saveFlowState } from "@/lib/editor/flow-state-storage"
 
 import { PRODUCTS } from "@/lib/editor/data/products-data"
@@ -533,6 +535,15 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
             )}
           </dd>
         </dl>
+      )}
+
+      {/* T211m (G1): the quote-required summary state is no longer
+          a dead-end label — the flow's configuration can be sent
+          for a managed-sourcing quote from here. */}
+      {stepId === "summary" && quote.status === "quote" && (
+        <div style={{ marginTop: "20px", textAlign: "start" }}>
+          <RequestQuoteAction buildBody={() => buildFlowQuoteRequestBody(state)} />
+        </div>
       )}
 
       {stepId === "summary" && quote.status === "priced" && (

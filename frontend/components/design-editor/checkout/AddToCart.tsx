@@ -10,6 +10,8 @@ import { useLanguage } from "@/providers/language-provider"
 import { useAuth } from "@/providers/auth-provider"
 import { cartApi } from "@/lib/api/cart"
 import {useEditorPresetQuote} from "@/lib/editor/hooks/useEditorPresetQuote"
+import { RequestQuoteAction } from "@/components/editor/RequestQuoteAction"
+import { buildEditorQuoteRequestBody } from "@/lib/editor/quote-request"
 import { useRouter } from "next/navigation"
 
 interface AddToCartProps {
@@ -175,7 +177,7 @@ export function AddToCart({
               </span>
               <span>{quantity}</span>
             </div>
-            {unpriced ? <p role="status" className="text-sm text-amber-700">{language === "ar" ? "هذه المواصفات تحتاج عرض سعر. لم يتم استبدالها بإعداد آخر." : "This configuration requires a quote. No preset was substituted."}</p> : priceLoading ? (
+            {unpriced ? <><p role="status" className="text-sm text-amber-700">{language === "ar" ? "هذه المواصفات تحتاج عرض سعر. لم يتم استبدالها بإعداد آخر." : "This configuration requires a quote. No preset was substituted."}</p>{/* T211m (G1): the cart handoff's refusal offers the quote-request path with the configuration carried over. */}<RequestQuoteAction buildBody={() => buildEditorQuoteRequestBody(pricing.core, quantity)} /></> : priceLoading ? (
               <div className="flex justify-between text-sm text-slate-400">
                 <span>{language === "ar" ? "جاري حساب السعر..." : "Calculating price..."}</span>
                 <Loader2 className="h-4 w-4 animate-spin" />

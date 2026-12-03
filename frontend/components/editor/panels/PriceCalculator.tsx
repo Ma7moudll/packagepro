@@ -10,6 +10,8 @@ import { Separator } from '@/components/ui/separator';
 import { Calculator, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/providers/language-provider';
 import { formatMoney } from "@/lib/money";
+import { RequestQuoteAction } from "@/components/editor/RequestQuoteAction";
+import { buildEditorQuoteRequestBody } from "@/lib/editor/quote-request";
 
 interface PriceCalculatorProps {
   className?: string;
@@ -60,6 +62,12 @@ export function PriceCalculator({ className }: PriceCalculatorProps) {
   if (customQuote) return (
     <div className={className} data-testid="editor-price-panel-empty">
       <div role="status" className="p-4 text-sm bg-amber-50 rounded border border-amber-200">{language === "ar" ? "هذه المواصفات تحتاج عرض سعر معتمد. لا يتوفر تقدير متطابق بين المحرر والسلة. لم تتغير اختياراتك المحفوظة." : "These specifications require an approved quote. A matching editor/cart estimate is unavailable. Your saved choices have not been changed."}</div>
+      {/* T211m (G1): the refusal is no longer a dead end — the
+          configuration as designed can be sent for a managed-
+          sourcing quote from here, with no re-typing. */}
+      <div className="px-4 pt-3">
+        <RequestQuoteAction buildBody={() => buildEditorQuoteRequestBody(pricing.core, quantity)} />
+      </div>
       <div className="mt-3 space-y-1 px-4 text-sm">
         <div className="flex items-center justify-between">
           <span>{language === 'ar' ? 'سعر الوحدة (بدون الشحن)' : 'Unit Price (excl. shipping)'}</span>

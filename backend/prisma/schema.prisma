@@ -121,6 +121,14 @@ enum AuditAction {
   VENDOR_SUPPLIER_PROFILE_CHANGED
   VENDOR_CAPABILITY_CHANGED
   VENDOR_PRICE_TIER_CHANGED
+  QUOTE_REQUEST_CREATED
+  QUOTE_REQUEST_REVIEW_STARTED
+  QUOTE_REQUEST_NOTES_UPDATED
+  QUOTE_COMPOSED
+  QUOTE_ISSUED
+  QUOTE_ACCEPTED
+  QUOTE_DECLINED
+  QUOTE_EXPIRED
   DIELINE_UPLOADED
   DIELINE_MAP_SAVED
   DIELINE_CONFIRMED
@@ -170,6 +178,7 @@ model User {
   customer      Customer?
   vendor        Vendor?
   designs       Design[]
+  quoteRequests QuoteRequest[]
   notifications Notification[]
   auditLogs     AuditLog[]
   consolidationCapabilities ConsolidationCapability[]
@@ -235,10 +244,11 @@ model Customer {
   updatedAt DateTime @updatedAt
 
   // Relations
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  orders  Order[]
-  reviews Review[]
-  cart    Cart?
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders        Order[]
+  reviews       Review[]
+  cart          Cart?
+  quoteRequests QuoteRequest[]
 
   @@map("customers")
 }
@@ -350,6 +360,108 @@ model VendorPriceTier {
   @@index([vendorId])
   @@index([productId])
   @@map("vendor_price_tiers")
+}
+
+// Batch T211m (roadmap step 2, T205m §5.3.2 / §2.4): the managed-
+// sourcing lifecycle — G1 structured capture, G2 persistence,
+// G3 admin review queue, G6 margin composition, G7 quote issue
+// and customer acceptance. The status vocabulary is the model's
+// own (T205m §3.4): requested → in_review → sourcing → quoted →
+// accepted | expired | declined. SOURCING is named here because
+// the lifecycle includes it, but no transition in this step
+// enters it — RFQ dispatch to suppliers is roadmap step 3.
+enum QuoteRequestStatus {
+  REQUESTED
+  IN_REVIEW
+  SOURCING
+  QUOTED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+// A composed quote is a DRAFT (admin-only) until it is ISSUED;
+// only an issued quote is visible to the customer, and only an
+// issued, unexpired quote can be accepted or declined.
+enum QuoteStatus {
+  DRAFT
+  ISSUED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+// Batch T211m: one customer's request for a managed-sourcing
+// quote on ONE configuration. The configuration snapshot is the
+// editor/cart configuration as designed (product, dimensions,
+// options, quantity, design/session references) — the structured
+// capture that replaces the email-only brief for quote-required
+// configurations (G1). The request carries NO price: there is no
+// price field a client could set, and the create path refuses
+// price-shaped keys outright. internalNotes is admin-only and is
+// never part of the customer projection.
+model QuoteRequest {
+  id            String             @id @default(cuid())
+  userId        String
+  customerId    String?
+  productId     String?
+  productSlug   String?
+  designId      String?
+  sessionId     String? // Editor design-session reference (no FK, like CartItem.sessionId)
+  quantity      Int
+  configuration Json // The configuration snapshot as submitted (G1)
+  note          String? // The customer's own note, visible to both sides
+  status        QuoteRequestStatus @default(REQUESTED)
+  internalNotes String? // Admin only — never serialized to the customer
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  product  Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  design   Design?   @relation(fields: [designId], references: [id], onDelete: SetNull)
+  quotes   Quote[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("quote_requests")
+}
+
+// Batch T211m: the ONE PackagePro quote composed on a request
+// (G6/G7). lineItems and marginRate are the internal composition
+// (admin-entered cost lines at this step — supplier response
+// capture is roadmap step 3): they are NEVER serialized to the
+// customer. The only customer-visible figures are unitPrice and
+// totalPrice, through the service's public projection, in the
+// PublicPricingBreakdown style. Acceptance of a quote in this
+// step RECORDS the acceptance only — converting an accepted
+// quote into an order is roadmap step 4 (G8) and no cart/order
+// gate reads this table.
+model Quote {
+  id             String      @id @default(cuid())
+  quoteRequestId String
+  lineItems      Json // Internal: [{label, quantity, unitCost}] cost lines (G6)
+  marginRate     Decimal     @db.Decimal(6, 4) // Internal: the applied margin fraction
+  subtotal       Decimal     @db.Decimal(12, 2) // Internal: Σ line totals
+  marginAmount   Decimal     @db.Decimal(12, 2) // Internal: subtotal × marginRate
+  unitPrice      Decimal     @db.Decimal(12, 2) // Customer-visible: totalPrice / request quantity
+  totalPrice     Decimal     @db.Decimal(12, 2) // Customer-visible: the ONE composed price
+  currency       String      @default("EGP")
+  validUntil     DateTime
+  status         QuoteStatus @default(DRAFT)
+  issuedAt       DateTime?
+  respondedAt    DateTime? // When the customer accepted or declined
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  // Relations
+  quoteRequest QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
+
+  @@index([quoteRequestId])
+  @@index([status])
+  @@map("quotes")
 }
 
 model Order {
@@ -512,6 +624,7 @@ model Design {
   cartItems     CartItem[]
   orderItems    OrderItem[]
   approvalRequests ApprovalRequest[]
+  quoteRequests QuoteRequest[]
 
   @@index([ownerId])
   @@index([sessionId])
@@ -997,6 +1110,7 @@ model Product {
   orderItems  OrderItem[]
   vendorCapabilities VendorCapability[]
   vendorPriceTiers   VendorPriceTier[]
+  quoteRequests      QuoteRequest[]
 
   @@index([subcategoryId, isActive])
   @@index([productType, isActive])
