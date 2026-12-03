@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react"
 import { useDesignStore } from "@/lib/editor/state/store"
+import { requestAdd } from "@/lib/editor/face-placement"
 import { Button } from "@/components/ui/button"
 import { Upload, FileText, Image as ImageIcon, Loader2, AlertCircle } from "lucide-react"
 import { useLanguage } from "@/providers/language-provider"
@@ -16,7 +17,6 @@ export function UploadPanel() {
   const [processing, setProcessing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isDragOver, setIsDragOver] = useState(false)
-  const addLayer = useDesignStore((s) => s.addLayer)
   const selectedFace = useDesignStore((s) => s.ui.selectedFace)
 
   // Initialize drag & drop on mount
@@ -47,7 +47,7 @@ export function UploadPanel() {
 
         // Add layers with dropped position
         result.layers.forEach((layer, index) => {
-          addLayer({
+          requestAdd(useDesignStore, {
             ...layer,
             position: {
               x: position.x + (index * 20), // Offset multiple items
@@ -73,7 +73,7 @@ export function UploadPanel() {
 
       // Add all layers
       result.layers.forEach((layer) => {
-        addLayer(layer)
+        requestAdd(useDesignStore, layer)
       })
 
       // Show warnings if any
@@ -198,7 +198,7 @@ export function UploadPanel() {
           onUploadComplete={(files) => {
             files.forEach(async (file) => {
               if (file.url) {
-                addLayer({
+                requestAdd(useDesignStore, {
                   type: "image" as any,
                   name: file.name || "Image",
                   visible: true,

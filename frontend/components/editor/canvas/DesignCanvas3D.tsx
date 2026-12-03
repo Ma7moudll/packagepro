@@ -5,7 +5,14 @@ import { assertPreviewLayers, previewFacePlan } from "@/lib/editor/services/prev
 import { BoardStudioEnvironment } from "./BoardStudioEnvironment"
 import {ProductOpeningCamera} from "./ProductOpeningCamera"
 import { Canvas, useThree, useFrame } from "@react-three/fiber"
-import { useState, useEffect, useCallback, useRef, useMemo, Suspense } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo, Suspense, useSyncExternalStore } from "react"
+import {
+  cancelPlacement,
+  enterFaceView,
+  getPendingPlacement,
+  placePendingOnFace,
+  subscribePlacement,
+} from "@/lib/editor/face-placement"
 import { productPreviewCoverage } from "@/lib/editor/product-preview-coverage"
 import { getBoxModel, setArtworkLightScale } from "@/components/design-editor/models/BoxModels"
 import { useDesignStore } from "@/lib/editor/state/store"
@@ -17,6 +24,7 @@ import { Stage, ContactShadows } from "@react-three/drei"
 import * as THREE from "three"
 import type { FaceId } from "@/lib/editor/state/types"
 import { useLanguage } from "@/providers/language-provider"
+import { FaceActionOverlay } from "@/components/editor/canvas/FaceActionOverlay"
 import { CARTON_APPEARANCE_LABEL, CARTON_APPEARANCE_FAMILIES } from "@/lib/editor/carton-material-appearance"
 import { cartonMaterialAppearanceEnabled } from "@/lib/editor/carton-material-appearance-flags"
 
@@ -43,115 +51,6 @@ function CartonAppearanceCaption() {
   )
 }
 
-// Loading fallback
-function LoadingBox() {
-  return (
-    <mesh>
-      <boxGeometry args={[1, 0.5, 0.8]} />
-      <meshStandardMaterial color="#e0d0c0" wireframe />
-    </mesh>
-  )
-}
-
-/**
- * M7-D: resolves a raycast intersection to a stable Face ID via the explicit
- * `mesh.userData.faceId` metadata attached to every printable surface in
- * BoxModels. The id must come from the ProductStructure face list (model.faces);
- * anything else (decorative meshes, ground, shadows) is ignored.
- */
-function useFaceValidity() {
-  return useCallback((faceId: string): boolean => {
-    const faces = useDesignStore.getState().model.faces
-    if (faces.some((f) => f.id === faceId)) return true
-    // `inside_*` faces map to their outer ProductStructure sibling.
-    return faces.some((f) => f.id === faceId.replace("inside_", ""))
-  }, [])
-}
-
-/**
- * M7-D: selection highlight — dims every printable mesh belonging to the
- * currently selected face by swapping in a cloned (emissive) material. The
- * clone is reverted when the selection changes or the component/effect re-runs,
- * so shared fallback materials are never mutated across faces.
- */
-function FaceHighlight({ selectedFace }: { selectedFace: FaceId }) {
-  const { scene } = useThree()
-  const model = useDesignStore((s) => s.model)
-  const layers = useDesignStore((s) => s.layers)
-
-  useEffect(() => {
-    // Outline the selected face instead of tinting it: an amber emissive
-    // clone repainted the whole face tan and masked the real board color.
-    const attached: Array<{ mesh: THREE.Mesh; line: THREE.LineSegments }> = []
-    scene.traverse((o) => {
-      const mesh = o as THREE.Mesh
-      if (!mesh.isMesh) return
-      const fid = (mesh.userData as any)?.faceId
-      const inner = (mesh.userData as any)?.insideFaceId
-      if ((!fid || fid !== selectedFace) && inner !== selectedFace) return
-      const line = new THREE.LineSegments(
-        new THREE.EdgesGeometry(mesh.geometry, 30),
-        new THREE.LineBasicMaterial({ color: "#1d4ed8" })
-      )
-      ;(line as any).__m7dFaceOutline = true
-      mesh.add(line)
-      attached.push({ mesh, line })
-    })
-    return () => {
-      attached.forEach(({ mesh, line }) => {
-        mesh.remove(line)
-        line.geometry.dispose()
-        ;(line.material as THREE.Material).dispose()
-      })
-    }
-  }, [scene, selectedFace, model, layers])
-
-  return null
-}
-
-/**
- * M7-D: gentle continuous rotation of the physical model (standard packaging
- * preview behaviour). Exposes a small harness (`__editorSpinBox`) so E2E tests
- * can pin the box to a fixed azimuth; picking itself always uses the real
- * raycaster — this only turns the model like a user turntable.
- */
-const spinConfig = {
-  active: true,
-  speed: 0.5,
-  yOverride: null as number | null,
-}
-
-function SpinBox({ children }: { children: React.ReactNode }) {
-  const groupRef = useRef<THREE.Group>(null)
-  useFrame((_, delta) => {
-    const g = groupRef.current
-    if (!g) return
-    if (spinConfig.yOverride !== null) {
-      g.rotation.y = spinConfig.yOverride
-    } else if (spinConfig.active) {
-      g.rotation.y += delta * spinConfig.speed
-    }
-  })
-  useEffect(() => {
-    ;(window as any).__editorSpinBox = spinConfig
-    return () => {
-      delete (window as any).__editorSpinBox
-    }
-  }, [])
-  return <group ref={groupRef}>{children}</group>
-}
-
-/**
- * M7-D E2E harness: drives the REAL raycaster against the REAL scene and camera
- * (no fake picking) and applies the same selection path used by pointer clicks.
- *   - __editorPickFace(clientX, clientY[, {apply}]) -> NDC via live canvas rect,
- *     raycast, pick first hit carrying userData.faceId, return faceId (or null).
- *   - __editorPickFaceAt(ndcX, ndcY[, {apply}]) -> same, with explicit NDC.
- *   - __editorPickScan({step}) -> grid-scan NDC with the SAME raycast path and
- *     returns every distinct faceId currently visible + a hit ndc for each.
- *   - __editor3DFaces() -> per tagged mesh {faceId, position, ndc, visible}
- *     for projecting / aiming deterministic probes.
- */
 function PickBridge() {
   const { scene, camera, gl } = useThree()
   const isValidFace = useFaceValidity()
@@ -332,25 +231,62 @@ export function DesignCanvas3D({ productType }: DesignCanvas3DProps) {
   const setSelectedFace = useDesignStore((s) => s.setSelectedFace)
   const isValidFace = useFaceValidity()
 
+  // Q4: click-a-face placement + face-view entry. `pointedFace` is
+  // the face under the cursor (hover) or just clicked; the overlay
+  // offers that face's flat view, and while a placement is pending
+  // a click commits the pending element onto the clicked face.
+  const pendingPlacement = useSyncExternalStore(subscribePlacement, getPendingPlacement, getPendingPlacement)
+  const [pointedFace, setPointedFace] = useState<FaceId | null>(null)
+
+  // Leaving the 3D view cancels a pending placement — it creates
+  // nothing (the placement module's stated rule).
+  useEffect(() => () => cancelPlacement(), [])
+  // Esc cancels a pending placement.
+  useEffect(() => {
+    if (!pendingPlacement) return
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") cancelPlacement()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [pendingPlacement])
+
   // M7-D: physical-surface pick. The primary (and only) face resolution path is
   // the explicit mesh.userData.faceId, validated against ProductStructure faces.
   // No normal-based guessing, array indices or hard-coded coordinates.
-  const handleFaceSelect = (e: any) => {
-    if (!e?.intersections?.length) return
-    // Preserve orbit interaction: dragging the view must never select a face.
-    if (typeof e.delta === "number" && e.delta > 6) return
-    // R3F forwards the handler once per intersected descendant mesh (in
-    // distance order). Resolve the physical surface under the cursor as the
-    // NEAREST tagged hit rather than trusting the single e.object (which would
-    // be last-write-wins and favor the farthest face).
+  // R3F forwards the handler once per intersected descendant mesh (in
+  // distance order). Resolve the physical surface under the cursor as the
+  // NEAREST tagged hit rather than trusting the single e.object (which would
+  // be last-write-wins and favor the farthest face).
+  const resolveFaceFromEvent = (e: any): FaceId | null => {
+    if (!e?.intersections?.length) return null
     const nearestTagged = (e.intersections as any[])
       .map((h: any) => ({
         faceId: intersectionFaceId(h),
         distance: h?.distance,
       }))
       .find((h: any) => h.faceId && isValidFace(h.faceId))
-    if (!nearestTagged) return
-    setSelectedFace(nearestTagged.faceId as FaceId)
+    return nearestTagged ? (nearestTagged.faceId as FaceId) : null
+  }
+
+  const handleFaceSelect = (e: any) => {
+    // Preserve orbit interaction: dragging the view must never select a face.
+    if (typeof e.delta === "number" && e.delta > 6) return
+    const faceId = resolveFaceFromEvent(e)
+    if (!faceId) return
+    setPointedFace(faceId)
+    // Q4: while a placement is pending, the click places the
+    // pending element on this face instead of merely selecting it.
+    if (getPendingPlacement()) {
+      placePendingOnFace(useDesignStore, faceId)
+      return
+    }
+    setSelectedFace(faceId)
+  }
+
+  const handleFaceHover = (e: any) => {
+    const faceId = resolveFaceFromEvent(e)
+    setPointedFace((prev) => (prev === faceId ? prev : faceId))
   }
 
   const reliefMasks = useMemo(() => generateReliefMasks(layers, model), [layers, model])
@@ -432,8 +368,16 @@ export function DesignCanvas3D({ productType }: DesignCanvas3DProps) {
   const camPos: [number, number, number] = [camDist * 0.62, camDist * 0.5, camDist * 0.62]
 
   return (
-    <div className="w-full h-full" style={{ background: "#f8f8f8", position: captionOn ? "relative" : undefined }}>
+    <div className="w-full h-full" style={{ background: "#f8f8f8", position: captionOn ? "relative" : undefined }} onMouseLeave={() => setPointedFace(null)}>
       {captionOn && <CartonAppearanceCaption />}
+      {(pendingPlacement || pointedFace) && (
+        // Q4: a zero-height relative anchor for the face-action
+        // overlay — the overlay positions itself against this
+        // anchor, so the wrapper above keeps its pre-Q4 style.
+        <div className="relative w-full" style={{ height: 0, zIndex: 6 }}>
+          <FaceActionOverlay pointedFace={pointedFace} />
+        </div>
+      )}
       <Canvas
         key={camDist.toFixed(2)}
         shadows
@@ -454,6 +398,12 @@ export function DesignCanvas3D({ productType }: DesignCanvas3DProps) {
         <SceneCaptureBridge revision={revision} ready={textureRevision === revision} />
         <PickBridge />
         <FaceHighlight selectedFace={selectedFace} />
+        {/* Q4: the pointed (hovered) face gets its own outline in a
+            distinct colour, so hover and selection never read as
+            the same state. */}
+        {pointedFace && pointedFace !== selectedFace && (
+          <FaceHighlight selectedFace={pointedFace} color="#f59e0b" />
+        )}
 
         {/* إضاءة واقعية للكرتون */}
         {(model.boardSpecification || (productPreviewCoverage(model.type).family && productPreviewCoverage(model.type).family !== "mailer")) && <BoardStudioEnvironment />}
@@ -520,6 +470,8 @@ export function DesignCanvas3D({ productType }: DesignCanvas3DProps) {
             <group
               position={[0, 0, 0]}
               onClick={handleFaceSelect}
+              onPointerMove={handleFaceHover}
+              onPointerLeave={() => setPointedFace(null)}
             >
               <BoxModel
                 dimensions={model.dimensions}

@@ -33,6 +33,7 @@ import { StockImagesPanel } from "@/components/editor/panels/StockImagesPanel"
 import { ElementsLibraryPanel } from "@/components/editor/panels/ElementsLibraryPanel"
 import { TextTemplatesPanel } from "@/components/editor/panels/TextTemplatesPanel"
 import { useDesignStore } from "@/lib/editor/state/store"
+import { requestAdd } from "@/lib/editor/face-placement"
 import { useAuth } from "@/providers/auth-provider"
 import {
   Accordion,
@@ -56,7 +57,6 @@ type MainSection = (typeof MAIN_SECTIONS)[number]["id"]
 export function EditorLeftSidebar() {
   const { language, isRTL } = useLanguage()
   const { user } = useAuth()
-  const addLayer = useDesignStore((s) => s.addLayer)
   const leftSidebarOpen = useDesignStore((s) => s.ui.leftSidebarOpen)
   const simpleModeStored = useDesignStore((s) => s.ui.simpleMode)
   const setSimpleMode = useDesignStore((s) => s.setSimpleMode)
@@ -77,7 +77,7 @@ export function EditorLeftSidebar() {
         variant="outline"
         className="w-full justify-start h-12 hover:border-slate-400"
         onClick={() => {
-          addLayer({
+          requestAdd(useDesignStore, {
             type: "text",
             name: "Heading",
             textProperties: {
@@ -106,7 +106,7 @@ export function EditorLeftSidebar() {
         variant="outline"
         className="w-full justify-start h-10 hover:border-slate-400"
         onClick={() => {
-          addLayer({
+          requestAdd(useDesignStore, {
             type: "text",
             name: "Subheading",
             textProperties: {
@@ -132,7 +132,7 @@ export function EditorLeftSidebar() {
         variant="outline"
         className="w-full justify-start h-9 hover:border-slate-400"
         onClick={() => {
-          addLayer({
+          requestAdd(useDesignStore, {
             type: "text",
             name: "Body",
             textProperties: {
@@ -170,7 +170,7 @@ export function EditorLeftSidebar() {
           variant="outline"
           className="flex flex-col items-center justify-center h-20 gap-2 hover:border-slate-400"
           onClick={() => {
-            addLayer({
+            requestAdd(useDesignStore, {
               type: "shape",
               name: item.name,
               shapeProperties: {

@@ -3,6 +3,7 @@
 import { useState, useRef } from "react"
 import { useBrandStore } from "@/lib/editor/state/brand-store"
 import { useDesignStore } from "@/lib/editor/state/store"
+import { requestAdd } from "@/lib/editor/face-placement"
 import { useLanguage } from "@/providers/language-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -47,7 +48,6 @@ const FONT_OPTIONS = [
 export function BrandKitPanel() {
   const { language } = useLanguage()
   const { brandKit, addColor, removeColor, addFont, removeFont, addLogo, removeLogo } = useBrandStore()
-  const addLayer = useDesignStore((s) => s.addLayer)
   const [addingColor, setAddingColor] = useState(false)
   const [newColor, setNewColor] = useState("#3b82f6")
   const [addingFont, setAddingFont] = useState(false)
@@ -80,7 +80,7 @@ export function BrandKitPanel() {
   }
 
   const applyBrandColor = (color: string) => {
-    addLayer({
+    requestAdd(useDesignStore, {
       type: "shape",
       name: "Brand Color Swatch",
       shapeProperties: {
@@ -98,7 +98,7 @@ export function BrandKitPanel() {
     const img = new Image()
     img.onload = () => {
       const scale = computeSmartScale(img.naturalWidth, img.naturalHeight, canvas.width, canvas.height)
-      addLayer({
+      requestAdd(useDesignStore, {
         type: "image",
         name: logo.name,
         imageProperties: {
@@ -114,7 +114,7 @@ export function BrandKitPanel() {
   }
 
   const applyBrandFont = (font: string) => {
-    addLayer({
+    requestAdd(useDesignStore, {
       type: "text",
       name: `${font} Text`,
       textProperties: {

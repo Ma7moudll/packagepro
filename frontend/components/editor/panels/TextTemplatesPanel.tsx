@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react"
 import { useDesignStore } from "@/lib/editor/state/store"
+import { requestAdd } from "@/lib/editor/face-placement"
 import { useLanguage } from "@/providers/language-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,7 +18,6 @@ import {
 
 export function TextTemplatesPanel() {
   const { language } = useLanguage()
-  const addLayer = useDesignStore((s) => s.addLayer)
   const [search, setSearch] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("all")
 
@@ -31,7 +31,7 @@ export function TextTemplatesPanel() {
 
   // Add text template as layer
   const handleAddTemplate = (template: TextTemplate) => {
-    addLayer({
+    requestAdd(useDesignStore, {
       type: "text",
       name: template.name.en,
       textProperties: { ...template.textProperties },

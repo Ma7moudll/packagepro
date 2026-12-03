@@ -6,6 +6,9 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  AlignStartVertical,
+  AlignCenterVertical,
+  AlignEndVertical,
   Copy,
   Trash2,
   Lock,
@@ -21,6 +24,7 @@ import { useLanguage } from "@/providers/language-provider"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Slider } from "@/components/ui/slider"
 import { RepeatTool } from "@/components/editor/tools/RepeatTool"
+import { alignedPosition, type AlignAction } from "@/lib/editor/align-to-face"
 import {productConfiguration} from "@/lib/editor/product-configuration"
 import { cn } from "@/lib/utils"
 
@@ -44,16 +48,19 @@ export function EditorBottomBar() {
 
   const selectedLayers = layers.filter((l) => selectedIds.includes(l.id) && l.faceId === selectedFace)
 
-  const canvasWidth = useDesignStore((s) => s.canvas.width)
+  const canvas = useDesignStore((s) => s.canvas)
 
-  const handleAlign = (align: "left" | "center" | "right") => {
+  // Q4: align-to-face, all six actions, computed against the
+  // selected face's real printable area (the canvas extent inset
+  // by the safe zone) and the layer's rendered extent — see
+  // lib/editor/align-to-face.ts. This replaces the horizontal
+  // trio's previous fixed 50px offsets and adds the vertical trio.
+  const handleAlign = (action: AlignAction) => {
     if (selectedLayers.length === 0) return
+    const panel = { w: canvas.width, h: canvas.height }
     selectedLayers.forEach((layer) => {
-      let newX = layer.position.x
-      if (align === "left") newX = 50
-      else if (align === "center") newX = canvasWidth / 2
-      else if (align === "right") newX = canvasWidth - 50
-      updateLayer(layer.id, (l) => ({ ...l, position: { ...l.position, x: newX } }))
+      const next = alignedPosition(layer, action, panel)
+      updateLayer(layer.id, (l) => ({ ...l, position: next }))
     })
   }
 
@@ -260,6 +267,53 @@ export function EditorBottomBar() {
               </Button>
             </TooltipTrigger>
             <TooltipContent>{language === "ar" ? "يمين" : "Right"}</TooltipContent>
+          </Tooltip>
+
+          <div className="w-px h-4 bg-slate-300 mx-0.5" />
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 rounded-md hover:bg-white"
+                onClick={() => handleAlign("top")}
+                disabled={!hasSelection}
+              >
+                <AlignStartVertical className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{language === "ar" ? "أعلى" : "Top"}</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 rounded-md hover:bg-white"
+                onClick={() => handleAlign("middle")}
+                disabled={!hasSelection}
+              >
+                <AlignCenterVertical className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{language === "ar" ? "وسط عمودي" : "Middle"}</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 rounded-md hover:bg-white"
+                onClick={() => handleAlign("bottom")}
+                disabled={!hasSelection}
+              >
+                <AlignEndVertical className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{language === "ar" ? "أسفل" : "Bottom"}</TooltipContent>
           </Tooltip>
         </div>
         )}

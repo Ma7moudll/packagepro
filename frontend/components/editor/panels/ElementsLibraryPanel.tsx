@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react"
 import { useDesignStore } from "@/lib/editor/state/store"
+import { requestAdd } from "@/lib/editor/face-placement"
 import { useLanguage } from "@/providers/language-provider"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -24,7 +25,6 @@ import { SHAPE_CATEGORIES, getShapesByCategory, searchShapes, ShapeItem } from "
 
 export function ElementsLibraryPanel() {
   const { language } = useLanguage()
-  const addLayer = useDesignStore((s) => s.addLayer)
   const [search, setSearch] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("eco")
   const [shapeSearch, setShapeSearch] = useState("")
@@ -57,7 +57,7 @@ export function ElementsLibraryPanel() {
 
   const handleAddElement = (element: ElementItem) => {
     const svgDataUrl = `data:image/svg+xml,${encodeURIComponent(element.svg)}`
-    addLayer({
+    requestAdd(useDesignStore, {
       type: "image",
       name: element.name.en,
       imageProperties: { src: svgDataUrl, naturalWidth: 100, naturalHeight: 100 },
@@ -67,7 +67,7 @@ export function ElementsLibraryPanel() {
 
   const handleAddShape = (shape: ShapeItem) => {
     const svgDataUrl = `data:image/svg+xml,${encodeURIComponent(shape.svg)}`
-    addLayer({
+    requestAdd(useDesignStore, {
       type: "image",
       name: shape.name.en,
       imageProperties: { src: svgDataUrl, naturalWidth: 100, naturalHeight: 100 },
