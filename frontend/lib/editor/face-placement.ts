@@ -53,6 +53,21 @@
  * - Cancelling (the banner's cancel action, Esc, or leaving the 3D
  *   view) creates nothing. Committing to a face the model does not
  *   carry keeps the pending placement and creates nothing.
+ * - Q7 EXCEPTION (reviewer decision, T219m): the Add panel's
+ *   three text buttons (Heading / Subheading / Body text) do NOT
+ *   arm a placement in the 3D view. They call requestAddImmediate
+ *   below, which delegates straight to the store's addLayer — the
+ *   same delegation requestAdd performs whenever its rule does
+ *   not apply — so the text lands at once on the currently
+ *   selected face, with exactly the defaults the 2D add flow
+ *   produces for that face, and no banner appears. A face is
+ *   always selected, so the immediate path always has a target;
+ *   choosing a DIFFERENT face is one plain face click (which
+ *   selects it) before the text click, or Q4's armed flow for the
+ *   kinds that still arm. The exception is scoped to those three
+ *   buttons' entry: requestAdd's contract is unchanged, so text
+ *   templates and every other add kind (shapes, elements,
+ *   uploads, brand kit) still arm in 3D exactly as before.
  * - Face validity mirrors the 3D canvas's own rule
  *   (DesignCanvas3D's useFaceValidity): a face is offered when it
  *   is listed in model.faces, or when its outer sibling is (an
@@ -149,6 +164,22 @@ export function requestAdd(
     return ""
   }
   return state.addLayer(partial)
+}
+
+/**
+ * The immediate add-flow entry (Q7): the Add panel's text buttons
+ * call this instead of requestAdd. It never intercepts — in every
+ * view it delegates to the store's addLayer unchanged and returns
+ * the new layer's id, so in the 3D view the element is created at
+ * once on the currently selected face (addLayer's own face and
+ * centre defaults), exactly as the same add behaves in the 2D
+ * view through requestAdd's non-intercepted path.
+ */
+export function requestAddImmediate(
+  store: PlacementStoreHandle,
+  partial: Partial<Layer>,
+): string {
+  return store.getState().addLayer(partial)
 }
 
 /** Cancel the pending placement. Nothing is created. */

@@ -33,7 +33,7 @@ import { StockImagesPanel } from "@/components/editor/panels/StockImagesPanel"
 import { ElementsLibraryPanel } from "@/components/editor/panels/ElementsLibraryPanel"
 import { TextTemplatesPanel } from "@/components/editor/panels/TextTemplatesPanel"
 import { useDesignStore } from "@/lib/editor/state/store"
-import { requestAdd } from "@/lib/editor/face-placement"
+import { requestAdd, requestAddImmediate } from "@/lib/editor/face-placement"
 import { useAuth } from "@/providers/auth-provider"
 import {
   Accordion,
@@ -77,7 +77,7 @@ export function EditorLeftSidebar() {
         variant="outline"
         className="w-full justify-start h-12 hover:border-slate-400"
         onClick={() => {
-          requestAdd(useDesignStore, {
+          requestAddImmediate(useDesignStore, {
             type: "text",
             name: "Heading",
             textProperties: {
@@ -106,7 +106,7 @@ export function EditorLeftSidebar() {
         variant="outline"
         className="w-full justify-start h-10 hover:border-slate-400"
         onClick={() => {
-          requestAdd(useDesignStore, {
+          requestAddImmediate(useDesignStore, {
             type: "text",
             name: "Subheading",
             textProperties: {
@@ -132,7 +132,7 @@ export function EditorLeftSidebar() {
         variant="outline"
         className="w-full justify-start h-9 hover:border-slate-400"
         onClick={() => {
-          requestAdd(useDesignStore, {
+          requestAddImmediate(useDesignStore, {
             type: "text",
             name: "Body",
             textProperties: {
