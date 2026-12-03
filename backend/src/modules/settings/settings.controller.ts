@@ -11,6 +11,10 @@ import {
   updateSiteContactSetting,
 } from './site-contact-settings.service';
 import { getProviderReadiness } from './provider-readiness.service';
+import {
+  getShippingRateSetting,
+  updateShippingRateSetting,
+} from './shipping-rate-settings.service';
 
 // Batch T81: the admin VAT-setting endpoints. Admin-gated like
 // the payment confirm (authenticate + requireAdmin in the
@@ -82,6 +86,30 @@ export class SettingsController {
     await authenticate(request, reply);
     await requireAdmin(request, reply);
     const data = getProviderReadiness();
+    return reply.send({ success: true, data });
+  }
+
+  // Batch T209m: the admin shipping-rate endpoints, gated
+  // exactly like the tax ones above; validation refusals come
+  // from the service as ValidationError with the reason.
+  async getShippingRates(request: FastifyRequest, reply: FastifyReply) {
+    await authenticate(request, reply);
+    await requireAdmin(request, reply);
+    const data = await getShippingRateSetting();
+    return reply.send({ success: true, data });
+  }
+
+  async updateShippingRates(request: FastifyRequest, reply: FastifyReply) {
+    await authenticate(request, reply);
+    await requireAdmin(request, reply);
+    const actor = (request as AuthenticatedRequest).user;
+    const body = (request.body ?? {}) as {
+      bands?: unknown;
+      dimensionalDivisor?: unknown;
+      surchargeThresholdKg?: unknown;
+      surchargePerKgEgp?: unknown;
+    };
+    const data = await updateShippingRateSetting(actor.userId, body);
     return reply.send({ success: true, data });
   }
 

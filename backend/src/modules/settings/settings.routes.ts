@@ -38,4 +38,13 @@ export async function settingsRoutes(fastify: FastifyInstance) {
   fastify.get('/admin/settings/provider-readiness', async (request, reply) => {
     return settingsController.getProviderReadiness(request, reply);
   });
+
+  // Batch T209m: admin shipping-rate setting.
+  fastify.get('/admin/settings/shipping-rates', async (request, reply) => {
+    return settingsController.getShippingRates(request, reply);
+  });
+
+  fastify.patch('/admin/settings/shipping-rates', async (request, reply) => {
+    return settingsController.updateShippingRates(request, reply);
+  });
 }

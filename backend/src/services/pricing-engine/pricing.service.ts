@@ -6,12 +6,13 @@ import {
   calculateSurfaceArea,
   calculateConversionCost,
   calculateTax,
-  estimateShippingCost,
+  estimateShippingCostWithRates,
   Dimensions,
   PricingBreakdown,
   MaterialCost,
 } from './calculations';
 import { getEffectiveTaxRate, getTaxShippingApplies } from '../../modules/settings/tax-settings.service';
+import { getEffectiveShippingRates } from '../../modules/settings/shipping-rate-settings.service';
 
 export interface PricingRequest {
   productType: 'box' | 'bag' | 'label';
@@ -276,7 +277,10 @@ export class PricingService {
       request.complexity || 'medium',
       request.taxRate ?? (await getEffectiveTaxRate()),
       request.weightPerUnit,
-      await getTaxShippingApplies()
+      await getTaxShippingApplies(),
+      // Batch T209m: price shipping from the admin shipping-rate
+      // setting (the built-in fallback until an admin saves rows).
+      await getEffectiveShippingRates()
     );
 
     return {
@@ -633,10 +637,13 @@ export class PricingService {
     // of the tax base. The switch applies even when a caller
     // overrides the rate per request — it is a property of the
     // business setting, not of the rate source.
-    const shippingEstimate = estimateShippingCost(
+    const shippingEstimate = estimateShippingCostWithRates(
       dimensions,
       quantity,
-      product.boxType === 'label' || product.boxType === 'poly-mailer' ? 0.03 : undefined
+      product.boxType === 'label' || product.boxType === 'poly-mailer' ? 0.03 : undefined,
+      // Batch T209m: the admin shipping-rate setting (fallback
+      // rates until an admin saves rows).
+      await getEffectiveShippingRates()
     );
     const tax = calculateTax(
       (await getTaxShippingApplies()) ? subtotal + shippingEstimate : subtotal,

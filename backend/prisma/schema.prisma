@@ -117,6 +117,7 @@ enum AuditAction {
   TAX_SETTING_CHANGED
   BANK_TRANSFER_DETAILS_CHANGED
   SITE_CONTACT_CHANGED
+  SHIPPING_RATE_SETTING_CHANGED
   DIELINE_UPLOADED
   DIELINE_MAP_SAVED
   DIELINE_CONFIRMED
@@ -638,6 +639,25 @@ model TaxSetting {
   updatedAt   DateTime @updatedAt
 
   @@map("tax_settings")
+}
+
+// Batch T209m: the admin shipping-rate setting — the weight
+// bands and surcharge parameters estimateShippingCost prices
+// from (see shipping-rate-settings.service). Bands are stored
+// as JSON ([{ maxWeightKg, priceEgp }], last band open-ended);
+// until a row exists, the read path returns the built-in
+// fallback rates and no price changes.
+model ShippingRateSetting {
+  id                   String   @id @default("singleton")
+  bands                Json
+  dimensionalDivisor   Decimal  @db.Decimal(10, 2)
+  surchargeThresholdKg Decimal  @db.Decimal(10, 2)
+  surchargePerKgEgp    Decimal  @db.Decimal(10, 2)
+  updatedBy            String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("shipping_rate_settings")
 }
 
 model Payment {

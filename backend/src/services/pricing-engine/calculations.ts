@@ -151,27 +151,75 @@ export function applyMargin(
 }
 
 /**
- * Calculate shipping cost estimate based on dimensions and weight
+ * Shipping-rate configuration (Batch T209m): the full structure
+ * the estimate below prices from — weight bands plus the
+ * dimensional-weight divisor and the overweight surcharge.
  */
-export function estimateShippingCost(
+export interface ShippingRateBand {
+  /**
+   * Inclusive upper bound of the band, in kg of TOTAL weight.
+   * null = no upper bound; only the last band may be open-ended,
+   * and the last band must be, so every weight is priced.
+   */
+  maxWeightKg: number | null;
+  /** Band price in EGP. */
+  priceEgp: number;
+}
+
+export interface ShippingRateConfig {
+  bands: ShippingRateBand[];
+  /** Dimensional weight = volume (cm3) / this divisor. */
+  dimensionalDivisor: number;
+  /** Chargeable weight above this many kg is surcharged. */
+  surchargeThresholdKg: number;
+  /** EGP per chargeable kg above the surcharge threshold. */
+  surchargePerKgEgp: number;
+}
+
+/**
+ * The built-in fallback rates: the values the pre-T209m
+ * calculation hardcoded (~55 EGP light parcels up to ~150 EGP
+ * heavy, in line with Egyptian courier rates of the Bosta/Mylerz
+ * class). Since T209m these are ONLY the fallback: the admin
+ * shipping-rate setting (shipping-rate-settings.service) governs
+ * once an admin saves rows, and its read path returns exactly
+ * this config until then — no behaviour or rate changes until a
+ * save happens.
+ */
+export const DEFAULT_SHIPPING_RATES: ShippingRateConfig = {
+  bands: [
+    { maxWeightKg: 2, priceEgp: 55 },
+    { maxWeightKg: 5, priceEgp: 75 },
+    { maxWeightKg: 10, priceEgp: 100 },
+    { maxWeightKg: null, priceEgp: 150 },
+  ],
+  dimensionalDivisor: 5000,
+  surchargeThresholdKg: 5,
+  surchargePerKgEgp: 10,
+};
+
+/**
+ * Calculate shipping cost estimate based on dimensions and
+ * weight, priced from an explicit rate config (Batch T209m).
+ */
+export function estimateShippingCostWithRates(
   dimensions: Dimensions,
   quantity: number,
-  weightPerUnit: number = 0.1 // kg per unit (default)
+  weightPerUnit: number = 0.1, // kg per unit (default)
+  rates: ShippingRateConfig = DEFAULT_SHIPPING_RATES
 ): number {
   // Simplified shipping calculation
   // In production, this should integrate with shipping APIs
   const totalWeight = quantity * weightPerUnit;
 
-  // Base shipping cost in EGP, in line with Egyptian courier rates
-  // (Bosta/Mylerz class): ~55 EGP light parcels up to ~150 EGP heavy.
-  let baseShipping = 55;
-
-  if (totalWeight > 10) {
-    baseShipping = 150;
-  } else if (totalWeight > 5) {
-    baseShipping = 100;
-  } else if (totalWeight > 2) {
-    baseShipping = 75;
+  // Base shipping cost in EGP: the first band whose bound covers
+  // the total weight (the open-ended last band covers the rest).
+  let baseShipping = rates.bands[rates.bands.length - 1].priceEgp;
+  for (const band of rates.bands) {
+    if (band.maxWeightKg === null || totalWeight <= band.maxWeightKg) {
+      baseShipping = band.priceEgp;
+      break;
+    }
   }
 
   // Add dimensional weight calculation
@@ -190,14 +238,29 @@ export function estimateShippingCost(
     h = h * 2.54;
   }
 
-  const dimensionalWeight = (l * w * h) / 5000; // DHL formula
+  const dimensionalWeight = (l * w * h) / rates.dimensionalDivisor; // DHL formula
   const chargeableWeight = Math.max(totalWeight, dimensionalWeight);
 
-  if (chargeableWeight > 5) {
-    baseShipping += (chargeableWeight - 5) * 10; // EGP per extra kg
+  if (chargeableWeight > rates.surchargeThresholdKg) {
+    baseShipping +=
+      (chargeableWeight - rates.surchargeThresholdKg) * rates.surchargePerKgEgp; // EGP per extra kg
   }
 
   return Math.round(baseShipping * 100) / 100;
+}
+
+/**
+ * The fallback estimate: the pre-T209m behaviour, kept for the
+ * synchronous callers. Async pricing paths resolve the admin
+ * setting instead (see pricing.service) and call
+ * estimateShippingCostWithRates with it.
+ */
+export function estimateShippingCost(
+  dimensions: Dimensions,
+  quantity: number,
+  weightPerUnit: number = 0.1 // kg per unit (default)
+): number {
+  return estimateShippingCostWithRates(dimensions, quantity, weightPerUnit, DEFAULT_SHIPPING_RATES);
 }
 
 export interface ShippingLine {
@@ -268,7 +331,12 @@ export function calculatePrice(
   // Batch T99: when true, the tax base is subtotal + shipping
   // (the admin shipping VAT switch). Default false preserves the
   // pre-T99 base for every other caller.
-  taxShipping: boolean = false
+  taxShipping: boolean = false,
+  // Batch T209m: the shipping rates to price from. Optional and
+  // defaulted to the built-in fallback so every existing caller
+  // keeps its exact behaviour; the async pricing service passes
+  // the admin setting it resolved.
+  shippingRates: ShippingRateConfig = DEFAULT_SHIPPING_RATES
 ): PricingBreakdown {
   // 1. Calculate surface area
   const surfaceArea = calculateSurfaceArea(dimensions, productType);
@@ -295,10 +363,11 @@ export function calculatePrice(
 
   // 6. Estimate shipping (Batch T99: computed before tax,
   // because the shipping switch makes it part of the tax base)
-  const shippingEstimate = estimateShippingCost(
+  const shippingEstimate = estimateShippingCostWithRates(
     dimensions,
     quantity,
-    weightPerUnit
+    weightPerUnit,
+    shippingRates
   );
 
   // 7. Calculate tax — on the subtotal alone, or on subtotal +

@@ -2,6 +2,7 @@
 import { FinanceSummary } from "@/components/admin/finance-summary";
 import { PendingTransfers } from "@/components/admin/pending-transfers";
 import { TaxSettings } from "@/components/admin/tax-settings";
+import { ShippingRateSettings } from "@/components/admin/shipping-rate-settings";
 import { BankTransferSettings } from "@/components/admin/bank-transfer-settings";
 import { SiteContactSettings } from "@/components/admin/site-contact-settings";
 import { ProviderReadiness } from "@/components/admin/provider-readiness";
@@ -118,6 +119,7 @@ export default function AdminFinancePage() {
 
           <div className="mb-6">
             <TaxSettings />
+            <ShippingRateSettings />
             <BankTransferSettings />
             <SiteContactSettings />
             <ProviderReadiness />
