@@ -53,7 +53,11 @@
 
 import { serializeSVG } from "./dieline-service.ts"
 import { batch1PreparedProductBySlug } from "../batch1-prep.ts"
-import { generateCatalogueDieline } from "../../dieline-gen/library.ts"
+import {
+  CATALOGUE_ENTRIES,
+  generateCatalogueDieline,
+} from "../../dieline-gen/library.ts"
+import { getCatalogueProductBySlug } from "../../../../shared/catalog/products.ts"
 import { renderDielineSvg } from "../../dieline-gen/index.ts"
 import { flatBounds } from "../geometry/dieline.ts"
 import type { DielineResolution } from "../geometry/resolve-dieline.ts"
@@ -111,6 +115,36 @@ const fmtDim = (n: number): string => String(Math.round(n * 1000) / 1000)
 export function templateFileName(boxType: string, dims: ModelDimensions): string {
   const slug = boxType.replace(/_/g, "-").toLowerCase()
   return `template-${slug}-${fmtDim(dims.length)}x${fmtDim(dims.width)}x${fmtDim(dims.height)}mm.svg`
+}
+
+/**
+ * T227m — the panel caption's dimensions for a LIBRARY template
+ * whose entry carries the flat-pattern spec contract (the "bag"
+ * and "flat" generator types; see the CatalogueDielineEntry doc
+ * in lib/dieline-gen/library.ts): those entries' specs put the
+ * two planar dimensions in length/width and the nominal
+ * thickness in height — which is the catalogue row's middle
+ * field. The workflow panel's generic caption renders the store
+ * model's L×W×H triple, so for these products the thickness
+ * would read as a middle dimension ("300 × 5 × 400 mm" for a
+ * 300 × 400 mm mailer bag whose 5 is its nominal thickness).
+ * For a spec-carrying entry this returns the spec's planar pair
+ * ({length, width}) and the panel captions the template with
+ * those two dimensions only. Returns undefined for every other
+ * product — box-type library entries (their catalogue rows are
+ * true L×W×H) and every non-library template — leaving their
+ * captions exactly as they were. Caption rendering only: no
+ * geometry, filename, price or claim text is affected.
+ */
+export function libraryTemplateCaptionDims(
+  catalogueSlug: string | undefined | null,
+): { length: number; width: number } | undefined {
+  if (!catalogueSlug) return undefined
+  const product = getCatalogueProductBySlug(catalogueSlug)
+  if (!product) return undefined
+  const entry = CATALOGUE_ENTRIES[product.id]
+  if (!entry?.spec) return undefined
+  return { length: entry.spec.length, width: entry.spec.width }
 }
 
 export function resolveTemplateDownload(request: TemplateRequest): TemplateDownload {
