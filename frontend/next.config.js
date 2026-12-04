@@ -50,6 +50,33 @@ const nextConfig = {
       },
     ]
   },
+  async rewrites() {
+    return {
+      // T222m: the loyalty surface is hidden (reviewer
+      // decision, 2026-12-04). /retired/loyalty has no route,
+      // so /loyalty resolves to the site's existing 404
+      // behaviour (not-found page, real 404 status) while the
+      // browser URL stays /loyalty - a rewrite, not a
+      // redirect. The page file itself also stays in the
+      // tree, gated by its own notFound() call. Do not create
+      // a route at the destination or the surface returns.
+      //
+      // beforeFiles is load-bearing: a plain-array rewrite
+      // lands in afterFiles, which is only consulted when no
+      // filesystem route matches - and /loyalty has one, so
+      // the measured first attempt never fired (the route
+      // answered 200 with the not-found body). beforeFiles
+      // rewrites run before the filesystem is checked.
+      beforeFiles: [
+        {
+          source: '/loyalty',
+          destination: '/retired/loyalty',
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    }
+  },
 };
 
 module.exports = nextConfig;
