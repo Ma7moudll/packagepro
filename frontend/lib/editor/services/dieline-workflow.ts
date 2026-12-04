@@ -22,6 +22,11 @@
 //   - deferred products: no template, ever — the catalogue's recorded
 //     deferral reason is the state, and no other product's geometry
 //     is substituted.
+//     T226m adds ONE gated exception, off by default: a batch-1
+//     prepared product (lib/editor/batch1-prep.ts) resolves its
+//     own existing draft library dieline as the template while
+//     the preparation gate is on in a review build. The shipped
+//     default is unchanged.
 //   - a failed resolution (unsupported size / malformed blueprint)
 //     blocks the template with the resolution's own reason — the
 //     same fail-closed stance as the dieline view.
@@ -47,6 +52,9 @@
 // follow-up decision for the reviewer, not part of this patch.
 
 import { serializeSVG } from "./dieline-service.ts"
+import { batch1PreparedProductBySlug } from "../batch1-prep.ts"
+import { generateCatalogueDieline } from "../../dieline-gen/library.ts"
+import { renderDielineSvg } from "../../dieline-gen/index.ts"
 import { flatBounds } from "../geometry/dieline.ts"
 import type { DielineResolution } from "../geometry/resolve-dieline.ts"
 import { generateDieline } from "../utils/dieline-generator.ts"
@@ -63,6 +71,13 @@ export interface TemplateRequest {
   support?: "supported" | "deferred"
   /** The catalogue's recorded deferral reason, shown verbatim. */
   supportReason?: string
+  /**
+   * T226m: the store product's catalogue slug, used ONLY to
+   * resolve the batch-1 preparation gate for a deferred product
+   * (lib/editor/batch1-prep.ts). Absent or gate-off, the deferred
+   * branch below is exactly the pre-T226m behaviour.
+   */
+  catalogueSlug?: string
   /** The single canonical resolution (PackhelpEditor's), when one was made. */
   resolution?: DielineResolution
   model: {
@@ -78,7 +93,7 @@ export interface TemplateRequest {
 export type TemplateDownload =
   | {
       kind: "ready"
-      source: "canonical" | "legacy"
+      source: "canonical" | "legacy" | "library"
       svg: string
       fileName: string
       /** Canonical only: the sheet's true size in mm (the legacy net is
@@ -102,6 +117,28 @@ export function resolveTemplateDownload(request: TemplateRequest): TemplateDownl
   const { model } = request
 
   if (request.support === "deferred") {
+    // T226m: with the batch-1 preparation gate ON (default off),
+    // a prepared product's template is its existing draft
+    // library dieline — the same SVG the product page's draft
+    // panel shows — generated at the library entry's recorded
+    // (catalogue default) dimensions. A generation failure falls
+    // through to the deferred state: fail-closed, no substitute
+    // geometry. With the gate off this branch never resolves and
+    // the deferred state below is returned exactly as before.
+    const prepared = batch1PreparedProductBySlug(request.catalogueSlug)
+    if (prepared) {
+      try {
+        const dieline = generateCatalogueDieline(prepared.id)
+        return {
+          kind: "ready",
+          source: "library",
+          svg: renderDielineSvg(dieline),
+          fileName: templateFileName(model.type, model.dimensions),
+        }
+      } catch {
+        // fall through to the deferred state
+      }
+    }
     return {
       kind: "unavailable",
       reason:

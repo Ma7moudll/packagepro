@@ -23,6 +23,12 @@
  *    labelled as drafts, is a reviewer decision recorded in the
  *    T202m report; this module follows the brief's rule until
  *    that decision lands.)
+ *    T226m records the gated first step of that surfacing: the
+ *    11 batch-1 products (T225m study) resolve the same "draft"
+ *    decision while the default-OFF preparation gate
+ *    (lib/editor/batch1-prep.ts) is on in a review build. The
+ *    shipped default still returns the placeholder for every
+ *    deferred product, and no catalogue data changed.
  *
  * This module is pure (no React, no three.js) so the unit tests
  * exercise the real decisions in plain node.
@@ -34,6 +40,7 @@ import {
   type CatalogueProduct,
 } from "../../../shared/catalog/products.ts"
 import { productPreviewCoverage } from "../editor/product-preview-coverage.ts"
+import { isBatch1PreparedProductId } from "../editor/batch1-prep.ts"
 import {
   generateCatalogueDieline,
 } from "../dieline-gen/library.ts"
@@ -140,7 +147,15 @@ export type DielinePanelDecision =
 export function resolveDielinePanel(slug: string): DielinePanelDecision {
   const product = getCatalogueProductBySlug(slug)
   if (!product) return { kind: "placeholder", reason: "no-catalogue-entry" }
-  if (product.readiness.dieline !== "supported") {
+  // T226m: a deferred product resolves its draft ONLY when it is
+  // in the batch-1 prepared set AND the preparation gate is on
+  // (lib/editor/batch1-prep.ts, default off). The catalogue data
+  // is untouched — readiness stays "deferred" — and the decision
+  // produced is this function's own "draft" state, labelled with
+  // the library's own draft status by the panel. With the gate
+  // off this branch is unreachable and the placeholder below is
+  // returned exactly as before.
+  if (product.readiness.dieline !== "supported" && !isBatch1PreparedProductId(product.id)) {
     return {
       kind: "placeholder",
       product,

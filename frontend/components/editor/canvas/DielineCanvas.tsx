@@ -14,6 +14,8 @@ import { useDesignStore } from "@/lib/editor/state/store"
 import { generateTextureFromLayers } from "@/lib/editor/services/texture-generator"
 import { DielineView } from "@/components/editor/canvas/DielineView"
 import { DeferredDielinePlaceholder } from "@/components/editor/canvas/DeferredDielinePlaceholder"
+import { PreparedDielineView } from "@/components/editor/canvas/PreparedDielineView"
+import { batch1PreparedProductBySlug } from "@/lib/editor/batch1-prep"
 import { DielineWorkflowPanel } from "@/components/editor/canvas/DielineWorkflowPanel"
 import type { DielineResolution } from "@/lib/editor/geometry/resolve-dieline"
 
@@ -68,9 +70,24 @@ export function DielineCanvas({ resolution }: DielineCanvasProps) {
   // canvas resolves to — it is the one entry the three dieline states
   // share. It consumes the resolution prop as-is; geometry still
   // resolves exactly once, upstream in PackhelpEditor.
+  // T226m: with the batch-1 preparation gate ON (default off), a
+  // prepared product's deferred surface is its draft library
+  // dieline (PreparedDielineView, draft-labelled). The resolver
+  // returns undefined with the gate off, for non-batch products,
+  // and for unknown slugs — in all those cases the placeholder
+  // below renders exactly as before. The artwork withholding
+  // above is untouched: no artwork is painted on the prepared
+  // net either (the prepared view is display-only).
+  const preparedProduct =
+    product?.support === "deferred" ? batch1PreparedProductBySlug(product?.slug) : undefined
+
   const surface =
     product?.support === "deferred" ? (
-      <DeferredDielinePlaceholder reason={product.supportReason} />
+      preparedProduct ? (
+        <PreparedDielineView productId={preparedProduct.id} reason={product.supportReason} />
+      ) : (
+        <DeferredDielinePlaceholder reason={product.supportReason} />
+      )
     ) : (
       <DielineView
         resolution={resolution}

@@ -46,6 +46,7 @@ export function DielineWorkflowPanel({ resolution }: DielineWorkflowPanelProps) 
       resolveTemplateDownload({
         support: product?.support,
         supportReason: product?.supportReason,
+        catalogueSlug: product?.slug,
         resolution,
         model: {
           type: model.type,
@@ -56,7 +57,7 @@ export function DielineWorkflowPanel({ resolution }: DielineWorkflowPanelProps) 
         layers,
         backgroundColor,
       }),
-    [product?.support, product?.supportReason, resolution, model, layers, backgroundColor],
+    [product?.support, product?.supportReason, product?.slug, resolution, model, layers, backgroundColor],
   )
 
   const [downloaded, setDownloaded] = useState<string | null>(null)
