@@ -11,8 +11,12 @@ import { formatVatLabel } from "../lib/admin/tax-settings.ts"
 // percent display is censused and left byte-unchanged; the one
 // other U+066A user in product source — the admin tax-settings
 // status sentence — is a different rendering path (an admin-side
-// string, not fed by formatVatLabel) and is pinned here as
-// deliberately LEFT.
+// string, not fed by formatVatLabel) and was pinned here as
+// deliberately LEFT by T223m. T230m (reviewer decision,
+// 2026-12-04) later approved changing that last glyph too, so
+// the census leg below now expects ZERO U+066A occurrences in
+// product source; the amendment is disclosed in T230m's report
+// with the old and new expected counts.
 
 const AR_PERCENT = "٪" // U+066A
 
@@ -80,14 +84,44 @@ function sourceFilesWithArPercent(): string[] {
   return found.sort()
 }
 
-test("census: after the change the only U+066A in product source is the admin status sentence, byte-unchanged", () => {
-  assert.deepEqual(sourceFilesWithArPercent(), ["components/admin/tax-settings.tsx"])
+test("census: after T230m no U+066A remains in product source, and the admin sentence uses the ASCII %", () => {
+  // T223m expected ["components/admin/tax-settings.tsx"] here (the
+  // admin status sentence, deliberately left). T230m changed that
+  // sentence's glyph, so the expected product-source list is now
+  // empty — old count 1 file / 1 occurrence, new count 0 / 0.
+  assert.deepEqual(sourceFilesWithArPercent(), [])
   const admin = readFileSync(
     new URL("../components/admin/tax-settings.tsx", import.meta.url),
     "utf8",
   )
   assert.ok(
-    admin.includes("بنسبة ${rate}" + AR_PERCENT),
-    "the admin VAT status sentence (a different rendering path, not fed by formatVatLabel) is left byte-unchanged",
+    admin.includes("بنسبة ${rate}%"),
+    "the admin VAT status sentence now ends the rate with the ASCII %",
   )
+  assert.ok(
+    !admin.includes(AR_PERCENT),
+    "the admin VAT status sentence carries no U+066A",
+  )
+})
+
+test("census: the only U+066A left in the frontend tree is this file's own census constant", () => {
+  // Whole-tree inventory (tests included), scanned with an
+  // independent code-point construction so the result does not
+  // depend on the AR_PERCENT constant it also inventories.
+  const needle = String.fromCodePoint(0x066a)
+  const root = new URL("../", import.meta.url)
+  const found: string[] = []
+  const walk = (rel: string) => {
+    for (const entry of readdirSync(new URL(rel, root), { withFileTypes: true })) {
+      if (entry.name === "node_modules" || entry.name === ".next") continue
+      const child = rel + entry.name
+      if (entry.isDirectory()) walk(child + "/")
+      else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
+        const text = readFileSync(new URL(child, root), "utf8")
+        if (text.includes(needle)) found.push(child.replace(/^\.\//, ""))
+      }
+    }
+  }
+  walk("./")
+  assert.deepEqual(found.sort(), ["tests/vat-percent-glyph-t223m.test.ts"])
 })
