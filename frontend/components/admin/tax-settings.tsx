@@ -80,7 +80,7 @@ export function TaxSettings() {
 
   const describe = (enabledValue: boolean, rate: number) =>
     enabledValue
-      ? t(`VAT on at ${rate}%`, `ضريبة القيمة المضافة مفعّلة بنسبة ${rate}٪`)
+      ? t(`VAT on at ${rate}%`, `ضريبة القيمة المضافة مفعّلة بنسبة ${rate}%`)
       : t("VAT off", "ضريبة القيمة المضافة معطّلة")
 
   const save = async () => {
