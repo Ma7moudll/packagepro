@@ -1,6 +1,7 @@
 /** Explicit coverage, never infer geometry from a product's marketing name.
  * Production dieline support is a separate backend contract. */
 import { sleevePreviewEnabled, snaplockPreviewEnabled, autobottomPreviewEnabled, pillowPreviewEnabled, rigidVariantsPreviewEnabled, stripPreviewEnabled, sewnbagPreviewEnabled, mailerVariantsPreviewEnabled, magneticRigidPreviewEnabled, footprintPreviewEnabled, bottleboxPreviewEnabled, corrugatedEnvelopeUnrouted } from "./preview-flags.ts"
+import { batch2PreviewFamily } from "./batch2-prep.ts"
 export type PreviewFamily = "mailer" | "shipping" | "rigid" | "carton" | "pizza" | "cup" | "bag" | "pouch" | "tube" | "envelope" | "label" | "flat" | "mailer-bag" | "ziplock-bag" | "sleeve" | "snaplock" | "autobottom" | "pillow" | "strip" | "sewnbag" | "footprint"
 const ROUTES: Record<string, PreviewFamily> = {
  "mailer-box":"mailer", "custom-mailer-box":"mailer",
@@ -32,7 +33,16 @@ export function productPreviewCoverage(type:string){
  // preview-flags.ts); with the flag off, routedFamily
  // is exactly ROUTES[normalized] as before.
  const routedFamily=normalized==="corrugated-envelope"&&corrugatedEnvelopeUnrouted()?undefined:ROUTES[normalized]
- const family=routedFamily??(normalized==="sleeve"&&sleevePreviewEnabled()?"sleeve":normalized==="snap-lock-box"&&snaplockPreviewEnabled()?"snaplock":normalized==="auto-bottom-box"&&autobottomPreviewEnabled()?"autobottom":normalized==="pillow-box"&&pillowPreviewEnabled()?"pillow":RIGID_VARIANT_PRODUCTS.includes(normalized)&&rigidVariantsPreviewEnabled()?"rigid":STRIP_PRODUCTS.includes(normalized)&&stripPreviewEnabled()?"strip":SEWNBAG_PRODUCTS.includes(normalized)&&sewnbagPreviewEnabled()?"sewnbag":MAILER_VARIANT_PRODUCTS.includes(normalized)&&mailerVariantsPreviewEnabled()?"mailer":MAGNETIC_RIGID_PRODUCTS.includes(normalized)&&magneticRigidPreviewEnabled()?"rigid":normalized==="stamp-ink-pad"&&footprintPreviewEnabled()?"footprint":normalized==="bottle-box"&&bottleboxPreviewEnabled()?"snaplock":undefined)
+ const flagFamily=routedFamily??(normalized==="sleeve"&&sleevePreviewEnabled()?"sleeve":normalized==="snap-lock-box"&&snaplockPreviewEnabled()?"snaplock":normalized==="auto-bottom-box"&&autobottomPreviewEnabled()?"autobottom":normalized==="pillow-box"&&pillowPreviewEnabled()?"pillow":RIGID_VARIANT_PRODUCTS.includes(normalized)&&rigidVariantsPreviewEnabled()?"rigid":STRIP_PRODUCTS.includes(normalized)&&stripPreviewEnabled()?"strip":SEWNBAG_PRODUCTS.includes(normalized)&&sewnbagPreviewEnabled()?"sewnbag":MAILER_VARIANT_PRODUCTS.includes(normalized)&&mailerVariantsPreviewEnabled()?"mailer":MAGNETIC_RIGID_PRODUCTS.includes(normalized)&&magneticRigidPreviewEnabled()?"rigid":normalized==="stamp-ink-pad"&&footprintPreviewEnabled()?"footprint":normalized==="bottle-box"&&bottleboxPreviewEnabled()?"snaplock":undefined)
+ // T227m: only when no route and no family flag above claims
+ // the type does the batch-2 preparation gate (lib/editor/
+ // batch2-prep.ts, default OFF, separate from batch 1's) get a
+ // say — and it speaks only for its own 11 flag-gated products,
+ // routing each to the family its own per-family flag would
+ // use. With the gate off this line changes nothing, so the
+ // capability snapshot (generated from the default state) is
+ // unaffected.
+ const family=flagFamily??batch2PreviewFamily(normalized)
  const paperSurface=family!==undefined&&["mailer","shipping","rigid","carton","pizza","cup","bag","tube","envelope","flat","label","sleeve","snaplock","autobottom","pillow"].includes(family)||normalized==="paper-mailer-bag"
  const actualPaperSurface=paperSurface&&normalized!=="smoothie-cup"
  const twoSidedStock=!!family&&["mailer","shipping","rigid","carton","pizza","snaplock","autobottom"].includes(family)

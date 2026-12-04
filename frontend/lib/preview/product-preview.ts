@@ -29,6 +29,11 @@
  *    (lib/editor/batch1-prep.ts) is on in a review build. The
  *    shipped default still returns the placeholder for every
  *    deferred product, and no catalogue data changed.
+ *    T227m adds the second step on the same terms: the 15
+ *    batch-2 products resolve the same "draft" decision under
+ *    their own separate default-OFF gate
+ *    (lib/editor/batch2-prep.ts). The shipped default is
+ *    unchanged.
  *
  * This module is pure (no React, no three.js) so the unit tests
  * exercise the real decisions in plain node.
@@ -41,6 +46,7 @@ import {
 } from "../../../shared/catalog/products.ts"
 import { productPreviewCoverage } from "../editor/product-preview-coverage.ts"
 import { isBatch1PreparedProductId } from "../editor/batch1-prep.ts"
+import { isBatch2PreparedProductId } from "../editor/batch2-prep.ts"
 import {
   generateCatalogueDieline,
 } from "../dieline-gen/library.ts"
@@ -155,7 +161,16 @@ export function resolveDielinePanel(slug: string): DielinePanelDecision {
   // the library's own draft status by the panel. With the gate
   // off this branch is unreachable and the placeholder below is
   // returned exactly as before.
-  if (product.readiness.dieline !== "supported" && !isBatch1PreparedProductId(product.id)) {
+  // T227m: the batch-2 prepared set resolves the same way under
+  // its OWN separate gate (lib/editor/batch2-prep.ts, default
+  // off). The two gates are independent: either one prepares
+  // only its own set, and with both off the placeholder below is
+  // returned exactly as before.
+  if (
+    product.readiness.dieline !== "supported" &&
+    !isBatch1PreparedProductId(product.id) &&
+    !isBatch2PreparedProductId(product.id)
+  ) {
     return {
       kind: "placeholder",
       product,

@@ -16,6 +16,7 @@ import { DielineView } from "@/components/editor/canvas/DielineView"
 import { DeferredDielinePlaceholder } from "@/components/editor/canvas/DeferredDielinePlaceholder"
 import { PreparedDielineView } from "@/components/editor/canvas/PreparedDielineView"
 import { batch1PreparedProductBySlug } from "@/lib/editor/batch1-prep"
+import { batch2PreparedProductBySlug } from "@/lib/editor/batch2-prep"
 import { DielineWorkflowPanel } from "@/components/editor/canvas/DielineWorkflowPanel"
 import type { DielineResolution } from "@/lib/editor/geometry/resolve-dieline"
 
@@ -78,8 +79,14 @@ export function DielineCanvas({ resolution }: DielineCanvasProps) {
   // below renders exactly as before. The artwork withholding
   // above is untouched: no artwork is painted on the prepared
   // net either (the prepared view is display-only).
+  // T227m: the batch-2 resolver is consulted on the same terms
+  // under its own separate gate (default off); the two sets are
+  // disjoint, so the order of consultation cannot cross-prepare
+  // a product.
   const preparedProduct =
-    product?.support === "deferred" ? batch1PreparedProductBySlug(product?.slug) : undefined
+    product?.support === "deferred"
+      ? batch1PreparedProductBySlug(product?.slug) ?? batch2PreparedProductBySlug(product?.slug)
+      : undefined
 
   const surface =
     product?.support === "deferred" ? (

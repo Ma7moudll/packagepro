@@ -27,6 +27,7 @@ import type { DielineResolution } from "@/lib/editor/geometry/resolve-dieline"
 import {
   resolveTemplateDownload,
   downloadTemplateFile,
+  libraryTemplateCaptionDims,
   READY_DESIGN_UPLOAD,
 } from "@/lib/editor/services/dieline-workflow"
 
@@ -67,7 +68,20 @@ export function DielineWorkflowPanel({ resolution }: DielineWorkflowPanelProps) 
 
   const t = (en: string, ar: string) => (language === "ar" ? ar : en)
   const dims = model.dimensions
-  const dimsLabel = `${dims.length} × ${dims.width} × ${dims.height} mm`
+  // T227m: for a LIBRARY template whose entry carries the
+  // flat-pattern spec contract (bag / flat types), the store
+  // model's middle field is the product's nominal thickness, so
+  // the generic triple would read it as a dimension; the
+  // caption uses the entry spec's planar pair instead (see
+  // libraryTemplateCaptionDims). Every other template keeps the
+  // generic L×W×H caption exactly as before.
+  const captionDims =
+    template.kind === "ready" && template.source === "library"
+      ? libraryTemplateCaptionDims(product?.slug)
+      : undefined
+  const dimsLabel = captionDims
+    ? `${captionDims.length} × ${captionDims.width} mm`
+    : `${dims.length} × ${dims.width} × ${dims.height} mm`
   const productLabel = product?.name ?? model.type
 
   const handleDownload = () => {

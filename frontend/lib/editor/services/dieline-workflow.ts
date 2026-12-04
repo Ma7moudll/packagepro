@@ -27,6 +27,10 @@
 //     own existing draft library dieline as the template while
 //     the preparation gate is on in a review build. The shipped
 //     default is unchanged.
+//     T227m adds the second exception on the same terms: a
+//     batch-2 prepared product (lib/editor/batch2-prep.ts, its
+//     own separate default-off gate) resolves its draft library
+//     dieline the same way.
 //   - a failed resolution (unsupported size / malformed blueprint)
 //     blocks the template with the resolution's own reason — the
 //     same fail-closed stance as the dieline view.
@@ -53,6 +57,7 @@
 
 import { serializeSVG } from "./dieline-service.ts"
 import { batch1PreparedProductBySlug } from "../batch1-prep.ts"
+import { batch2PreparedProductBySlug } from "../batch2-prep.ts"
 import {
   CATALOGUE_ENTRIES,
   generateCatalogueDieline,
@@ -159,7 +164,12 @@ export function resolveTemplateDownload(request: TemplateRequest): TemplateDownl
     // through to the deferred state: fail-closed, no substitute
     // geometry. With the gate off this branch never resolves and
     // the deferred state below is returned exactly as before.
-    const prepared = batch1PreparedProductBySlug(request.catalogueSlug)
+    // T227m: the batch-2 resolver is consulted on the same terms
+    // under its own separate gate (default off); the two sets
+    // are disjoint.
+    const prepared =
+      batch1PreparedProductBySlug(request.catalogueSlug) ??
+      batch2PreparedProductBySlug(request.catalogueSlug)
     if (prepared) {
       try {
         const dieline = generateCatalogueDieline(prepared.id)
