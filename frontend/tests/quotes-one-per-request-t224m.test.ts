@@ -82,9 +82,13 @@ test("the line uses the page's existing muted intro typography", () => {
 test("guard: every other user-facing string on the page is unchanged", () => {
   const existing: Array<[string, string]> = [
     ["Quote requests", "طلبات عروض السعر"],
+    // T228m disclosed amendment: the intro pair below was
+    // updated to the post-T228m intro (the older clause was
+    // removed by the reviewer's decision); every other
+    // assertion in this file is untouched.
     [
-      "Configurations that are priced by quote are reviewed by our team. You receive one quote per request — no price is shown before it is issued.",
-      "المواصفات التي تُسعَّر بعرض سعر يراجعها فريقنا. يصلك عرض سعر واحد لكل طلب — لا يظهر أي سعر قبل إصداره.",
+      "Configurations that are priced by quote are reviewed by our team. No price is shown before it is issued.",
+      "المواصفات التي تُسعَّر بعرض سعر يراجعها فريقنا. لا يظهر أي سعر قبل إصداره.",
     ],
     [
       "No quote requests yet. When a configuration needs a quote, you can send it from the editor.",
