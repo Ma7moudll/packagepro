@@ -63,6 +63,9 @@ export default function QuoteRequestsPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <h1 className="mb-2 text-2xl font-bold">{t("Quote requests", "طلبات عروض السعر")}</h1>
+      <p className="mb-2 text-sm text-slate-600">
+        {t("One quote is issued per request.", "يُصدَر عرض سعر واحد لكل طلب.")}
+      </p>
       <p className="mb-6 text-sm text-slate-600">
         {t(
           "Configurations that are priced by quote are reviewed by our team. You receive one quote per request — no price is shown before it is issued.",
