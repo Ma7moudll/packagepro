@@ -36,7 +36,7 @@ export function formatPercent(rateDecimal: number): string {
 
 /**
  * The customer-facing VAT label with its rate, e.g.
- * "VAT (14%)" / "ضريبة القيمة المضافة (14٪)".
+ * "VAT (14%)" / "ضريبة القيمة المضافة (14%)".
  * Arabic strings are suggestions, not native-reviewed.
  *
  * Unit edge (kept deliberately — documented in T115b): the
@@ -55,7 +55,7 @@ export function normaliseVatRatePercent(rate: number): number {
 
 export function formatVatLabel(rate: number, language: string): string {
   const pct = formatPercent(normaliseVatRatePercent(rate) / 100)
-  return language === "ar" ? `ضريبة القيمة المضافة (${pct}٪)` : `VAT (${pct}%)`
+  return language === "ar" ? `ضريبة القيمة المضافة (${pct}%)` : `VAT (${pct}%)`
 }
 
 /** The VAT line is shown only when a tax was actually charged. */
