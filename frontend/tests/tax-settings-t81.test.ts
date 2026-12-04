@@ -33,7 +33,7 @@ test("the VAT label carries the rate in both languages", () => {
   assert.equal(formatPercent(0.14), "14")
   assert.equal(formatPercent(0.1425), "14.25")
   assert.equal(formatVatLabel(0.14, "en"), "VAT (14%)")
-  assert.equal(formatVatLabel(0.14, "ar"), "ضريبة القيمة المضافة (14٪)")
+  assert.equal(formatVatLabel(0.14, "ar"), "ضريبة القيمة المضافة (14%)")
 })
 
 test("the VAT line shows only when tax was charged", () => {

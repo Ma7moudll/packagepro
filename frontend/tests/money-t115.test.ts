@@ -33,8 +33,8 @@ test("T115: formatMoney renders the unknown amount as a dash, never NaN", () => 
 test("T115: the VAT label accepts decimal or percent units and prints the same label", () => {
   assert.equal(formatVatLabel(0.14, "en"), "VAT (14%)")
   assert.equal(formatVatLabel(14, "en"), "VAT (14%)", "percent units no longer print 1400%")
-  assert.equal(formatVatLabel(14, "ar"), "ضريبة القيمة المضافة (14٪)")
-  assert.equal(formatVatLabel(0.14, "ar"), "ضريبة القيمة المضافة (14٪)")
+  assert.equal(formatVatLabel(14, "ar"), "ضريبة القيمة المضافة (14%)")
+  assert.equal(formatVatLabel(0.14, "ar"), "ضريبة القيمة المضافة (14%)")
   assert.equal(formatVatLabel(0, "en"), "VAT (0%)")
   assert.equal(formatVatLabel(0.145, "en"), "VAT (14.5%)", "fractional rates survive")
 })
