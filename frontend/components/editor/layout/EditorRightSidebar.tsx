@@ -28,8 +28,7 @@ import {
   Undo2,
 } from "lucide-react"
 import { COLOR_VARIANTS, FINISHING_OPTIONS, LAMINATION_OPTIONS, MATERIAL_TYPES, getProductById } from "@/lib/editor/data/products-data"
-import {CATALOGUE_PRODUCTS,CATALOGUE_CATEGORIES,CATALOGUE_CANDIDATE_MATERIALS,canonicalEditorType} from "../../../../shared/catalog/products"
-import { catalogueCategoryLabel } from "@/lib/editor/catalogue-category-labels"
+import {CATALOGUE_PRODUCTS,CATALOGUE_CANDIDATE_MATERIALS,canonicalEditorType} from "../../../../shared/catalog/products"
 import {catalogApi} from "@/lib/api/catalog"
 import {productConfiguration,productDimensionChange,productDimensionEdit,materialCandidateLabel,readinessLabel,requestProductMaterial} from "@/lib/editor/product-configuration"
 import {resolveDieline,selectEffectiveDieline,dielineRuntimeStatus} from "@/lib/editor/geometry/resolve-dieline"
@@ -107,7 +106,6 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
 
   const [activeTab, setActiveTab] = useState<TabId>("design")
   const [showAdvancedOptions, setShowAdvancedOptions] = useState(false)
-  const [productCategory, setProductCategory] = useState("all")
   const [productLoading,setProductLoading]=useState(false)
   const [productError,setProductError]=useState("")
   // Batch T46 step 66 — PROPOSED, LOCAL, not approved:
@@ -151,7 +149,6 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
   const presetSizes: PresetSize[] = useMemo(() => presetSizesMm(presetDetail), [presetDetail])
   const candidates=CATALOGUE_CANDIDATE_MATERIALS[canonicalType]??[]
   const configuration=productConfiguration(model.type,candidates)
-  const filteredProducts=CATALOGUE_PRODUCTS.filter(p=>productCategory==="all"||p.category===productCategory)
   const changeProduct=async(id:string)=>{
    const entry=CATALOGUE_PRODUCTS.find(p=>p.id===id);if(!entry)return
    const request=++productRequest.current;setProductLoading(true);setProductError("")
@@ -436,24 +433,6 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
               </div>
             ) : (
               <>
-            {/* Category Filter */}
-            <div className="flex flex-wrap gap-1">
-              {[{slug:"all",name:"All"},...CATALOGUE_CATEGORIES].map((cat) => (
-                <Button
-                  key={cat.slug}
-                  variant={productCategory === cat.slug ? "secondary" : "ghost"}
-                  size="sm"
-                  className={cn(
-                    "h-6 text-[9px] px-2",
-                    productCategory === cat.slug && "bg-slate-900 text-white"
-                  )}
-                  onClick={() => setProductCategory(cat.slug)}
-                >
-                  {catalogueCategoryLabel(cat.slug, language, cat.name)}
-                </Button>
-              ))}
-                    </div>
-
             <Select
               value={canonicalType}
               disabled={productLoading}
@@ -470,7 +449,7 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
                 </SelectValue>
                         </SelectTrigger>
               <SelectContent className="max-h-60">
-                {filteredProducts.map((product) => (
+                {CATALOGUE_PRODUCTS.map((product) => (
                   <SelectItem key={product.id} value={product.id} className="text-xs">
                     <span className="flex items-center gap-2">
                       <span>{getProductById(product.id as any)?.icon??"□"}</span>
