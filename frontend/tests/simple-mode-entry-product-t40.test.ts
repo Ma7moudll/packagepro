@@ -33,7 +33,11 @@ test("the sidebar reads the entry slug from the URL and gates the picker swap on
   assert.match(sidebar, /data-entry-product="true"/)
 })
 
-test("the picker itself is untouched outside the swap (chips and select still render in the other branch)", () => {
-  assert.match(sidebar, /\{\/\* Category Filter \*\/\}/)
+test("the picker itself is untouched outside the swap (the select still renders in the other branch)", () => {
+  // Amended by T221m: the category chips were removed by the
+  // reviewer's Q1 decision (the select is the only product
+  // chooser), so the chips assertion became an absence pin;
+  // the select assertion is unchanged.
+  assert.doesNotMatch(sidebar, /\{\/\* Category Filter \*\/\}/)
   assert.match(sidebar, /onValueChange=\{changeProduct\}/)
 })

@@ -27,11 +27,16 @@ test("T117: every catalogue category chip has an Arabic label; English stays the
   assert.equal(catalogueCategoryLabel("unknown-slug", "ar", "Fallback Name"), "Fallback Name", "unknown slugs fall back to the shared name")
 })
 
-test("T117: the sidebar's Product Type chips render through the label helper", () => {
+test("T117: the sidebar rendered the Product Type chips through the label helper — removed by T221m", () => {
+  // Amended by T221m: the chips were removed by the reviewer's
+  // Q1 decision (the product select is the only chooser), so
+  // this leg now pins their absence from the sidebar. The
+  // labels module itself is unchanged and stays pinned by the
+  // first leg above.
   const sidebar = read("../components/editor/layout/EditorRightSidebar.tsx")
-  assert.match(sidebar, /catalogue-category-labels/, "the sidebar imports the labels")
-  assert.match(sidebar, /catalogueCategoryLabel\(cat\.slug, language, cat\.name\)/, "chips render the localised label")
-  assert.doesNotMatch(sidebar, /\{cat\.name\}/, "the raw shared name is no longer rendered as the chip text")
+  assert.doesNotMatch(sidebar, /catalogue-category-labels/, "the sidebar no longer imports the chip labels")
+  assert.doesNotMatch(sidebar, /catalogueCategoryLabel\(/, "no chip label is rendered in the sidebar")
+  assert.doesNotMatch(sidebar, /\{cat\.name\}/, "no chip text is rendered in the sidebar")
 })
 
 test("T117: the Mockup button's Arabic label is fully Arabic; the English label is unchanged", () => {
