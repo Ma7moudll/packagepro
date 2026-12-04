@@ -68,8 +68,8 @@ export default function QuoteRequestsPage() {
       </p>
       <p className="mb-6 text-sm text-slate-600">
         {t(
-          "Configurations that are priced by quote are reviewed by our team. You receive one quote per request — no price is shown before it is issued.",
-          "المواصفات التي تُسعَّر بعرض سعر يراجعها فريقنا. يصلك عرض سعر واحد لكل طلب — لا يظهر أي سعر قبل إصداره.",
+          "Configurations that are priced by quote are reviewed by our team. No price is shown before it is issued.",
+          "المواصفات التي تُسعَّر بعرض سعر يراجعها فريقنا. لا يظهر أي سعر قبل إصداره.",
         )}
       </p>
 
