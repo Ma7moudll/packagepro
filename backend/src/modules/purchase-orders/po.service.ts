@@ -1,6 +1,9 @@
 import {approvalService} from '../orders/approval.service';
 import {approvalContentHash} from '../orders/approval-snapshot';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
+import { evaluateSupplierCosts } from '../supplier-cost/supplier-cost.service';
+import { ERROR_REASONS } from '../../utils/error-reasons';
 import {
   AuthorizationError,
   ConflictError,
@@ -24,6 +27,9 @@ export interface RoutedItem {
   quantity: number;
   totalPrice: any; // Prisma Decimal
   material?: string | null;
+  /** Catalogue product the line was configured from (the cost
+   *  engine's spec key, with material). */
+  productId?: string | null;
 }
 
 export interface ItemGroup {
@@ -31,7 +37,9 @@ export interface ItemGroup {
   items: RoutedItem[];
   /** Sum of quantities in the group (drives router MOQ scoring). */
   quantity: number;
-  /** Sum of line totals (drives the per-PO vendor cost). */
+  /** Sum of line totals (the group's SALE value — since Mission
+   *  Stage 3 it no longer drives the vendor cost; the cost comes
+   *  from the supplier-cost engine's approved tiers). */
   subtotal: number;
 }
 
@@ -164,6 +172,43 @@ export class POService {
         )
       );
 
+      // Mission Stage 3: cost every group through the supplier-cost
+      // engine — the routed vendor's APPROVED, in-window price
+      // tiers — never as a percentage of the group's sale subtotal
+      // (the retired 60% rule). A group the routed vendor cannot
+      // price refuses the whole creation HERE, before any write,
+      // with the typed RFQ_REQUIRED reason: the honest state is
+      // "an RFQ must run for this vendor/spec", not an invented
+      // cost. Costs are Prisma.Decimal end to end.
+      const groupCosts: Prisma.Decimal[] = [];
+      for (let i = 0; i < groups.length; i++) {
+        const group = groups[i];
+        const vendor = routings[i].selectedVendor;
+        let groupCost = new Prisma.Decimal(0);
+        for (const item of group.items) {
+          const result = await evaluateSupplierCosts({
+            vendorId: vendor.id,
+            productId: item.productId ?? null,
+            materialCode: item.material ?? null,
+            quantity: item.quantity,
+            currency: order.currency ?? 'EGP',
+          });
+          const evaluation = result.evaluations[0];
+          if (!evaluation || evaluation.status !== 'COST_FOUND' || evaluation.totalCost === null) {
+            throw new ValidationError(
+              `RFQ_REQUIRED: no approved supplier price for vendor ${vendor.id} ` +
+                `(${group.productType} group, product ${item.productId ?? 'none'}, ` +
+                `material ${item.material ?? 'none'}): ` +
+                `${evaluation?.reason ?? 'NO_ELIGIBLE_VENDOR'} — ${evaluation?.selectionReason ?? 'no evaluation'}`,
+              undefined,
+              ERROR_REASONS.RFQ_REQUIRED,
+            );
+          }
+          groupCost = groupCost.plus(evaluation.totalCost);
+        }
+        groupCosts.push(groupCost);
+      }
+
       // Atomic PO-row creation. The no-op order update takes the order row
       // lock, serializing concurrent creators; the second creator then sees
       // the first creator's committed POs in the count check and 409s.
@@ -196,9 +241,10 @@ export class POService {
             const routing = routings[i];
             const vendor = routing.selectedVendor;
 
-            // Same simplified cost rule as the legacy flow (60% of the group
-            // subtotal), rounded to the cent; per-PO costs sum to 60% of the order.
-            const vendorCost = Math.round(group.subtotal * 60) / 100;
+            // Mission Stage 3: the engine cost computed in the
+            // pre-flight above (approved tiers of the routed
+            // vendor, Decimal-exact), aligned with groups/routings.
+            const vendorCost = groupCosts[i];
 
             // The suffix keeps poNumbers unique and readable when an order splits.
             const suffix = groups.length > 1 ? `-${group.productType.toUpperCase()}-${i + 1}` : '';

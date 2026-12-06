@@ -2,10 +2,17 @@
 //
 //   A  a 2-productType (box + bag) order in ready_for_routing produces TWO
 //      purchase orders, one per group, each recording its productType, with
-//      suffixed poNumbers and per-group vendor costs summing to 60% of total.
+//      suffixed poNumbers and per-group vendor costs taken from the routed
+//      vendor's APPROVED price tier (Mission Stage 3 — the retired 60%-of-
+//      subtotal rule must NOT reappear: the tier here prices at 2.50/unit,
+//      so box (qty 2) costs 5.00 and bag (qty 3) costs 7.50, summing to
+//      12.50, NOT the old 60% figure of 12.00).
 //   B  the response keeps the legacy singular `purchaseOrder` (first PO).
 //   C  a single-productType order keeps the legacy behavior: exactly one PO
-//      with a plain (unsuffixed) poNumber.
+//      with a plain (unsuffixed) poNumber, costed from the tier (5.00, not
+//      the old 60% figure of 4.80).
+//   D  a routed vendor with NO approved tier refuses creation with
+//      RFQ_REQUIRED and persists no PO (Mission Stage 3).
 //
 // Email is mocked (sendEmail rethrows under a dummy SMTP config); PDF
 // generation and the local-disk file upload run for real.
@@ -58,7 +65,7 @@ describe('multi-vendor PO splitting (poService.createPO)', () => {
     return user;
   }
 
-  async function seedVendor(name: string) {
+  async function seedVendor(name: string, withTier = true) {
     const user = await seedUser('VENDOR');
     const vendor = await prisma.vendor.create({
       data: {
@@ -67,9 +74,31 @@ describe('multi-vendor PO splitting (poService.createPO)', () => {
         address: 'x',
         city: 'y',
         country: 'z',
+        // Mission Stage 3: PO costing requires a verified vendor
+        // with an approved price tier (the cost engine's gates).
+        status: 'verified',
       },
     });
     eligibleVendorIds.push(vendor.id);
+    if (withTier) {
+      // Vendor-wide approved tier (product/material unscoped):
+      // 2.50 per unit, any quantity, currently valid.
+      await prisma.vendorPriceTier.create({
+        data: {
+          vendorId: vendor.id,
+          productId: null,
+          materialCode: null,
+          minQuantity: 1,
+          maxQuantity: null,
+          unitCost: '2.50',
+          approvalStatus: 'approved',
+          currency: 'EGP',
+          validFrom: new Date(Date.now() - 86400000),
+          validUntil: null,
+          isActive: true,
+        },
+      });
+    }
     return vendor;
   }
 
@@ -140,12 +169,20 @@ describe('multi-vendor PO splitting (poService.createPO)', () => {
     expect(poNumbers[0]).toContain('-BOX-1');
     expect(poNumbers[1]).toContain('-BAG-2');
 
-    // Per-group cost: 60% of each group's subtotal (box: 0.6*8, bag: 0.6*12)
+    // Per-group cost (Mission Stage 3): the routed vendor's approved
+    // tier at 2.50/unit — box qty 2 → 5.00, bag qty 3 → 7.50.
+    const byType = Object.fromEntries(
+      result.purchaseOrders.map((po: any) => [po.productType, Number(po.vendorCost)])
+    );
+    expect(byType.box).toBeCloseTo(5, 2);
+    expect(byType.bag).toBeCloseTo(7.5, 2);
     const costSum = result.purchaseOrders.reduce(
       (sum: number, po: any) => sum + Number(po.vendorCost),
       0
     );
-    expect(costSum).toBeCloseTo(12, 2);
+    expect(costSum).toBeCloseTo(12.5, 2);
+    // The retired 60%-of-subtotal rule would have produced 12.00.
+    expect(costSum).not.toBeCloseTo(12, 2);
 
     // Both POs persisted under the same order
     const persisted = await prisma.purchaseOrder.findMany({
@@ -177,6 +214,27 @@ describe('multi-vendor PO splitting (poService.createPO)', () => {
     expect(result.purchaseOrders[0].productType).toBe('box');
 
     const cost = Number(result.purchaseOrders[0].vendorCost);
-    expect(cost).toBeCloseTo(4.8, 2); // 60% of the box group subtotal (8.00)
+    // Tier cost: qty 2 x 2.50 = 5.00 (the retired 60% rule gave 4.80).
+    expect(cost).toBeCloseTo(5, 2);
+    expect(cost).not.toBeCloseTo(4.8, 2);
+  });
+
+  it('D: a routed vendor with no approved tier refuses with RFQ_REQUIRED, no PO persisted', async () => {
+    const bare = await seedVendor('D-bare', false);
+    const order = await seedOrder(['box']);
+    // Restrict routing to the tier-less vendor for this leg only.
+    const saved = eligibleVendorIds.slice();
+    eligibleVendorIds.length = 0;
+    eligibleVendorIds.push(bare.id);
+    try {
+      await expect(poService.createPO(order.id)).rejects.toThrow(/RFQ_REQUIRED/);
+    } finally {
+      eligibleVendorIds.length = 0;
+      eligibleVendorIds.push(...saved);
+    }
+    const persisted = await prisma.purchaseOrder.findMany({
+      where: { orderId: order.id },
+    });
+    expect(persisted).toHaveLength(0);
   });
 });

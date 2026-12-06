@@ -219,6 +219,12 @@ export default function AdminDashboard() {
                 </Link>
               </Button>
               <Button variant="outline" className="h-20 flex-col" asChild>
+                <Link href="/admin/supplier-rfqs">
+                  <Banknote className="h-6 w-6 mb-2" />
+                  Supplier RFQs
+                </Link>
+              </Button>
+              <Button variant="outline" className="h-20 flex-col" asChild>
                 <Link href="/admin/vendors">
                   <Users className="h-6 w-6 mb-2" />
                   Vendors

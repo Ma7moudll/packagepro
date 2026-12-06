@@ -23,9 +23,10 @@ import { AuditAction } from '../../types';
  *   → ACCEPTED | DECLINED (the customer, on the issued quote) |
  *   EXPIRED (validity lapse, persisted on read or on a late
  *   response attempt). SOURCING is part of the status vocabulary
- *   (T205m §3.4) but no transition in this step enters it: RFQ
- *   dispatch is roadmap step 3, and the transition guard refuses
- *   it by name.
+ *   (T205m §3.4); since Mission Stage 3 (roadmap step 3) the
+ *   supplier-RFQ service enters it — through THIS table, when an
+ *   admin opens an RFQ against the request — and issue still
+ *   leaves it (SOURCING → QUOTED above).
  * - G3 the admin review queue: list/read with the full
  *   configuration, the customer identity and internal notes.
  * - G6 margin composition: an admin composes a DRAFT quote from
@@ -354,8 +355,8 @@ async function loadOwnRequest(userId: string, id: string): Promise<QuoteRequestR
 // ---------------------------------------------------------------------------
 
 const REQUEST_TRANSITIONS: Record<string, readonly string[]> = {
-  REQUESTED: ['IN_REVIEW'],
-  IN_REVIEW: ['QUOTED'],
+  REQUESTED: ['IN_REVIEW', 'SOURCING'],
+  IN_REVIEW: ['QUOTED', 'SOURCING'],
   SOURCING: ['QUOTED'],
   QUOTED: ['ACCEPTED', 'DECLINED', 'EXPIRED'],
   ACCEPTED: [],
@@ -722,9 +723,15 @@ export async function composeQuote(
 ): Promise<QuoteAdminView> {
   const data = validateComposeQuoteInput(input);
   const row = await loadRequest(requestId);
-  if (row.status !== 'IN_REVIEW') {
+  // Mission Stage 3: SOURCING composes too — it is the state a
+  // request sits in while its RFQ runs, and composition is the
+  // admin's act when sourcing lands. Without this, a request
+  // that entered SOURCING could never be quoted (issue only
+  // leaves SOURCING → QUOTED, and there is no road back to
+  // IN_REVIEW in the transition table).
+  if (row.status !== 'IN_REVIEW' && row.status !== 'SOURCING') {
     throw new ValidationError(
-      `a quote can only be composed on a request in review (status is ${row.status}) — take the request into review first`,
+      `a quote can only be composed on a request in review or sourcing (status is ${row.status}) — take the request into review first`,
     );
   }
   const totals = composeQuoteTotals(data.lineItems, data.marginRate, row.quantity);

@@ -81,8 +81,10 @@ export const CUSTOMER_ERROR_MESSAGES: Record<string, { en: string; ar: string }>
  * message carries the signal (the flow consumes that
  * signal; it also reads the reason directly). Every Arabic
  * string is ‡ — Muse is not a native Arabic reviewer;
- * all 27 rows are listed in the T102+T111 report for the
- * T100 review sheet.
+ * all 28 rows are listed in the T102+T111 report for the
+ * T100 review sheet. (RFQ_REQUIRED, added by Mission Stage 3,
+ * surfaces to admins on PO creation; its row exists because
+ * the contract requires one per backend reason.)
  */
 export const REASON_ERROR_MESSAGES: Record<string, { en: string; ar: string }> = {
   CART_QUANTITY_MIN: { en: "Quantity must be at least 1.", ar: "يجب أن تكون الكمية 1 على الأقل." },
@@ -104,6 +106,7 @@ export const REASON_ERROR_MESSAGES: Record<string, { en: string; ar: string }> =
   QUANTITY_MIN: { en: "Quantity must be at least 1.", ar: "يجب أن تكون الكمية 1 على الأقل." },
   MOQ_NOT_MET: { en: "This product has a minimum order quantity. Increase the quantity and try again.", ar: "لهذا المنتج حد أدنى لكمية الطلب. زِد الكمية وحاول مرة أخرى." },
   QUOTE_REQUIRED: { en: "This product is priced on request. Contact us for a quote.", ar: "هذا المنتج يُسعَّر عند الطلب. تواصل معنا لطلب عرض سعر." },
+  RFQ_REQUIRED: { en: "No approved supplier price exists for this item yet — a supplier RFQ must be run before a purchase order can be created.", ar: "لا يوجد سعر مورّد معتمد لهذا البند بعد — يجب إجراء طلب تسعير من المورّدين قبل إنشاء أمر الشراء." },
   PRODUCT_UNAVAILABLE: { en: "This product is not available.", ar: "هذا المنتج غير متاح." },
   PRODUCT_NOT_FOUND: { en: "This product is not available.", ar: "هذا المنتج غير متاح." },
   OPTION_REQUIRED: { en: "A required option is missing for this product. Choose all required options and try again.", ar: "هناك خيار مطلوب ناقص لهذا المنتج. اختر كل الخيارات المطلوبة وحاول مرة أخرى." },

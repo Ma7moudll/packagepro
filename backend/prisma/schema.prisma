@@ -121,6 +121,11 @@ enum AuditAction {
   VENDOR_SUPPLIER_PROFILE_CHANGED
   VENDOR_CAPABILITY_CHANGED
   VENDOR_PRICE_TIER_CHANGED
+  SUPPLIER_RFQ_CREATED
+  SUPPLIER_RFQ_RESPONSE_RECORDED
+  SUPPLIER_RFQ_RESPONSE_APPROVED
+  SUPPLIER_RFQ_RESPONSE_REJECTED
+  SUPPLIER_RFQ_CLOSED
   QUOTE_REQUEST_CREATED
   QUOTE_REQUEST_REVIEW_STARTED
   QUOTE_REQUEST_NOTES_UPDATED
@@ -303,6 +308,8 @@ model Vendor {
   reviews        Review[]
   capabilities   VendorCapability[]
   priceTiers     VendorPriceTier[]
+  rfqInvitations SupplierRfqInvitation[]
+  rfqResponses   SupplierRfqResponse[]
 
   @@map("vendors")
 }
@@ -347,6 +354,18 @@ model VendorPriceTier {
   minQuantity   Int
   maxQuantity   Int? // null = open-ended
   unitCost      Decimal   @db.Decimal(10, 2)
+  // Mission Stage 3: a tier is a usable cost basis only when it
+  // is APPROVED. approvalStatus is a service-validated string
+  // (pending | approved | rejected — the Vendor.status pattern).
+  // The default preserves the store's existing semantics: until
+  // this stage the ONLY writer was the admin service, so an
+  // entered tier was approved by the act of entry. The RFQ flow
+  // creates its tier already approved, at the moment of the
+  // admin's approval decision; nothing creates an unapproved
+  // tier implicitly. currency likewise defaults to EGP, the only
+  // currency the tier writer validated before this stage.
+  approvalStatus String   @default("approved")
+  currency       String   @default("EGP")
   leadTimeDays  Int?
   validFrom     DateTime  @default(now())
   validUntil    DateTime?
@@ -357,6 +376,7 @@ model VendorPriceTier {
   vendor   Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   product  Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   material Material? @relation(fields: [materialCode], references: [code], onDelete: SetNull)
+  approvedRfqResponses SupplierRfqResponse[]
 
   @@index([vendorId])
   @@index([productId])
@@ -368,9 +388,9 @@ model VendorPriceTier {
 // G3 admin review queue, G6 margin composition, G7 quote issue
 // and customer acceptance. The status vocabulary is the model's
 // own (T205m §3.4): requested → in_review → sourcing → quoted →
-// accepted | expired | declined. SOURCING is named here because
-// the lifecycle includes it, but no transition in this step
-// enters it — RFQ dispatch to suppliers is roadmap step 3.
+// accepted | expired | declined. SOURCING is entered by the
+// supplier-RFQ service (Mission Stage 3, roadmap step 3) when an
+// admin opens an RFQ against the request.
 enum QuoteRequestStatus {
   REQUESTED
   IN_REVIEW
@@ -423,6 +443,7 @@ model QuoteRequest {
   product  Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
   design   Design?   @relation(fields: [designId], references: [id], onDelete: SetNull)
   quotes   Quote[]
+  supplierRfqs SupplierRfq[]
 
   @@index([userId])
   @@index([status])
@@ -468,6 +489,114 @@ model Quote {
   @@index([quoteRequestId])
   @@index([status])
   @@map("quotes")
+}
+
+// Mission Stage 3 (roadmap step 3): the supplier RFQ cycle. When
+// no APPROVED, currently-valid VendorPriceTier prices a
+// configuration, the supplier-cost engine returns RFQ_REQUIRED
+// and an admin opens one of these: a specification + quantity
+// sent to eligible vendors only. Each invited vendor holds one
+// invitation and may record ONE response (its own price — never
+// visible to another vendor or to the customer). A response is
+// never a price basis by itself: only an explicit admin approval
+// converts it, creating the VendorPriceTier it approves (the
+// tier store stays the single price store) and writing the
+// decision to the audit log. Statuses are Prisma enums like the
+// quote lifecycle's; expiry is time-derived and persisted lazily
+// on read, the expireIfLapsed pattern.
+enum SupplierRfqStatus {
+  OPEN
+  APPROVED
+  CLOSED
+  EXPIRED
+}
+
+enum SupplierRfqInvitationStatus {
+  INVITED
+  RESPONDED
+  DECLINED
+  EXPIRED
+}
+
+enum SupplierRfqResponseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+model SupplierRfq {
+  id               String          @id @default(cuid())
+  quoteRequestId   String? // The customer request this RFQ sources, when linked
+  orderId          String? // Or the order it sources, when linked
+  productId        String?
+  productSlug      String?
+  materialCode     String? // → Material.code
+  quantity         Int
+  configuration    Json // The specification snapshot being priced (no price keys — the quote-request discipline)
+  currency         String          @default("EGP")
+  status           SupplierRfqStatus @default(OPEN)
+  responseDeadline DateTime?
+  createdById      String // The admin who opened the RFQ
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  quoteRequest QuoteRequest? @relation(fields: [quoteRequestId], references: [id], onDelete: SetNull)
+  order        Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  product      Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  material     Material?     @relation(fields: [materialCode], references: [code], onDelete: SetNull)
+  invitations  SupplierRfqInvitation[]
+  responses    SupplierRfqResponse[]
+
+  @@index([quoteRequestId])
+  @@index([orderId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("supplier_rfqs")
+}
+
+model SupplierRfqInvitation {
+  id        String                      @id @default(cuid())
+  rfqId     String
+  vendorId  String
+  status    SupplierRfqInvitationStatus @default(INVITED)
+  createdAt DateTime                    @default(now())
+  updatedAt DateTime                    @updatedAt
+
+  rfq      SupplierRfq         @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  vendor   Vendor              @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  response SupplierRfqResponse?
+
+  @@unique([rfqId, vendorId])
+  @@index([vendorId])
+  @@map("supplier_rfq_invitations")
+}
+
+model SupplierRfqResponse {
+  id             String                    @id @default(cuid())
+  invitationId   String                    @unique
+  rfqId          String // Denormalized for vendor-scoped reads
+  vendorId       String // Denormalized for vendor-scoped reads
+  unitCost       Decimal                   @db.Decimal(10, 2)
+  currency       String                    @default("EGP")
+  leadTimeDays   Int?
+  terms          String?                   @db.Text
+  validUntil     DateTime // The response's own validity — set by the vendor, never defaulted here
+  status         SupplierRfqResponseStatus @default(PENDING)
+  approvedTierId String? // The VendorPriceTier an approval created from this response
+  decidedById    String? // The admin who approved or rejected
+  decidedAt      DateTime?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  invitation   SupplierRfqInvitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  rfq          SupplierRfq           @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  vendor       Vendor                @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  approvedTier VendorPriceTier?      @relation(fields: [approvedTierId], references: [id], onDelete: SetNull)
+
+  @@index([rfqId])
+  @@index([vendorId])
+  @@map("supplier_rfq_responses")
 }
 
 // Mission Stage 2 (roadmap step 4, G8): the immutable snapshot of
@@ -555,6 +684,7 @@ model Order {
   // one-to-many on the compound (orderId, vendorId) unique.
   settlements    Settlement[]
   reviews         Review[]
+  supplierRfqs   SupplierRfq[]
 
   @@map("orders")
   approvalTokens OrderApprovalToken[]
@@ -1022,6 +1152,7 @@ model Material {
   metadata    Json? // Additional material properties
 
   vendorPriceTiers VendorPriceTier[]
+  supplierRfqs     SupplierRfq[]
 
   @@map("materials")
 }
@@ -1145,6 +1276,7 @@ model Product {
 
   // Relations
   subcategory ProductSubcategory  @relation(fields: [subcategoryId], references: [id])
+  supplierRfqs SupplierRfq[]
   variants    ProductVariant[]
   options     ProductOption[]
   optionValues ProductOptionValue[]

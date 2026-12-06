@@ -26,14 +26,22 @@ import { AuditAction } from '../../types';
  *   serializer is an allowlist this batch does not widen — a
  *   vendor does not receive its price tiers, its capabilities,
  *   or its classification through the portal.
- * - Nothing consumes the tiers yet: the pricing engine reads
- *   them only in roadmap step 5 and PO costing / routing in
- *   step 6. Building the store changes no price, no PO cost,
- *   and no routing decision.
+ * - Consumption (Mission Stage 3): the supplier-cost engine
+ *   (modules/supplier-cost) reads the tiers as the ONLY supplier
+ *   cost basis — approved, active, in-window tiers only — and
+ *   PO costing reads them through that engine. The CUSTOMER
+ *   pricing engine never reads them: a supplier cost is not a
+ *   customer price, and no customer price is derived from one.
  */
 
 export const VENDOR_CLASSIFICATIONS = ['PRIMARY', 'SECONDARY', 'SPECIALIZED'] as const;
 export const VENDOR_STATUSES = ['pending', 'verified', 'suspended'] as const;
+/** Mission Stage 3: a tier is a cost basis only when APPROVED.
+ *  Entry through this admin service defaults to 'approved' (the
+ *  entry IS the approval act — this service is the only writer);
+ *  an admin may park a tier at 'pending' or mark it 'rejected',
+ *  and the cost engine then refuses it by name. */
+export const TIER_APPROVAL_STATUSES = ['pending', 'approved', 'rejected'] as const;
 /** The catalogue's own vocabulary (shared/catalog/products.ts). */
 export const PRICING_FAMILIES = ['box', 'bag', 'label'] as const;
 
@@ -60,6 +68,8 @@ export interface VendorPriceTierView {
   minQuantity: number;
   maxQuantity: number | null;
   unitCost: number;
+  approvalStatus: string;
+  currency: string;
   leadTimeDays: number | null;
   validFrom: string;
   validUntil: string | null;
@@ -116,6 +126,8 @@ function tierView(row: {
   minQuantity: number;
   maxQuantity: number | null;
   unitCost: unknown;
+  approvalStatus?: string | null;
+  currency?: string | null;
   leadTimeDays: number | null;
   validFrom: Date | string;
   validUntil: Date | string | null;
@@ -129,6 +141,10 @@ function tierView(row: {
     minQuantity: row.minQuantity,
     maxQuantity: row.maxQuantity ?? null,
     unitCost: Number(row.unitCost),
+    // Rows written before the Stage-3 columns existed carry the
+    // schema defaults; the fallbacks state the same defaults.
+    approvalStatus: row.approvalStatus ?? 'approved',
+    currency: row.currency ?? 'EGP',
     leadTimeDays: row.leadTimeDays ?? null,
     validFrom: new Date(row.validFrom).toISOString(),
     validUntil: row.validUntil ? new Date(row.validUntil).toISOString() : null,
@@ -318,6 +334,8 @@ export interface VendorPriceTierInput {
   minQuantity: number;
   maxQuantity: number | null;
   unitCost: number;
+  approvalStatus: string;
+  currency: string;
   leadTimeDays: number | null;
   validFrom: Date | null;
   validUntil: Date | null;
@@ -348,6 +366,8 @@ export function validatePriceTierInput(
         minQuantity: base.minQuantity,
         maxQuantity: base.maxQuantity,
         unitCost: base.unitCost,
+        approvalStatus: base.approvalStatus,
+        currency: base.currency,
         leadTimeDays: base.leadTimeDays,
         validFrom: base.validFrom,
         validUntil: base.validUntil,
@@ -381,6 +401,14 @@ export function validatePriceTierInput(
   if (!isTwoDp(unitCost)) {
     throw new ValidationError('unitCost may have at most 2 decimal places');
   }
+  const approvalStatus = merged.approvalStatus ?? 'approved';
+  if (!(TIER_APPROVAL_STATUSES as readonly unknown[]).includes(approvalStatus)) {
+    throw new ValidationError(`approvalStatus must be one of ${TIER_APPROVAL_STATUSES.join(', ')}`);
+  }
+  const currency = merged.currency ?? 'EGP';
+  if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) {
+    throw new ValidationError('currency must be a three-letter ISO code (e.g. EGP)');
+  }
   const leadTimeDays = merged.leadTimeDays ?? null;
   if (leadTimeDays !== null && (typeof leadTimeDays !== 'number' || !Number.isInteger(leadTimeDays) || leadTimeDays < 0)) {
     throw new ValidationError('leadTimeDays must be a non-negative integer or null');
@@ -399,6 +427,8 @@ export function validatePriceTierInput(
     minQuantity,
     maxQuantity,
     unitCost,
+    approvalStatus: approvalStatus as string,
+    currency: currency as string,
     leadTimeDays,
     validFrom,
     validUntil,
@@ -417,7 +447,10 @@ async function assertTierReferences(input: VendorPriceTierInput) {
   }
 }
 
-async function assertNoOverlap(vendorId: string, input: VendorPriceTierInput, excludeTierId?: string) {
+/** Exported for the Stage-3 RFQ approval path, which creates a
+ *  tier from an approved response and must hold the same
+ *  no-overlap discipline as a direct admin entry. */
+export async function assertNoOverlap(vendorId: string, input: VendorPriceTierInput, excludeTierId?: string) {
   if (!input.isActive) return;
   const tiers = await prisma.vendorPriceTier.findMany({ where: { vendorId } });
   const candidateMax = input.maxQuantity ?? Number.POSITIVE_INFINITY;
@@ -442,6 +475,8 @@ function tierCreateData(vendorId: string, input: VendorPriceTierInput) {
     minQuantity: input.minQuantity,
     maxQuantity: input.maxQuantity,
     unitCost: input.unitCost,
+    approvalStatus: input.approvalStatus,
+    currency: input.currency,
     leadTimeDays: input.leadTimeDays,
     ...(input.validFrom ? { validFrom: input.validFrom } : {}),
     validUntil: input.validUntil,
@@ -499,6 +534,8 @@ export async function updateVendorPriceTier(
     minQuantity: before.minQuantity,
     maxQuantity: before.maxQuantity,
     unitCost: before.unitCost,
+    approvalStatus: before.approvalStatus,
+    currency: before.currency,
     leadTimeDays: before.leadTimeDays,
     validFrom: new Date(before.validFrom),
     validUntil: before.validUntil ? new Date(before.validUntil) : null,

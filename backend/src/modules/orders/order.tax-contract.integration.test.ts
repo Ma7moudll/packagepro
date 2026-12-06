@@ -78,8 +78,11 @@ describe('prospective order tax persistence and consumers',()=>{
  it('uses pre-tax line value as the PO grouping basis without creating any PO',async()=>{
   const read=await stored((await create([item()])).id);const groups=groupOrderItemsByProductType(read.items);
   expect(groups).toHaveLength(1);expect(groups[0].subtotal).toBe(100);expect(groups[0].subtotal).not.toBe(110);
-  // The existing 60% prototype formula is unchanged, not commercially approved.
-  expect(Math.round(groups[0].subtotal*60)/100).toBe(60);
+  // Mission Stage 3 retired the 60% prototype formula this leg once
+  // documented: the group subtotal is the pre-tax SALE basis only, and
+  // PO vendor cost now comes from the supplier-cost engine's approved
+  // tiers (or creation refuses with RFQ_REQUIRED) — never from a
+  // percentage of this subtotal.
   expect(read.purchaseOrders).toHaveLength(0);expect(read.payment).toBeNull();
  });
  it('does not reinterpret or mutate the unmarked legacy sentinel',async()=>{

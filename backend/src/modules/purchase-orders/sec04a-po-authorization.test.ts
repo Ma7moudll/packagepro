@@ -12,24 +12,55 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('@prisma/client', () => ({
-  OrderStatus: {
-    pending_review: 'pending_review',
-    awaiting_approval: 'awaiting_approval',
-    ready_for_routing: 'ready_for_routing',
-    vendor_confirmed: 'vendor_confirmed',
-    in_production: 'in_production',
-    quality_check: 'quality_check',
-    ready_to_ship: 'ready_to_ship',
-    shipped: 'shipped',
-    delivered: 'delivered',
-    completed: 'completed',
-    cancelled: 'cancelled',
-  },
-  UserRole: { ADMIN: 'ADMIN', CUSTOMER: 'CUSTOMER', VENDOR: 'VENDOR' },
-  PrismaClient: class {},
-  Prisma: { Decimal: class {} },
-}));
+vi.mock('@prisma/client', () => {
+  // Mission Stage 3: po.service now costs through the supplier-cost
+  // engine, which does Prisma.Decimal arithmetic — the mock needs a
+  // functional Decimal (Number-backed test double for the real
+  // decimal.js-backed class; fixture magnitudes are small).
+  class MockDecimal {
+    v: number;
+    constructor(value: unknown) {
+      this.v = value instanceof MockDecimal ? value.v : Number(value ?? 0);
+    }
+    plus(other: unknown) {
+      return new MockDecimal(this.v + Number((other as MockDecimal)?.v ?? other));
+    }
+    times(other: unknown) {
+      return new MockDecimal(this.v * Number((other as MockDecimal)?.v ?? other));
+    }
+    comparedTo(other: unknown) {
+      const d = this.v - Number((other as MockDecimal)?.v ?? other);
+      return d < 0 ? -1 : d > 0 ? 1 : 0;
+    }
+    toFixed(dp: number) {
+      return this.v.toFixed(dp);
+    }
+    toString() {
+      return String(this.v);
+    }
+    toNumber() {
+      return this.v;
+    }
+  }
+  return {
+    OrderStatus: {
+      pending_review: 'pending_review',
+      awaiting_approval: 'awaiting_approval',
+      ready_for_routing: 'ready_for_routing',
+      vendor_confirmed: 'vendor_confirmed',
+      in_production: 'in_production',
+      quality_check: 'quality_check',
+      ready_to_ship: 'ready_to_ship',
+      shipped: 'shipped',
+      delivered: 'delivered',
+      completed: 'completed',
+      cancelled: 'cancelled',
+    },
+    UserRole: { ADMIN: 'ADMIN', CUSTOMER: 'CUSTOMER', VENDOR: 'VENDOR' },
+    PrismaClient: class {},
+    Prisma: { Decimal: MockDecimal },
+  };
+});
 
 const mocks = vi.hoisted(() => {
   const orderFindUnique = vi.fn();
@@ -40,6 +71,10 @@ const mocks = vi.hoisted(() => {
   const poUpdate = vi.fn();
   const poFindUnique = vi.fn();
   const vendorFindUnique = vi.fn();
+  // Mission Stage 3: the supplier-cost engine's delegates.
+  const tierFindMany = vi.fn();
+  const capabilityFindMany = vi.fn();
+  const materialFindUnique = vi.fn();
   const handshakeFindUnique = vi.fn();
   const verifyAccessToken = vi.fn();
   const routeOrder = vi.fn();
@@ -72,6 +107,9 @@ const mocks = vi.hoisted(() => {
     poUpdate,
     poFindUnique,
     vendorFindUnique,
+    tierFindMany,
+    capabilityFindMany,
+    materialFindUnique,
     handshakeFindUnique,
     verifyAccessToken,
     routeOrder,
@@ -92,6 +130,10 @@ const mocks = vi.hoisted(() => {
         update: poUpdate,
       },
       vendor: { findUnique: vendorFindUnique },
+      vendorPriceTier: { findMany: tierFindMany },
+      vendorCapability: { findMany: capabilityFindMany },
+      material: { findUnique: materialFindUnique },
+      product: { findUnique: vi.fn() },
       user: { findUnique: vi.fn() },
       handshake: { findUnique: handshakeFindUnique },
       $transaction: vi.fn(async (cb: (tx: unknown) => unknown) => cb(tx)),
@@ -259,6 +301,36 @@ describe('SEC-04A createPO authorization + idempotency', () => {
     mocks.poFindMany.mockResolvedValue([]);
     const vendorA = vendorFixture('vendor-a', 'vendor-user-a');
     mocks.routeOrder.mockResolvedValue({ selectedVendor: vendorA, scores: [] });
+    // Mission Stage 3: the engine must find the routed vendor
+    // verified, the item's material real, and an approved tier —
+    // 5.00/unit x qty 10 = 50.00 (the retired 60% rule gave 60).
+    mocks.vendorFindUnique.mockResolvedValue({
+      id: 'vendor-a',
+      companyName: 'Vendor vendor-a',
+      isActive: true,
+      status: 'verified',
+      minOrderQuantity: null,
+      monthlyCapacity: null,
+    });
+    mocks.materialFindUnique.mockResolvedValue({ code: 'cardboard' });
+    mocks.capabilityFindMany.mockResolvedValue([]);
+    mocks.tierFindMany.mockResolvedValue([
+      {
+        id: 'tier-a',
+        vendorId: 'vendor-a',
+        productId: null,
+        materialCode: null,
+        minQuantity: 1,
+        maxQuantity: null,
+        unitCost: 5,
+        approvalStatus: 'approved',
+        currency: 'EGP',
+        leadTimeDays: null,
+        validFrom: new Date(Date.now() - 86400000),
+        validUntil: null,
+        isActive: true,
+      },
+    ]);
     mocks.poCreate.mockImplementation(async ({ data }: any) => ({
       ...poFixture(),
       ...data,
@@ -281,6 +353,11 @@ describe('SEC-04A createPO authorization + idempotency', () => {
     expect(reply.statusCode).toBe(201);
     expect(reply.payload?.data?.count).toBe(1);
     expect(mocks.poCreate).toHaveBeenCalledTimes(1);
+    // Mission Stage 3: the PO carries the tier cost (5.00 x 10 =
+    // 50.00), not 60% of the group subtotal (which was 60.00).
+    const createdCost = Number(mocks.poCreate.mock.calls[0][0].data.vendorCost);
+    expect(createdCost).toBe(50);
+    expect(createdCost).not.toBe(60);
     expect(mocks.createHandshake).toHaveBeenCalledTimes(1);
     expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
     // The transaction claim runs; no order-status move is made (SEC-04A:

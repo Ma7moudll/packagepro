@@ -65,6 +65,10 @@ describe('real saved-design approval snapshot contract',()=>{
   const {result,token}=await request(s);await approvalService.approveOrder(s.o.id,token);
   const r=await prisma.approvalRequest.findUniqueOrThrow({where:{id:result.requestId}});
   const vu=await prisma.user.create({data:{email:`approval-vendor-${Date.now()}@test.local`,passwordHash:'unused',role:'VENDOR',vendor:{create:{companyName:'Test vendor',address:'Test',city:'Test',country:'EG'}}},include:{vendor:true}});
+  // Mission Stage 3: PO creation costs through the supplier-cost engine —
+  // the routed vendor must be verified with an approved price tier.
+  await prisma.vendor.update({where:{id:vu.vendor!.id},data:{status:'verified'}});
+  await prisma.vendorPriceTier.create({data:{vendorId:vu.vendor!.id,productId:null,materialCode:null,minQuantity:1,maxQuantity:null,unitCost:'1.00',approvalStatus:'approved',currency:'EGP',isActive:true}});
   const route=vi.spyOn(vendorRouterService,'routeOrder').mockResolvedValue({selectedVendor:vu.vendor!} as any);
   try{
    await prisma.designFile.create({data:{designId:s.d.id,fileType:'print_file',fileName:'unselected.png',fileUrl:'/api/files/not-selected.png'}});
@@ -109,6 +113,10 @@ describe('real saved-design approval snapshot contract',()=>{
  it('PO creation vs explicit reopening serialize on the order; any PO row blocks reopening',async()=>{
   const s=await setup();await prisma.orderItem.create({data:{orderId:s.o.id,productType:'box',quantity:10,dimensions:{length:20,width:20,height:20},unitPrice:2,totalPrice:20,designId:s.d.id}});const a=await request(s);await approvalService.approveOrder(s.o.id,a.token);
   const vu=await prisma.user.create({data:{email:`reopen-vendor-${Date.now()}@test.local`,passwordHash:'unused',role:'VENDOR',vendor:{create:{companyName:'Test',address:'Test',city:'Test',country:'EG'}}},include:{vendor:true}});
+  // Mission Stage 3: see the PO/PDF leg — verified vendor + approved tier
+  // so the createPO side of the race can genuinely win on costed tiers.
+  await prisma.vendor.update({where:{id:vu.vendor!.id},data:{status:'verified'}});
+  await prisma.vendorPriceTier.create({data:{vendorId:vu.vendor!.id,productId:null,materialCode:null,minQuantity:1,maxQuantity:null,unitCost:'1.00',approvalStatus:'approved',currency:'EGP',isActive:true}});
   const route=vi.spyOn(vendorRouterService,'routeOrder').mockResolvedValue({selectedVendor:vu.vendor!} as any);
   try{
    const results=await Promise.allSettled([poService.createPO(s.o.id,'ADMIN'),approvalService.reopenApproval(s.o.id,{role:'ADMIN'},'Admin explicitly requests fresh review')]);

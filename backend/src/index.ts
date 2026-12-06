@@ -200,6 +200,7 @@ async function registerRoutes() {
   const { fileRoutes } = await import('./modules/files/files.routes');
   const { adminRoutes } = await import('./modules/admin/admin.routes');
   const { quoteRoutes } = await import('./modules/quotes/quote.routes');
+  const { supplierRfqRoutes } = await import('./modules/supplier-rfq/supplier-rfq.routes');
 
   await server.register(authRoutes, { prefix: '/api' });
   await server.register(pricingRoutes, { prefix: '/api' });
@@ -230,6 +231,7 @@ async function registerRoutes() {
   await server.register(fileRoutes, { prefix: '/api' });
   await server.register(adminRoutes, { prefix: '/api' });
   await server.register(quoteRoutes, { prefix: '/api' });
+  await server.register(supplierRfqRoutes, { prefix: '/api' });
 
   logger.info('Routes registered');
 }
