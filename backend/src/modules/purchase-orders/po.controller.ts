@@ -5,7 +5,7 @@ import {
   AuthenticatedRequest,
 } from '../../middleware/auth.middleware';
 import { requireAdmin } from '../../middleware/rbac';
-import { AuthorizationError } from '../../utils/errors';
+import { AuthorizationError, ValidationError } from '../../utils/errors';
 
 export class POController {
   /**
@@ -15,9 +15,50 @@ export class POController {
   async createPO(request: FastifyRequest, reply: FastifyReply) {
     const user = await requireAdmin(request, reply);
     const orderId = (request.params as { id: string }).id;
-    const po = await poService.createPO(orderId, user.role);
+    const po = await poService.createPO(orderId, user.role, user.userId);
 
     return reply.status(201).send({
+      success: true,
+      data: po,
+    });
+  }
+
+  /**
+   * Mission Stage 4: send a draft PO to its vendor. ADMIN-only;
+   * the service enforces the draft state and the deposit gate.
+   */
+  async sendPO(request: FastifyRequest, reply: FastifyReply) {
+    const user = await requireAdmin(request, reply);
+    const poId = (request.params as { id: string }).id;
+    const po = await poService.sendPO(poId, {
+      userId: user.userId,
+      role: user.role,
+    });
+
+    return reply.send({
+      success: true,
+      data: po,
+    });
+  }
+
+  /**
+   * Mission Stage 4: cancel a PO as a documented admin action
+   * (reason required in the body, audited by the service).
+   */
+  async cancelPO(request: FastifyRequest, reply: FastifyReply) {
+    const user = await requireAdmin(request, reply);
+    const poId = (request.params as { id: string }).id;
+    const body = (request.body ?? {}) as { reason?: string };
+    if (!body.reason?.trim()) {
+      throw new ValidationError('A cancellation requires a reason');
+    }
+    const po = await poService.cancelPO(
+      poId,
+      { userId: user.userId, role: user.role },
+      body.reason,
+    );
+
+    return reply.send({
       success: true,
       data: po,
     });

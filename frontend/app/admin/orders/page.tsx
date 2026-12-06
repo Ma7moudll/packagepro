@@ -172,6 +172,14 @@ export default function AdminOrdersPage() {
         </Button>
       ),
     },
+    {
+      header: "",
+      cell: (o) => (
+        <Button asChild variant="ghost" size="sm">
+          <Link href={`/admin/orders/${o.id}/payments`}>Payments & POs</Link>
+        </Button>
+      ),
+    },
   ]
 
   return (

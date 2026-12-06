@@ -16,6 +16,7 @@ import {
   assertAllowedOrderStatusTransition,
 } from './order-status-transitions';
 import { randomUUID } from 'crypto';
+import { computeOrderPaymentFigures } from '../payments/order-payment.service';
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 const ORDER_PRICING_CONTRACT = 'tax-exclusive-v1';
@@ -70,9 +71,34 @@ export function serializeOrder<T extends Record<string, any>>(
     order.payment && isManualPayment && !canSeeTransferDetails
       ? { ...order.payment, metadata: { provider: paymentMetadata.provider } }
       : order.payment;
+  // Mission Stage 4: the raw purchase-order rows carry the
+  // vendor's cost (and the vendor row), and settlement rows carry
+  // vendor payout amounts. Neither may reach a non-admin reader:
+  // before this stage the spread below passed both through to the
+  // customer verbatim. Non-admin audiences get the tracking
+  // allowlist (id / poNumber / status / productType); settlements
+  // are admin-only data and are dropped. ADMIN keeps the raw
+  // rows, as the admin console consumes them.
+  const projectPOForCustomer = (po: any) =>
+    po == null
+      ? po
+      : {
+          id: po.id,
+          poNumber: po.poNumber,
+          status: po.status,
+          productType: po.productType ?? null,
+        };
+  const purchaseOrders =
+    audience === 'admin'
+      ? order.purchaseOrders
+      : Array.isArray(order.purchaseOrders)
+        ? order.purchaseOrders.map(projectPOForCustomer)
+        : order.purchaseOrders;
   return {
     ...order,
     payment,
+    purchaseOrders,
+    settlements: audience === 'admin' ? order.settlements : undefined,
     currentApprovalRequest: (()=>{
       const r=order.approvalRequests?.[0];
       return r ? {id:r.id,status:r.status,contentHash:r.contentHash,proofFileId:r.proofFileId,proofUrl:r.proofUrl,expiresAt:r.expiresAt,deliveryState:r.deliveryState,current:!!order.design&&approvalContentHash(order.design)===r.contentHash} : null;
@@ -103,9 +129,13 @@ export function serializeOrder<T extends Record<string, any>>(
     // 4a bridge: keep the legacy singular `purchaseOrder` on the wire (the
     // admin console and portal mappers still read it). It is now the FIRST
     // PO of the order; consumers move to `purchaseOrders[]` over time.
-    purchaseOrder: Array.isArray(order.purchaseOrders)
-      ? (order.purchaseOrders[0] ?? null)
-      : (order.purchaseOrder ?? null),
+    // Mission Stage 4: for non-admin audiences it is the projected
+    // (cost-free) first PO, matching `purchaseOrders` above.
+    purchaseOrder: Array.isArray(purchaseOrders)
+      ? (purchaseOrders[0] ?? null)
+      : audience === 'admin'
+        ? (order.purchaseOrder ?? null)
+        : projectPOForCustomer(order.purchaseOrder ?? null),
     // 4c: per-group shipping split persisted at order creation (metadata).
     shippingBreakdown:
       ((order.metadata as any)?.shippingBreakdown as any) ?? null,
@@ -452,8 +482,22 @@ export class OrderService {
         include: { customer: true, vendor: true },
       });
 
-      if (user?.role === 'ADMIN') return serializeOrder(order, 'admin');
-      if (order.customer.user.id === userId) return serializeOrder(order, 'owner');
+      if (user?.role === 'ADMIN') {
+        return {
+          ...serializeOrder(order, 'admin'),
+          paymentSummary: await computeOrderPaymentFigures(order.id),
+        };
+      }
+      if (order.customer.user.id === userId) {
+        return {
+          ...serializeOrder(order, 'owner'),
+          // Mission Stage 4 (4A): the holder sees their own
+          // payment position (totals, deposit, received,
+          // remaining, derived status) — figures only, never a
+          // vendor cost or a ledger actor's internals.
+          paymentSummary: await computeOrderPaymentFigures(order.id),
+        };
+      }
       // 4a: a vendor may now own several POs of one order. A vendor does
       // not get the customer's bank-transfer reference or instructions.
       if (order.purchaseOrders.some((po: any) => po.vendor.userId === userId)) {

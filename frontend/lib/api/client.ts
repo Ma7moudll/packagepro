@@ -81,7 +81,7 @@ export const CUSTOMER_ERROR_MESSAGES: Record<string, { en: string; ar: string }>
  * message carries the signal (the flow consumes that
  * signal; it also reads the reason directly). Every Arabic
  * string is ‡ — Muse is not a native Arabic reviewer;
- * all 28 rows are listed in the T102+T111 report for the
+ * all rows are listed in the T102+T111 report for the
  * T100 review sheet. (RFQ_REQUIRED, added by Mission Stage 3,
  * surfaces to admins on PO creation; its row exists because
  * the contract requires one per backend reason.)
@@ -107,6 +107,13 @@ export const REASON_ERROR_MESSAGES: Record<string, { en: string; ar: string }> =
   MOQ_NOT_MET: { en: "This product has a minimum order quantity. Increase the quantity and try again.", ar: "لهذا المنتج حد أدنى لكمية الطلب. زِد الكمية وحاول مرة أخرى." },
   QUOTE_REQUIRED: { en: "This product is priced on request. Contact us for a quote.", ar: "هذا المنتج يُسعَّر عند الطلب. تواصل معنا لطلب عرض سعر." },
   RFQ_REQUIRED: { en: "No approved supplier price exists for this item yet — a supplier RFQ must be run before a purchase order can be created.", ar: "لا يوجد سعر مورّد معتمد لهذا البند بعد — يجب إجراء طلب تسعير من المورّدين قبل إنشاء أمر الشراء." },
+  PAYMENT_REFERENCE_DUPLICATE: { en: "This payment reference has already been recorded. Check the payment ledger before recording it again.", ar: "مرجع الدفع هذا مسجل من قبل. راجع سجل المدفوعات قبل تسجيله مرة أخرى." },
+  PAYMENT_PROVIDER_TXN_DUPLICATE: { en: "This provider transaction has already been recorded.", ar: "معاملة مقدم الخدمة هذه مسجلة من قبل." },
+  PAYMENT_OVERPAYMENT: { en: "This payment would exceed the amount due on the order.", ar: "هذه الدفعة تتجاوز المبلغ المستحق على الطلب." },
+  PAYMENT_TERMS_FROZEN: { en: "Payment terms can no longer be changed: payments have already been recorded against this order.", ar: "لا يمكن تغيير شروط الدفع بعد الآن: تم تسجيل دفعات على هذا الطلب بالفعل." },
+  DEPOSIT_NOT_SATISFIED: { en: "The required deposit for this order has not been received yet, so the purchase order cannot be sent to the supplier.", ar: "لم يتم استلام العربون المطلوب لهذا الطلب بعد، لذلك لا يمكن إرسال أمر الشراء إلى المورّد." },
+  PO_NOT_SENDABLE: { en: "This purchase order cannot be sent in its current state.", ar: "لا يمكن إرسال أمر الشراء هذا في حالته الحالية." },
+  PO_REJECTION_REASON_REQUIRED: { en: "A reason is required when rejecting a purchase order.", ar: "يجب ذكر سبب عند رفض أمر الشراء." },
   PRODUCT_UNAVAILABLE: { en: "This product is not available.", ar: "هذا المنتج غير متاح." },
   PRODUCT_NOT_FOUND: { en: "This product is not available.", ar: "هذا المنتج غير متاح." },
   OPTION_REQUIRED: { en: "A required option is missing for this product. Choose all required options and try again.", ar: "هناك خيار مطلوب ناقص لهذا المنتج. اختر كل الخيارات المطلوبة وحاول مرة أخرى." },

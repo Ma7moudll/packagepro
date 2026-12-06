@@ -10,9 +10,46 @@ import {
   confirmBankTransferPayment,
   listPendingBankTransfers,
 } from '../../integrations/payments/egyptian.providers';
+import {
+  getOrderPaymentSummary,
+  recordOrderPayment,
+  recordOrderRefund,
+  reverseOrderPayment,
+  setOrderPaymentTerms,
+} from './order-payment.service';
 
 const createPaymentIntentSchema = z.object({
   orderId: z.string(),
+});
+
+// Mission Stage 4 (4A): the manual-collection ledger endpoints.
+// Amounts travel as strings so no float ever touches money on
+// the wire; the service parses them into Prisma.Decimal.
+const setPaymentTermsSchema = z.object({
+  depositRequired: z.union([z.string(), z.number()]),
+  basis: z.enum(['percent_of_total', 'fixed_amount']),
+  depositPercent: z.union([z.string(), z.number()]).nullish(),
+});
+
+const recordPaymentSchema = z.object({
+  amount: z.union([z.string(), z.number()]),
+  method: z.string(),
+  reference: z.string(),
+  providerTransactionId: z.string().nullish(),
+  proofReference: z.string().nullish(),
+  note: z.string().nullish(),
+});
+
+const recordRefundSchema = z.object({
+  amount: z.union([z.string(), z.number()]),
+  method: z.string(),
+  reference: z.string(),
+  providerTransactionId: z.string().nullish(),
+  note: z.string().nullish(),
+});
+
+const reversePaymentSchema = z.object({
+  reason: z.string().min(1),
 });
 
 export class PaymentController {
@@ -90,6 +127,84 @@ export class PaymentController {
     await authenticate(request, reply);
     await requireAdmin(request, reply);
     const data = await listPendingBankTransfers();
+    return reply.send({ success: true, data });
+  }
+
+  // Mission Stage 4 (4A): per-order deposit terms. Admin-only in
+  // the controller AND the service (defense in depth, the
+  // confirmManualPayment pattern).
+  async setOrderPaymentTerms(request: FastifyRequest, reply: FastifyReply) {
+    await authenticate(request, reply);
+    const admin = await requireAdmin(request, reply);
+    const { orderId } = request.params as { orderId: string };
+    const body = setPaymentTermsSchema.parse(request.body);
+    const figures = await setOrderPaymentTerms(
+      { userId: admin.userId, role: admin.role },
+      orderId,
+      body,
+    );
+    return reply.send({ success: true, data: figures });
+  }
+
+  // Mission Stage 4 (4A): record a confirmed manual collection.
+  async recordOrderPayment(request: FastifyRequest, reply: FastifyReply) {
+    await authenticate(request, reply);
+    const admin = await requireAdmin(request, reply);
+    const { orderId } = request.params as { orderId: string };
+    const body = recordPaymentSchema.parse(request.body);
+    const { record, figures } = await recordOrderPayment(
+      { userId: admin.userId, role: admin.role },
+      orderId,
+      body,
+    );
+    return reply.status(201).send({
+      success: true,
+      data: { recordId: record.id, figures },
+    });
+  }
+
+  // Mission Stage 4 (4A): record an internal refund (no provider
+  // is called — the money movement is a real-world transfer).
+  async recordOrderRefund(request: FastifyRequest, reply: FastifyReply) {
+    await authenticate(request, reply);
+    const admin = await requireAdmin(request, reply);
+    const { orderId } = request.params as { orderId: string };
+    const body = recordRefundSchema.parse(request.body);
+    const { record, figures } = await recordOrderRefund(
+      { userId: admin.userId, role: admin.role },
+      orderId,
+      body,
+    );
+    return reply.status(201).send({
+      success: true,
+      data: { recordId: record.id, figures },
+    });
+  }
+
+  // Mission Stage 4 (4A): reverse a collection with a counter-row.
+  async reverseOrderPayment(request: FastifyRequest, reply: FastifyReply) {
+    await authenticate(request, reply);
+    const admin = await requireAdmin(request, reply);
+    const { recordId } = request.params as { recordId: string };
+    const body = reversePaymentSchema.parse(request.body);
+    const { record, figures } = await reverseOrderPayment(
+      { userId: admin.userId, role: admin.role },
+      recordId,
+      body,
+    );
+    return reply.status(201).send({
+      success: true,
+      data: { recordId: record.id, figures },
+    });
+  }
+
+  // Mission Stage 4 (4A): the admin payment summary for an order
+  // (figures + terms + the projected ledger).
+  async getOrderPaymentSummary(request: FastifyRequest, reply: FastifyReply) {
+    await authenticate(request, reply);
+    await requireAdmin(request, reply);
+    const { orderId } = request.params as { orderId: string };
+    const data = await getOrderPaymentSummary(orderId);
     return reply.send({ success: true, data });
   }
 }

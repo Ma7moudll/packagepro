@@ -88,10 +88,12 @@ export default function ManufacturerQuotesPage() {
   }
 
   const handleReject = async () => {
-    if (!rejectTarget) return
+    // Mission Stage 4: a rejection reason is required — it is
+    // recorded on the purchase order itself.
+    if (!rejectTarget || !rejectReason.trim()) return
     try {
       setActionLoading(rejectTarget.id)
-      await vendorsApi.rejectHandshake(rejectTarget.id, rejectReason || undefined)
+      await vendorsApi.rejectHandshake(rejectTarget.id, rejectReason.trim())
       setRejectTarget(null)
       setRejectReason("")
       toast({
@@ -213,7 +215,7 @@ export default function ManufacturerQuotesPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>{language === "ar" ? "السبب (اختياري)" : "Reason (optional)"}</Label>
+              <Label>{language === "ar" ? "السبب (مطلوب)" : "Reason (required)"}</Label>
               <Textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
@@ -226,7 +228,7 @@ export default function ManufacturerQuotesPage() {
             <Button variant="outline" onClick={() => setRejectTarget(null)}>
               {language === "ar" ? "إلغاء" : "Cancel"}
             </Button>
-            <Button variant="destructive" onClick={handleReject}>
+            <Button variant="destructive" onClick={handleReject} disabled={!rejectReason.trim()}>
               {language === "ar" ? "تأكيد الرفض" : "Confirm Reject"}
             </Button>
           </DialogFooter>

@@ -62,7 +62,24 @@ export const handshakeRoutes: FastifyPluginAsync = async (fastify) => {
                 id: true,
                 orderNumber: true,
                 status: true,
-                items: true,
+                // Mission Stage 4: item SPECIFICATIONS only. The
+                // pre-Stage-4 `items: true` handed the vendor the
+                // full order-item rows, including the customer's
+                // unitPrice/totalPrice — customer pricing is not
+                // the vendor's data (the po-vendor-view allowlist
+                // is the house standard).
+                items: {
+                  select: {
+                    id: true,
+                    productType: true,
+                    quantity: true,
+                    dimensions: true,
+                    material: true,
+                    color: true,
+                    finish: true,
+                    sku: true,
+                  },
+                },
               },
             },
           },
@@ -81,7 +98,7 @@ export const handshakeRoutes: FastifyPluginAsync = async (fastify) => {
     const handshakeId = (request.params as { id: string }).id;
     await assertHandshakeOwnership(handshakeId, user);
 
-    const handshake = await handshakeService.acceptHandshake(handshakeId);
+    const handshake = await handshakeService.acceptHandshake(handshakeId, user.userId);
 
     return reply.send({
       success: true,
@@ -94,11 +111,13 @@ export const handshakeRoutes: FastifyPluginAsync = async (fastify) => {
     const handshakeId = (request.params as { id: string }).id;
     await assertHandshakeOwnership(handshakeId, user);
 
+    // Mission Stage 4: a rejection reason is required — it is
+    // recorded on the purchase order itself.
     const body = z.object({
-      reason: z.string().max(1000).optional(),
+      reason: z.string().min(1).max(1000),
     }).parse(request.body);
 
-    const handshake = await handshakeService.rejectHandshake(handshakeId, body.reason);
+    const handshake = await handshakeService.rejectHandshake(handshakeId, body.reason, user.userId);
 
     return reply.send({
       success: true,

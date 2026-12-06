@@ -13,4 +13,13 @@ export const poRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/purchase-orders/:id/confirm', async (request, reply) => {
     return poController.confirmPO(request, reply);
   });
+
+  // Mission Stage 4: the deposit-gated send + documented cancel.
+  fastify.post('/purchase-orders/:id/send', async (request, reply) => {
+    return poController.sendPO(request, reply);
+  });
+
+  fastify.post('/purchase-orders/:id/cancel', async (request, reply) => {
+    return poController.cancelPO(request, reply);
+  });
 };

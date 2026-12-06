@@ -38,6 +38,13 @@ export const ordersApi = {
   createPO: (id: string) =>
     apiPost<unknown>(`/orders/${id}/create-po`),
 
+  // Mission Stage 4: the deposit-gated PO send + documented cancel.
+  sendPO: (poId: string) =>
+    apiPost<unknown>(`/purchase-orders/${poId}/send`),
+
+  cancelPO: (poId: string, reason: string) =>
+    apiPost<unknown>(`/purchase-orders/${poId}/cancel`, { reason }),
+
   getFinancialSummary: (id: string) =>
     apiGet<unknown>(`/orders/${id}/financial-summary`),
 

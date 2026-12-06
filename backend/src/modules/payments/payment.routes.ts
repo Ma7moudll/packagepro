@@ -18,4 +18,26 @@ export const paymentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/admin/payments/pending', async (request, reply) => {
     return paymentController.listPendingTransfers(request, reply);
   });
+
+  // Mission Stage 4 (4A): the manual-collection ledger (all
+  // admin-gated in the controller, like the confirm above).
+  fastify.post('/admin/orders/:orderId/payment-terms', async (request, reply) => {
+    return paymentController.setOrderPaymentTerms(request, reply);
+  });
+
+  fastify.post('/admin/orders/:orderId/payments', async (request, reply) => {
+    return paymentController.recordOrderPayment(request, reply);
+  });
+
+  fastify.post('/admin/orders/:orderId/payment-refunds', async (request, reply) => {
+    return paymentController.recordOrderRefund(request, reply);
+  });
+
+  fastify.post('/admin/payment-records/:recordId/reverse', async (request, reply) => {
+    return paymentController.reverseOrderPayment(request, reply);
+  });
+
+  fastify.get('/admin/orders/:orderId/payment-summary', async (request, reply) => {
+    return paymentController.getOrderPaymentSummary(request, reply);
+  });
 };

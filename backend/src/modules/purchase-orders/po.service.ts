@@ -20,6 +20,11 @@ import { vendorRouterService } from '../../services/vendor-router/router.service
 import { handshakeService } from '../handshakes/handshake.service';
 import { randomUUID } from 'crypto';
 import { projectPOForVendor } from './po-vendor-view';
+import {
+  computeOrderPaymentFigures,
+  type OrderPaymentFigures,
+} from '../payments/order-payment.service';
+import { AuditAction } from '../../types';
 
 /** Minimal shape of an order line needed for grouping and routing. */
 export interface RoutedItem {
@@ -67,6 +72,89 @@ export function groupOrderItemsByProductType(items: RoutedItem[]): ItemGroup[] {
 
 export class POService {
   /**
+   * Write a PO lifecycle audit row. AuditLog.userId is a real
+   * user FK, so rows are written only when the caller supplied
+   * an actor (the HTTP paths always do; trusted internal callers
+   * that omit it keep the pre-Stage-4 no-audit behaviour, which
+   * the report names explicitly).
+   */
+  private async auditPO(
+    db: any,
+    actorUserId: string | undefined,
+    action: AuditAction,
+    po: { id: string; orderId: string; vendorId: string },
+    details: Record<string, unknown> = {},
+  ): Promise<void> {
+    if (!actorUserId) return;
+    await db.auditLog.create({
+      data: {
+        userId: actorUserId,
+        action,
+        resource: `purchase-order:${po.id}`,
+        details: { orderId: po.orderId, vendorId: po.vendorId, ...details } as any,
+        ipAddress: 'unknown',
+        userAgent: 'unknown',
+        success: true,
+      },
+    });
+  }
+
+  /**
+   * The send side-effect phase for ONE purchase order: PO PDF,
+   * upload, handshake creation, vendor email — then, for a
+   * 'draft' PO, the transition to 'pending' (sent) with sentAt.
+   * Every step is idempotent (an existing document or handshake
+   * is never recreated or re-emailed), so a failed send can be
+   * retried safely. Legacy 'pending' POs resumed through this
+   * phase keep their status (they were created as sent before
+   * the draft lifecycle existed) and only gain sentAt if unset.
+   */
+  private async sendPOInternal(po: any, actorUserId?: string): Promise<any> {
+    let current = po;
+    if (!current.poDocumentUrl) {
+      const poPDF = await poGenerator.generatePO(current.id);
+      const poUpload = await fileUploadService.uploadFile(
+        poPDF,
+        `PO-${current.poNumber}.pdf`,
+        'application/pdf',
+        `purchase-orders/${current.id}`
+      );
+      current = await prisma.purchaseOrder.update({
+        where: { id: current.id },
+        data: { poDocumentUrl: poUpload.fileUrl },
+        include: { vendor: { include: { user: true } }, order: true },
+      });
+    }
+
+    let handshake = await prisma.handshake.findUnique({
+      where: { poId: current.id },
+    });
+    if (!handshake) {
+      handshake = await handshakeService.createHandshake(current.id, current.vendorId);
+      await emailService.sendEmail({
+        to: current.vendor.user.email,
+        subject: `Purchase Order ${current.poNumber}`,
+        template: 'po-notification',
+        templateData: { po: current, handshake, vendor: current.vendor },
+      });
+    }
+
+    if (current.status === 'draft' || !current.sentAt) {
+      current = await prisma.purchaseOrder.update({
+        where: { id: current.id },
+        data: {
+          ...(current.status === 'draft' ? { status: 'pending' } : {}),
+          sentAt: current.sentAt ?? new Date(),
+        },
+        include: { vendor: { include: { user: true } }, order: true },
+      });
+      await this.auditPO(prisma, actorUserId, AuditAction.PO_SENT_TO_VENDOR, current);
+    }
+
+    return { ...current, handshake, poDocumentUrl: current.poDocumentUrl };
+  }
+
+  /**
    * Create Purchase Order(s) for an order.
    *
    * Multi-vendor (Step-4 Piece 4b): items are grouped by productType and each
@@ -99,8 +187,29 @@ export class POService {
    *   If the side-effect phase fails part-way, the POs are left `pending`
    *   and a repeat call RESUMES them (completes the missing documents /
    *   handshakes) instead of creating duplicates or 409-ing.
+   *
+   * Mission Stage 4 — the draft lifecycle + deposit gate:
+   * - New PO rows are created as 'draft' with the Stage-3 engine
+   *   cost SNAPSHOTTED onto the row (costSpec / costTierId /
+   *   costCapturedAt — copied values, never re-read from tiers).
+   * - The send side-effect phase runs only when the order's
+   *   required deposit is satisfied (Stage 4A figures). Otherwise
+   *   the POs stay 'draft': prepared internally, NOT sent to the
+   *   vendor, NOT a purchase commitment. An admin sends them
+   *   later with sendPO once the gate passes. This replaces the
+   *   pre-Stage-4 behaviour where creation and sending were one
+   *   fused step — the blast radius is that callers of an UNPAID
+   *   order now receive drafts (status 'draft', no handshake, no
+   *   vendor email) instead of sent POs; paid orders flow exactly
+   *   as before within the same call.
+   * - Reassignment after a vendor rejection: 'rejected' and
+   *   'cancelled' POs no longer occupy their group, so a repeat
+   *   call creates a FRESH PO for the uncovered group — routing
+   *   and engine costing run again, and the call itself is the
+   *   admin's explicit reassignment action. A rejected PO is
+   *   never edited or re-pointed at another vendor.
    */
-  async createPO(orderId: string, actorRole?: UserRole): Promise<any> {
+  async createPO(orderId: string, actorRole?: UserRole, actorUserId?: string): Promise<any> {
     if (actorRole !== undefined && actorRole !== 'ADMIN') {
       throw new AuthorizationError('Only admins can create purchase orders');
     }
@@ -129,9 +238,8 @@ export class POService {
       throw new ValidationError('Order has no items to route');
     }
 
-    // Idempotency guard: POs already exist for this order. A repeat call is
-    // a 409 when every existing PO is complete; incomplete POs (a previous
-    // run failed during PDF/upload/handshake/email) are resumed below.
+    const groups = groupOrderItemsByProductType(order.items);
+
     const existing = await prisma.purchaseOrder.findMany({
       where: { orderId },
       include: {
@@ -140,12 +248,6 @@ export class POService {
         handshake: true,
       },
     });
-    const incomplete = existing.filter((po: any) => !po.poDocumentUrl || !po.handshake);
-    if (existing.length > 0 && incomplete.length === 0) {
-      throw new ConflictError('Purchase orders already exist for this order');
-    }
-
-    let created: any[];
 
     // Production files are shared across the POs of one order (there is a
     // single design at launch; per-group file split is a later piece).
@@ -157,13 +259,49 @@ export class POService {
     const dielineFile=approval.dielineSnapshotUrl?{fileUrl:approval.dielineSnapshotUrl}:null;
     if(existing.some(po=>po.printFileUrl!==printFile.fileUrl||po.dielineFileUrl!==(dielineFile?.fileUrl??null)))throw new ConflictError('Existing PO attachments do not match approved snapshot; manual reconciliation required');
 
-    if (existing.length === 0) {
-      const groups = groupOrderItemsByProductType(order.items);
+    // Mission Stage 4: classify the existing POs. LIVE statuses
+    // occupy their product group; 'rejected'/'cancelled' rows are
+    // history and leave the group uncovered (reassignment). A
+    // live PO is SENT-COMPLETE when it is pending/confirmed with
+    // its document and handshake in place.
+    const LIVE = ['draft', 'pending', 'confirmed'];
+    const liveExisting = existing.filter((po: any) => LIVE.includes(po.status));
+    const isSentComplete = (po: any) =>
+      (po.status === 'pending' || po.status === 'confirmed') && !!po.poDocumentUrl && !!po.handshake;
+    // Legacy rows without a productType keep the pre-Stage-4
+    // all-or-nothing semantics exactly.
+    const hasLegacyUntyped = liveExisting.some((po: any) => po.productType == null);
 
+    let groupsToCreate: ItemGroup[] = groups;
+    let sendCandidates: any[] = [];
+    if (liveExisting.length > 0) {
+      if (hasLegacyUntyped) {
+        if (liveExisting.every(isSentComplete)) {
+          throw new ConflictError('Purchase orders already exist for this order');
+        }
+        groupsToCreate = [];
+        sendCandidates = liveExisting.filter((po: any) => !isSentComplete(po));
+      } else {
+        const coveredTypes = new Set(liveExisting.map((po: any) => po.productType));
+        groupsToCreate = groups.filter((group) => !coveredTypes.has(group.productType));
+        if (groupsToCreate.length === 0 && liveExisting.every(isSentComplete)) {
+          throw new ConflictError('Purchase orders already exist for this order');
+        }
+        sendCandidates = liveExisting.filter((po: any) => !isSentComplete(po));
+      }
+    }
+
+    // Mission Stage 4: the deposit gate is computed ONCE, from
+    // the Stage-4A ledger figures. It never blocks preparation
+    // (draft creation); it gates only the send phase below.
+    const figures: OrderPaymentFigures = await computeOrderPaymentFigures(orderId);
+
+    let created: any[] = [];
+    if (groupsToCreate.length > 0) {
       // Pre-flight: route every group first — a missing vendor for any group
       // aborts before a single PO is written (no partial multi-PO state).
       const routings = await Promise.all(
-        groups.map((group) =>
+        groupsToCreate.map((group) =>
           vendorRouterService.routeOrder({
             orderId,
             requirements: { material: group.items[0]?.material ?? undefined },
@@ -180,11 +318,15 @@ export class POService {
       // with the typed RFQ_REQUIRED reason: the honest state is
       // "an RFQ must run for this vendor/spec", not an invented
       // cost. Costs are Prisma.Decimal end to end.
+      // Mission Stage 4: the per-item evaluations are kept so the
+      // chosen cost can be SNAPSHOTTED onto the PO row.
       const groupCosts: Prisma.Decimal[] = [];
-      for (let i = 0; i < groups.length; i++) {
-        const group = groups[i];
+      const groupCostSpecs: any[] = [];
+      for (let i = 0; i < groupsToCreate.length; i++) {
+        const group = groupsToCreate[i];
         const vendor = routings[i].selectedVendor;
         let groupCost = new Prisma.Decimal(0);
+        const specItems: any[] = [];
         for (const item of group.items) {
           const result = await evaluateSupplierCosts({
             vendorId: vendor.id,
@@ -205,8 +347,29 @@ export class POService {
             );
           }
           groupCost = groupCost.plus(evaluation.totalCost);
+          specItems.push({
+            productId: evaluation.matchedSpec.productId,
+            materialCode: evaluation.matchedSpec.materialCode,
+            quantity: evaluation.quantity,
+            priceTierId: evaluation.priceTierId,
+            unitCost: evaluation.unitCost,
+            totalCost: evaluation.totalCost,
+            currency: evaluation.currency,
+            validFrom: evaluation.validFrom,
+            validUntil: evaluation.validUntil,
+            leadTimeDays: evaluation.leadTimeDays,
+          });
         }
         groupCosts.push(groupCost);
+        const tierIds = [...new Set(specItems.map((entry) => entry.priceTierId).filter(Boolean))];
+        groupCostSpecs.push({
+          costSpec: {
+            engine: 'supplier-cost',
+            reason: 'APPROVED_TIER_MATCH',
+            items: specItems,
+          },
+          costTierId: tierIds.length === 1 ? tierIds[0] : null,
+        });
       }
 
       // Atomic PO-row creation. The no-op order update takes the order row
@@ -227,8 +390,17 @@ export class POService {
           const bound=await tx.design.findUniqueOrThrow({where:{id:approval.designId}});
           const current=await tx.approvalRequest.findUniqueOrThrow({where:{id:approval.id}});
           if(current.status!=='approved'||approvalContentHash(bound)!==approval.contentHash)throw new ConflictError('Approved design changed before routing');
-          const already = await tx.purchaseOrder.count({ where: { orderId } });
-          if (already > 0) {
+          // Mission Stage 4: the duplicate guard is per product
+          // group over LIVE POs (the pre-Stage-4 any-PO count
+          // would block reassignment after a rejection). The
+          // migration's partial unique index is the data-layer
+          // backstop for the same rule.
+          const liveAlready = await tx.purchaseOrder.findMany({
+            where: { orderId, status: { in: LIVE } },
+            select: { productType: true },
+          });
+          const liveTypes = new Set(liveAlready.map((po: any) => po.productType));
+          if (groupsToCreate.some((group) => liveTypes.has(group.productType))) {
             throw new ConflictError(
               'Purchase orders already exist for this order'
             );
@@ -236,8 +408,8 @@ export class POService {
 
           const rows: any[] = [];
           const year = new Date().getFullYear();
-          for (let i = 0; i < groups.length; i++) {
-            const group = groups[i];
+          for (let i = 0; i < groupsToCreate.length; i++) {
+            const group = groupsToCreate[i];
             const routing = routings[i];
             const vendor = routing.selectedVendor;
 
@@ -250,101 +422,162 @@ export class POService {
             const suffix = groups.length > 1 ? `-${group.productType.toUpperCase()}-${i + 1}` : '';
             const poNumber = `PO-${year}-${randomUUID().substring(0, 8).toUpperCase()}${suffix}`;
 
-            rows.push(
-              await tx.purchaseOrder.create({
-                data: {
-                  orderId,
-                  vendorId: vendor.id,
-                  poNumber,
-                  productType: group.productType,
-                  vendorCost,
-                  printFileUrl: printFile?.fileUrl,
-                  dielineFileUrl: dielineFile?.fileUrl,
-                  status: 'pending',
-                },
-                include: {
-                  vendor: { include: { user: true } },
-                  order: true,
-                },
-              })
-            );
+            const row = await tx.purchaseOrder.create({
+              data: {
+                orderId,
+                vendorId: vendor.id,
+                poNumber,
+                productType: group.productType,
+                vendorCost,
+                // Mission Stage 4: the cost snapshot — copied
+                // engine values; later tier changes never reach
+                // this row.
+                costTierId: groupCostSpecs[i].costTierId,
+                costSpec: groupCostSpecs[i].costSpec,
+                costCapturedAt: new Date(),
+                printFileUrl: printFile?.fileUrl,
+                dielineFileUrl: dielineFile?.fileUrl,
+                status: 'draft',
+              },
+              include: {
+                vendor: { include: { user: true } },
+                order: true,
+              },
+            });
+            await this.auditPO(tx, actorUserId, AuditAction.PO_CREATED, row, {
+              poNumber: row.poNumber,
+              productType: group.productType,
+              vendorCost: vendorCost.toFixed(2),
+              currency: order.currency ?? 'EGP',
+            });
+            rows.push(row);
           }
           return rows;
         },
         { maxWait: 10000, timeout: 30000 }
       );
-    } else {
-      // Resume path: finish POs left incomplete by a failed earlier run.
-      created = existing;
     }
 
-    // Side-effect phase (post-commit): document + handshake + email per PO.
-    // A PO that is already complete is skipped, so a resumed run never
-    // re-sends the vendor email.
+    // Send phase (post-commit). Runs ONLY when the deposit gate
+    // passes; otherwise every candidate stays exactly as it is
+    // (drafts stay draft, legacy rows stay unsent) and the caller
+    // sees the gate state in the response.
+    const candidates = [...created, ...sendCandidates];
     const completed: any[] = [];
-    for (const po of created) {
-      let current = po;
-      if (!current.poDocumentUrl) {
-        // Generate PO PDF
-        const poPDF = await poGenerator.generatePO(current.id);
-
-        // Upload PO PDF
-        const poUpload = await fileUploadService.uploadFile(
-          poPDF,
-          `PO-${current.poNumber}.pdf`,
-          'application/pdf',
-          `purchase-orders/${current.id}`
-        );
-
-        // Update PO with document URL
-        current = await prisma.purchaseOrder.update({
-          where: { id: current.id },
-          data: {
-            poDocumentUrl: poUpload.fileUrl,
-          },
-          include: { vendor: { include: { user: true } }, order: true },
-        });
+    if (figures.depositSatisfied) {
+      for (const po of candidates) {
+        completed.push(await this.sendPOInternal(po, actorUserId));
       }
-
-      let handshake = await prisma.handshake.findUnique({
-        where: { poId: current.id },
-      });
-      if (!handshake) {
-        // Create handshake
-        handshake = await handshakeService.createHandshake(
-          current.id,
-          current.vendorId
-        );
-
-        // Send PO email to vendor
-        await emailService.sendEmail({
-          to: current.vendor.user.email,
-          subject: `Purchase Order ${current.poNumber}`,
-          template: 'po-notification',
-          templateData: {
-            po: current,
-            handshake,
-            vendor: current.vendor,
-          },
-        });
+    } else {
+      for (const po of candidates) {
+        const handshake = await prisma.handshake.findUnique({ where: { poId: po.id } });
+        completed.push({ ...po, handshake, poDocumentUrl: po.poDocumentUrl });
       }
-
-      completed.push({
-        ...current,
-        handshake,
-        poDocumentUrl: current.poDocumentUrl,
-      });
     }
+    // POs that were already sent-complete are part of the order's
+    // live set and are returned alongside, so the response always
+    // describes the full live commitment set.
+    const alreadyComplete = liveExisting.filter(isSentComplete);
+    const all = [...alreadyComplete, ...completed];
 
     // NOTE (SEC-04A): the order deliberately stays `ready_for_routing`
     // (the legacy code wrote the same value back here — a no-op). See the
     // class doc above for why no status move is made.
     return {
-      purchaseOrders: completed,
+      purchaseOrders: all,
       // Legacy singular shape for consumers that only read the first PO.
-      purchaseOrder: completed[0] ?? null,
-      count: completed.length,
+      purchaseOrder: all[0] ?? null,
+      count: all.length,
+      // Mission Stage 4: the deposit gate state behind this call.
+      depositGate: {
+        satisfied: figures.depositSatisfied,
+        status: figures.status,
+        depositRequired: figures.depositRequired,
+        received: figures.received,
+        remaining: figures.remaining,
+      },
     };
+  }
+
+  /**
+   * Mission Stage 4: send ONE draft PO to its vendor (the gated
+   * transition). ADMIN-only, deposit-gated: a draft whose order
+   * has not satisfied its required deposit is refused with the
+   * typed DEPOSIT_NOT_SATISFIED reason and stays a draft. There
+   * is NO general override in this stage (see STAGE4-REPORT.md).
+   */
+  async sendPO(
+    poId: string,
+    actor: { userId: string; role: UserRole },
+  ): Promise<any> {
+    if (!actor || actor.role !== 'ADMIN') {
+      throw new AuthorizationError('Only admins can send purchase orders');
+    }
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id: poId },
+      include: { vendor: { include: { user: true } }, order: true },
+    });
+    if (!po) {
+      throw new NotFoundError('Purchase Order');
+    }
+    if (po.status !== 'draft') {
+      throw new ConflictError(
+        `Purchase order cannot be sent from status '${po.status}'`,
+        ERROR_REASONS.PO_NOT_SENDABLE,
+      );
+    }
+    const figures = await computeOrderPaymentFigures(po.orderId);
+    if (!figures.depositSatisfied) {
+      throw new ConflictError(
+        `The required deposit for order ${po.orderId} is not satisfied ` +
+          `(received ${figures.received} of ${figures.total}` +
+          `${figures.depositRequired ? `, deposit required ${figures.depositRequired}` : ', no deposit terms set'}); ` +
+          'the purchase order stays a draft',
+        ERROR_REASONS.DEPOSIT_NOT_SATISFIED,
+      );
+    }
+    return this.sendPOInternal(po, actor.userId);
+  }
+
+  /**
+   * Mission Stage 4: cancel a PO as a documented admin action
+   * (reason required, audited). Allowed from draft / pending /
+   * confirmed — cancelling is the documented way to retire a
+   * confirmed PO; a rejected or already-cancelled PO is refused.
+   * The row is never deleted and never edited in place beyond
+   * this transition.
+   */
+  async cancelPO(
+    poId: string,
+    actor: { userId: string; role: UserRole },
+    reason: string,
+  ): Promise<any> {
+    if (!actor || actor.role !== 'ADMIN') {
+      throw new AuthorizationError('Only admins can cancel purchase orders');
+    }
+    const trimmed = (reason ?? '').trim();
+    if (!trimmed) throw new ValidationError('A cancellation requires a reason');
+    return prisma.$transaction(async (tx) => {
+      const po = await tx.purchaseOrder.findUnique({ where: { id: poId } });
+      if (!po) {
+        throw new NotFoundError('Purchase Order');
+      }
+      if (!['draft', 'pending', 'confirmed'].includes(po.status)) {
+        throw new ConflictError(
+          `Purchase order cannot be cancelled from status '${po.status}'`
+        );
+      }
+      const updated = await tx.purchaseOrder.update({
+        where: { id: poId },
+        data: {
+          status: 'cancelled',
+          cancelledAt: new Date(),
+          cancellationReason: trimmed,
+        },
+      });
+      await this.auditPO(tx, actor.userId, AuditAction.PO_CANCELLED, po, { reason: trimmed });
+      return updated;
+    });
   }
 
   /**
@@ -446,6 +679,10 @@ export class POService {
           confirmedAt: new Date(),
         },
       });
+
+      // Mission Stage 4: every PO transition is audited (when the
+      // caller supplied an actor — see auditPO).
+      await this.auditPO(tx, actor?.userId, AuditAction.PO_CONFIRMED, po);
 
       await settleVendorForDeliveredOrder(
         tx,

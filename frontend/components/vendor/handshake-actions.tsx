@@ -61,9 +61,12 @@ export function HandshakeActions({
   }
 
   const handleReject = async () => {
+    // Mission Stage 4: a rejection reason is required — it is
+    // recorded on the purchase order itself.
+    if (!rejectReason.trim()) return
     setRejecting(true)
     try {
-      await onReject(rejectReason || undefined)
+      await onReject(rejectReason.trim())
     } finally {
       setRejecting(false)
     }
@@ -122,7 +125,7 @@ export function HandshakeActions({
         {showRejectForm ? (
           <div className="space-y-3">
             <Textarea
-              placeholder={language === "ar" ? "سبب الرفض (اختياري)" : "Rejection reason (optional)"}
+              placeholder={language === "ar" ? "سبب الرفض (مطلوب)" : "Rejection reason (required)"}
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               rows={3}
@@ -132,7 +135,7 @@ export function HandshakeActions({
                 variant="destructive"
                 className="flex-1"
                 onClick={handleReject}
-                disabled={rejecting}
+                disabled={rejecting || !rejectReason.trim()}
               >
                 {rejecting ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />

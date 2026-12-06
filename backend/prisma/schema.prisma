@@ -135,6 +135,15 @@ enum AuditAction {
   QUOTE_DECLINED
   QUOTE_EXPIRED
   ORDER_CREATED_FROM_QUOTE
+  ORDER_PAYMENT_TERMS_SET
+  ORDER_PAYMENT_RECORDED
+  ORDER_PAYMENT_REVERSED
+  ORDER_PAYMENT_REFUND_RECORDED
+  PO_CREATED
+  PO_SENT_TO_VENDOR
+  PO_CONFIRMED
+  PO_REJECTED
+  PO_CANCELLED
   DIELINE_UPLOADED
   DIELINE_MAP_SAVED
   DIELINE_CONFIRMED
@@ -680,6 +689,12 @@ model Order {
   consolidationQuarantine ConsolidationLinkQuarantine?
   shipment        Shipment?
   payment         Payment?
+  // Mission Stage 4 (4A): per-order deposit terms + the
+  // append-only payment ledger (see OrderPaymentTerms /
+  // OrderPaymentRecord). No order query includes these by
+  // default; the payment summary service reads them explicitly.
+  paymentTerms    OrderPaymentTerms?
+  paymentRecords  OrderPaymentRecord[]
   // SEC-03a: a delivered order settles every vendor — the relation is
   // one-to-many on the compound (orderId, vendorId) unique.
   settlements    Settlement[]
@@ -855,6 +870,27 @@ model PurchaseOrder {
   // Pricing
   vendorCost Decimal @db.Decimal(10, 2)
   currency   String  @default("EGP")
+
+  // Mission Stage 4: the supplier-cost snapshot captured at
+  // creation from the Stage-3 engine's approved-tier evaluation
+  // (tier id(s), unit costs, matched spec, validity). Copied
+  // values: later tier changes never alter an existing PO.
+  // costTierId is set when the PO's items priced off exactly one
+  // tier; costSpec carries the full per-item snapshot either way.
+  costTierId     String?
+  costSpec       Json?
+  costCapturedAt DateTime?
+
+  // Mission Stage 4 lifecycle: status stays a service-validated
+  // string (draft | pending | confirmed | rejected | cancelled).
+  // 'draft' = prepared internally, NOT sent to the vendor and not
+  // a purchase commitment; the send transition (deposit-gated)
+  // moves it to 'pending', the pre-existing sent state.
+  sentAt            DateTime?
+  rejectedAt        DateTime?
+  rejectionReason   String?   @db.Text
+  cancelledAt       DateTime?
+  cancellationReason String?  @db.Text
 
   // Files
   poDocumentUrl  String? // PDF URL
@@ -1046,6 +1082,81 @@ model Payment {
 
   @@index([stripePaymentIntentId])
   @@map("payments")
+}
+
+// Mission Stage 4 (4A): the per-agreement deposit terms of ONE
+// order. Deposit terms are part of the commercial agreement for
+// that order — set by an admin on the order itself, never a
+// global percentage — and they freeze once money has been
+// recorded against the order, so a later settings change can
+// never rewrite an existing order's terms. depositRequired is
+// the agreed AMOUNT; depositBasis/depositPercent keep how the
+// amount was expressed at set time, for auditability.
+model OrderPaymentTerms {
+  id              String   @id @default(cuid())
+  orderId         String   @unique
+  depositRequired Decimal  @db.Decimal(12, 2)
+  depositBasis    String // 'percent_of_total' | 'fixed_amount' (service-validated)
+  depositPercent  Decimal? @db.Decimal(6, 4) // The fraction when basis is percent_of_total
+  currency        String   @default("EGP")
+  setById         String // The admin who set the terms
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("order_payment_terms")
+}
+
+enum OrderPaymentRecordKind {
+  collection
+  reversal
+  refund
+}
+
+// Mission Stage 4 (4A): the append-only customer-payment ledger.
+// The pre-existing Payment row is the checkout/provider attempt
+// (one per order, mutated through its own lifecycle); it cannot
+// carry a deposit + instalments history, so collections an admin
+// records manually live here — one row per financial event,
+// never updated, never deleted. A reversal or refund is a NEW
+// row (kind reversal/refund) linked to the collection it
+// counters; the order's received figure is always the signed
+// sum over this ledger plus any captured provider Payment.
+// reference is globally unique and providerTransactionId is
+// unique when present: the same reference can never be recorded
+// twice. Money is Decimal end to end.
+model OrderPaymentRecord {
+  id                    String                 @id @default(cuid())
+  orderId               String
+  kind                  OrderPaymentRecordKind @default(collection)
+  amount                Decimal                @db.Decimal(12, 2)
+  currency              String                 @default("EGP")
+  // Recorded collection method (bank_transfer | fawry | instapay |
+  // vodafone_cash | paymob | stripe — service-validated). Recording
+  // a method is bookkeeping, NOT a provider integration.
+  method                String
+  reference             String                 @unique
+  providerTransactionId String?                @unique
+  // A reference to payment proof held by the existing file
+  // infrastructure (file id or URL), recorded as metadata. This
+  // stage builds no upload pipeline of its own.
+  proofReference        String?
+  note                  String?                @db.Text
+  // For reversal/refund rows: the collection row they counter.
+  reversesRecordId      String?
+  recordedById          String // The admin (or system actor) who recorded the event
+  createdAt             DateTime               @default(now())
+
+  // Relations
+  order          Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reversesRecord OrderPaymentRecord? @relation("PaymentRecordReversals", fields: [reversesRecordId], references: [id], onDelete: SetNull)
+  reversedBy     OrderPaymentRecord[] @relation("PaymentRecordReversals")
+
+  @@index([orderId])
+  @@index([kind])
+  @@map("order_payment_records")
 }
 
 // SEC-03c: Stripe webhook event ledger. One row per verified webhook event;
