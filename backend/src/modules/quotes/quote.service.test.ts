@@ -7,12 +7,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // fixtures, not business data. Boundaries these legs guard:
 // a quote request carries no client-settable price; a supplier
 // cost or margin never reaches the customer projection; a
-// customer sees only their own requests; acceptance records
-// the acceptance only (order conversion is roadmap step 4).
+// customer sees only their own requests. (Acceptance now also
+// converts the quote into an order — Mission Stage 2, roadmap
+// step 4; those legs live in quote-acceptance-order.test.ts and
+// this file's mock carries the extra delegates they need.)
 const auditCalls = vi.hoisted(() => [] as any[]);
 const db = vi.hoisted(() => ({
   requests: {} as Record<string, any>,
   quotes: [] as any[],
+  orders: [] as any[],
+  snapshots: [] as any[],
   customers: {} as Record<string, any>,
   users: {} as Record<string, any>,
   products: {} as Record<string, any>,
@@ -61,6 +65,14 @@ vi.mock('../../lib/prisma', () => {
         Object.assign(row, data, { updatedAt: stamp() });
         return row;
       }),
+      // Mission Stage 2: the accept path's conditional transition.
+      updateMany: vi.fn(async ({ where, data }: any) => {
+        const row = db.requests[where.id];
+        if (!row) return { count: 0 };
+        if (where.status !== undefined && row.status !== where.status) return { count: 0 };
+        Object.assign(row, data, { updatedAt: stamp() });
+        return { count: 1 };
+      }),
     },
     quote: {
       create: vi.fn(async ({ data }: any) => {
@@ -87,6 +99,38 @@ vi.mock('../../lib/prisma', () => {
       findUnique: vi.fn(async ({ where }: any) =>
         Object.values(db.customers).find((row) => row.userId === where.userId) ?? null,
       ),
+      upsert: vi.fn(async ({ where, create }: any) => {
+        const found = Object.values(db.customers).find((row) => row.userId === where.userId);
+        if (found) return found;
+        const row = { id: nextId('cust'), ...create };
+        db.customers[row.id] = row;
+        return row;
+      }),
+    },
+    // Mission Stage 2: order + snapshot delegates the accept path
+    // writes through. The full Stage-2 leg set lives in
+    // quote-acceptance-order.test.ts; these exist so the T211m
+    // legs above keep running against the extended accept path.
+    order: {
+      create: vi.fn(async ({ data }: any) => {
+        if (data.quoteId && db.orders.some((row) => row.quoteId === data.quoteId)) {
+          throw new Error('unique constraint failed: orders.quoteId');
+        }
+        const { items, ...rest } = data;
+        const row = { id: nextId('order'), orderNumber: rest.orderNumber, ...rest };
+        db.orders.push(row);
+        return row;
+      }),
+      findUnique: vi.fn(async ({ where }: any) =>
+        db.orders.find((row) => row.quoteId === where.quoteId) ?? null,
+      ),
+    },
+    orderQuoteSnapshot: {
+      create: vi.fn(async ({ data }: any) => {
+        const row = { id: nextId('snap'), ...data };
+        db.snapshots.push(row);
+        return row;
+      }),
     },
     user: {
       findUnique: vi.fn(async ({ where }: any) => db.users[where.id] ?? null),
@@ -141,6 +185,8 @@ const CREATE_BODY = {
 function seed() {
   db.requests = {};
   db.quotes = [];
+  db.orders = [];
+  db.snapshots = [];
   db.customers = { 'cust-a': { id: 'cust-a', userId: 'user-a' } };
   db.users = {
     'user-a': { id: 'user-a', email: 'a@example.test', role: 'CUSTOMER' },

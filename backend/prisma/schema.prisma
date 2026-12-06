@@ -129,6 +129,7 @@ enum AuditAction {
   QUOTE_ACCEPTED
   QUOTE_DECLINED
   QUOTE_EXPIRED
+  ORDER_CREATED_FROM_QUOTE
   DIELINE_UPLOADED
   DIELINE_MAP_SAVED
   DIELINE_CONFIRMED
@@ -435,10 +436,11 @@ model QuoteRequest {
 // capture is roadmap step 3): they are NEVER serialized to the
 // customer. The only customer-visible figures are unitPrice and
 // totalPrice, through the service's public projection, in the
-// PublicPricingBreakdown style. Acceptance of a quote in this
-// step RECORDS the acceptance only — converting an accepted
-// quote into an order is roadmap step 4 (G8) and no cart/order
-// gate reads this table.
+// PublicPricingBreakdown style. Mission Stage 2 (roadmap
+// step 4, G8): acceptance now converts the quote into an order —
+// see Order.quoteId and OrderQuoteSnapshot. No cart/order gate
+// reads this table; the conversion happens inside the accept
+// transaction in quote.service.
 model Quote {
   id             String      @id @default(cuid())
   quoteRequestId String
@@ -458,10 +460,39 @@ model Quote {
 
   // Relations
   quoteRequest QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
+  // Mission Stage 2: the order this quote was converted into on
+  // acceptance (at most one — Order.quoteId is unique).
+  order         Order?            @relation("QuoteOrder")
+  orderSnapshot OrderQuoteSnapshot?
 
   @@index([quoteRequestId])
   @@index([status])
   @@map("quotes")
+}
+
+// Mission Stage 2 (roadmap step 4, G8): the immutable snapshot of
+// an accepted quote, copied at acceptance time inside the accept
+// transaction. It lives in its own table — never on the Order row —
+// because order serialization spreads the order row to its readers
+// and the snapshot carries the internal composition (cost lines and
+// margin), which must never reach a customer or vendor payload
+// (the T211m boundary). No existing order query includes this
+// relation. The snapshot is copied values only: later changes to
+// rate cards, vendor costs, tax settings or the quote itself never
+// alter it, and the order's own totals are copied onto the Order
+// row at the same moment.
+model OrderQuoteSnapshot {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  quoteId   String   @unique
+  snapshot  Json // {configuration, lines, figures, tax, shipping, total, currency, terms}
+  createdAt DateTime @default(now())
+
+  // Relations
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@map("order_quote_snapshots")
 }
 
 model Order {
@@ -480,10 +511,13 @@ model Order {
   currency String?
   checkoutAttempt CheckoutAttempt?
 
-  // Shipping
-  shippingAddress Json // Full address object
-  shippingName    String
-  shippingPhone   String
+  // Shipping. Mission Stage 2: nullable because a quote-sourced
+  // order (quoteId set) is created at acceptance time, before any
+  // delivery address exists in the quote flow; checkout orders
+  // still always write all three.
+  shippingAddress Json? // Full address object
+  shippingName    String?
+  shippingPhone   String?
   shippingEmail   String?
 
   // Metadata
@@ -497,9 +531,17 @@ model Order {
   deliveredAt DateTime?
   completedAt DateTime?
 
+  // Mission Stage 2 (roadmap step 4): the managed-sourcing quote
+  // this order was created from on acceptance, if any. Unique:
+  // one quote converts into at most one order, enforced at the
+  // data layer as well as in the accept transaction.
+  quoteId String? @unique
+  quote   Quote?  @relation("QuoteOrder", fields: [quoteId], references: [id], onDelete: SetNull)
+
   // Relations
   customer        Customer         @relation(fields: [customerId], references: [id])
   items           OrderItem[]
+  quoteSnapshot   OrderQuoteSnapshot?
   design          Design?
   // Multi-vendor orders: one order can fulfill through several vendors,
   // one PurchaseOrder per vendor item-group (Step-4 Piece 4a).

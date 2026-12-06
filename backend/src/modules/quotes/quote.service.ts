@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { prisma } from '../../lib/prisma';
 import { NotFoundError, ValidationError } from '../../utils/errors';
 import { AuditAction } from '../../types';
@@ -36,9 +37,23 @@ import { AuditAction } from '../../types';
  *   (no default validity window is invented — T205m D3 stays an
  *   open decision, so the admin sets it at compose time) and
  *   moves the request to QUOTED. The customer then accepts or
- *   declines. Acceptance RECORDS the acceptance only: converting
- *   an accepted quote into an order is roadmap step 4 (G8), and
- *   no cart/order gate reads these tables.
+ *   declines.
+ * - G8 conversion on acceptance (Mission Stage 2, roadmap
+ *   step 4): accepting creates exactly one Order from the quote,
+ *   inside the same transaction as the status transition and the
+ *   audit rows. The order is created through the Order model
+ *   directly — NOT through OrderService.createOrder, which
+ *   re-prices every line through the live pricing engine (the
+ *   engine refuses these products with QUOTE_REQUIRED and a live
+ *   recompute would break the snapshot) and requires a checkout
+ *   shipping address the quote flow never collects. The quote is
+ *   the price authority: the order's totals are COPIED from the
+ *   issued quote, and the full internal snapshot (composition
+ *   lines, margin, configuration, terms) is copied into
+ *   OrderQuoteSnapshot — a separate table, because order
+ *   serialization spreads the order row to its readers and the
+ *   composition must never reach a customer payload. No payment
+ *   is initiated and no purchase order is created here.
  *
  * BOUNDARIES KEPT BY THIS BATCH:
  * - A supplier cost never reaches a customer payload: lineItems,
@@ -752,6 +767,82 @@ export async function composeQuote(
 }
 
 // ---------------------------------------------------------------------------
+// G8 — conversion on acceptance (Mission Stage 2). The snapshot is
+// built from the rows as issued, with every nested value copied
+// (structuredClone), never referenced: later edits to the quote,
+// the request, rate cards or tax settings cannot reach it.
+// ---------------------------------------------------------------------------
+
+export interface QuoteAcceptanceOrderRef {
+  id: string;
+  orderNumber: string;
+}
+
+export type RespondToQuoteView = QuoteRequestCustomerView & {
+  order?: QuoteAcceptanceOrderRef;
+};
+
+/** The order-number shape OrderService.generateOrderNumber uses
+ *  (PP-YYYYMMDD-XXXXXXXX); restated here because that generator is
+ *  private to the checkout path this conversion does not take. */
+function generateQuoteOrderNumber(now: Date): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const random = randomUUID().substring(0, 8).toUpperCase().replace(/-/g, '');
+  return `PP-${year}${month}${day}-${random}`;
+}
+
+export function buildQuoteOrderSnapshot(
+  row: QuoteRequestRow,
+  quote: QuoteRow,
+  now: Date,
+): Record<string, unknown> {
+  const lines = ((quote.lineItems as QuoteLineItem[] | null) ?? []).map((line) => ({
+    description: line.label,
+    quantity: line.quantity,
+    unitPrice: line.unitCost,
+    lineTotal: round2(line.quantity * line.unitCost),
+  }));
+  return {
+    version: 1,
+    source: 'managed_quote',
+    quoteId: quote.id,
+    quoteRequestId: row.id,
+    acceptedAt: now.toISOString(),
+    configuration: structuredClone(row.configuration),
+    quantity: row.quantity,
+    product: {
+      productId: row.productId ?? null,
+      productSlug: row.productSlug ?? null,
+      designId: row.designId ?? null,
+      sessionId: row.sessionId ?? null,
+    },
+    lines,
+    figures: {
+      costSubtotal: Number(quote.subtotal),
+      marginRate: Number(quote.marginRate),
+      marginAmount: Number(quote.marginAmount),
+      unitPrice: Number(quote.unitPrice),
+      totalPrice: Number(quote.totalPrice),
+    },
+    // The composed quote carries no separate tax or shipping
+    // component: no tax rate was applied at composition time and
+    // no shipping charge was quoted. The snapshot records that
+    // basis explicitly rather than inventing a rate.
+    tax: { amount: 0, basis: 'not_itemised_in_quote' },
+    shipping: { amount: 0, basis: 'not_quoted' },
+    total: Number(quote.totalPrice),
+    currency: quote.currency,
+    terms: {
+      issuedAt: iso(quote.issuedAt),
+      validUntil: iso(quote.validUntil),
+      respondedAt: now.toISOString(),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // G7 — issue + customer response
 // ---------------------------------------------------------------------------
 
@@ -798,7 +889,7 @@ export async function respondToQuote(
   requestId: string,
   decision: 'accept' | 'decline',
   now: Date = new Date(),
-): Promise<QuoteRequestCustomerView> {
+): Promise<RespondToQuoteView> {
   const row = await loadOwnRequest(userId, requestId);
   const quotes = await loadQuotes(requestId);
   const fresh = await expireIfLapsed(row, quotes, userId, now, `${decision}-attempt`);
@@ -811,22 +902,136 @@ export async function respondToQuote(
   if (!issued) {
     throw new ValidationError(`no issued quote is awaiting a response (status is ${fresh.row.status})`);
   }
+  if (decision === 'decline') {
+    await prisma.$transaction(async (tx) => {
+      await tx.quote.update({
+        where: { id: issued.id },
+        data: { status: 'DECLINED', respondedAt: now },
+      });
+      await tx.quoteRequest.update({ where: { id: requestId }, data: { status: 'DECLINED' } });
+      await audit(tx, userId, AuditAction.QUOTE_DECLINED, `quote-request:${requestId}:quote:${issued.id}`, {
+        old: { requestStatus: 'QUOTED', quoteStatus: 'ISSUED' },
+        new: { requestStatus: 'DECLINED', quoteStatus: 'DECLINED', totalPrice: Number(issued.totalPrice) },
+      });
+    });
+    return getMyQuoteRequest(userId, requestId, now);
+  }
+
+  // Accept (G8): the status transition, the order, its snapshot
+  // and the audit rows commit or roll back together.
+  let createdOrder: QuoteAcceptanceOrderRef | null = null;
   await prisma.$transaction(async (tx) => {
+    // The atomic guard: the transition lands only while the
+    // request is still QUOTED. A concurrent accept that loses
+    // the race sees count 0 here and fails cleanly — exactly one
+    // order can ever be created per quote.
+    const moved = await tx.quoteRequest.updateMany({
+      where: { id: requestId, status: 'QUOTED' },
+      data: { status: 'ACCEPTED' },
+    });
+    if (moved.count !== 1) {
+      throw new ValidationError(
+        'the quote request is no longer awaiting a response — it may already have been accepted',
+      );
+    }
+    // Idempotency backstop, keyed on the unique Order.quoteId
+    // link: even if a request's status were rewritten to QUOTED
+    // after conversion, a second accept cannot create a second
+    // order for the same quote.
+    const existing = await tx.order.findUnique({ where: { quoteId: issued.id } });
+    if (existing) {
+      throw new ValidationError('this quote has already been converted to an order');
+    }
     await tx.quote.update({
       where: { id: issued.id },
-      data: { status: target, respondedAt: now },
+      data: { status: 'ACCEPTED', respondedAt: now },
     });
-    await tx.quoteRequest.update({ where: { id: requestId }, data: { status: target } });
-    await audit(
-      tx,
-      userId,
-      decision === 'accept' ? AuditAction.QUOTE_ACCEPTED : AuditAction.QUOTE_DECLINED,
-      `quote-request:${requestId}:quote:${issued.id}`,
-      {
-        old: { requestStatus: 'QUOTED', quoteStatus: 'ISSUED' },
-        new: { requestStatus: target, quoteStatus: target, totalPrice: Number(issued.totalPrice) },
+    // The order's holder: the Customer row for this user (the
+    // request captured it at creation when one existed; upsert
+    // covers a holder whose row appears only now).
+    const customer = await tx.customer.upsert({
+      where: { userId },
+      create: { userId },
+      update: {},
+    });
+    const totalPrice = Number(issued.totalPrice);
+    const snapshot = buildQuoteOrderSnapshot(fresh.row, issued, now);
+    const configuration = (fresh.row.configuration ?? {}) as Record<string, unknown>;
+    const configProduct = (configuration.product ?? {}) as Record<string, unknown>;
+    const dimensions =
+      configuration.dimensions !== null &&
+      typeof configuration.dimensions === 'object' &&
+      !Array.isArray(configuration.dimensions)
+        ? structuredClone(configuration.dimensions)
+        : {};
+    const order = await tx.order.create({
+      data: {
+        customerId: (customer as { id: string }).id,
+        orderNumber: generateQuoteOrderNumber(now),
+        status: 'pending_review',
+        // Copied from the issued quote — never recomputed. The
+        // composed total carries no separate tax or shipping
+        // component (see the snapshot's recorded basis).
+        subtotal: totalPrice,
+        tax: 0,
+        shippingCost: 0,
+        total: totalPrice,
+        currency: issued.currency,
+        // No delivery address exists in the quote flow; it is
+        // collected later. The columns are nullable for exactly
+        // this source (migration 20261207090000).
+        shippingAddress: null,
+        shippingName: null,
+        shippingPhone: null,
+        shippingEmail: null,
+        notes: fresh.row.note ?? null,
+        metadata: { source: 'managed_quote', quoteId: issued.id, quoteRequestId: requestId },
+        quoteId: issued.id,
+        items: {
+          create: [
+            {
+              productType:
+                typeof configProduct.type === 'string'
+                  ? configProduct.type
+                  : (fresh.row.productSlug ?? 'custom'),
+              quantity: fresh.row.quantity,
+              dimensions: dimensions as any,
+              productId: fresh.row.productId ?? undefined,
+              designId: fresh.row.designId ?? undefined,
+              config: structuredClone(configuration) as any,
+              unitPrice: Number(issued.unitPrice),
+              totalPrice,
+            },
+          ],
+        },
       },
-    );
+    });
+    const created = order as unknown as { id: string; orderNumber: string };
+    await tx.orderQuoteSnapshot.create({
+      data: { orderId: created.id, quoteId: issued.id, snapshot: snapshot as any },
+    });
+    await audit(tx, userId, AuditAction.QUOTE_ACCEPTED, `quote-request:${requestId}:quote:${issued.id}`, {
+      old: { requestStatus: 'QUOTED', quoteStatus: 'ISSUED' },
+      new: {
+        requestStatus: 'ACCEPTED',
+        quoteStatus: 'ACCEPTED',
+        totalPrice,
+        orderId: created.id,
+        orderNumber: created.orderNumber,
+      },
+    });
+    await audit(tx, userId, AuditAction.ORDER_CREATED_FROM_QUOTE, `order:${created.id}`, {
+      old: null,
+      new: {
+        orderNumber: created.orderNumber,
+        quoteId: issued.id,
+        quoteRequestId: requestId,
+        total: totalPrice,
+        currency: issued.currency,
+      },
+    });
+    createdOrder = { id: created.id, orderNumber: created.orderNumber };
   });
-  return getMyQuoteRequest(userId, requestId, now);
+  const view = await getMyQuoteRequest(userId, requestId, now);
+  return { ...view, order: createdOrder! };
 }
