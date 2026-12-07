@@ -349,6 +349,43 @@ describe('Stage 4.1 — issue gate, customer view, transfer, freeze', () => {
     expect(db.snapshots).toHaveLength(0);
     expect(db.requests[requestId].status).toBe('QUOTED');
   });
+  it('closure: a draft composed with NO paymentTerms key (old cached client) is REFUSED at issue', async () => {
+    const { requestId, quote } = await composedRequest(undefined);
+    expect(db.quotes[0].paymentTermsContractVersion ?? null).toBeNull();
+    await expect(issueQuote(ADMIN, requestId, quote.id, NOW)).rejects.toMatchObject({
+      reason: 'QUOTE_PAYMENT_TERMS_REQUIRED',
+    });
+    expect(db.quotes[0].status).toBe('DRAFT');
+    expect(db.requests[requestId].status).toBe('IN_REVIEW');
+  });
+  it('closure: a draft whose stored terms were stripped at the data layer is REFUSED at issue', async () => {
+    const { requestId, quote } = await composedRequest({ basis: 'percent_of_total', percent: 50 });
+    Object.assign(db.quotes[0], {
+      depositRequired: null, depositBasis: null, depositPercent: null,
+      paymentTermsNote: null, paymentTermsSetById: null, paymentTermsContractVersion: null,
+    });
+    await expect(issueQuote(ADMIN, requestId, quote.id, NOW)).rejects.toMatchObject({
+      reason: 'QUOTE_PAYMENT_TERMS_REQUIRED',
+    });
+    expect(db.quotes[0].status).toBe('DRAFT');
+  });
+  it('closure: drafts with inconsistent stored terms are REFUSED at issue (unknown basis / zero fraction / amount inconsistent with total)', async () => {
+    const corruptions: Array<(row: any) => void> = [
+      (row) => { row.depositBasis = 'bogus'; },
+      (row) => { row.depositPercent = new Prisma.Decimal('0'); },
+      (row) => { row.depositRequired = new Prisma.Decimal('10.00'); }, // 50% of 33.33 is 16.67
+      (row) => { row.depositBasis = 'fixed_amount'; }, // fixed basis still carrying the 0.5 fraction
+    ];
+    for (const corrupt of corruptions) {
+      db.quotes = [];
+      const { requestId, quote } = await composedRequest({ basis: 'percent_of_total', percent: 50 });
+      corrupt(db.quotes[0]);
+      await expect(issueQuote(ADMIN, requestId, quote.id, NOW)).rejects.toMatchObject({
+        reason: 'QUOTE_PAYMENT_TERMS_REQUIRED',
+      });
+      expect(db.quotes[0].status).toBe('DRAFT');
+    }
+  });
   it('snapshot builder: paymentTerms is null for a term-less quote row', () => {
     const snap = buildQuoteOrderSnapshot(db.requests[Object.keys(db.requests)[0]] ?? ({ id: 'r', configuration: {}, quantity: 1 } as any), ({ id: 'q', lineItems: [], subtotal: 0, marginRate: 0, marginAmount: 0, unitPrice: 0, totalPrice: 0, currency: 'EGP', issuedAt: null, validUntil: FUTURE, depositBasis: null } as any), NOW);
     expect(snap.paymentTerms).toBeNull();

@@ -1036,6 +1036,55 @@ export function buildQuoteOrderSnapshot(
   };
 }
 
+/** Verification Closure (Stage 4.1 closure): the issue-time
+ *  terms check, evaluated on the STORED quote row — never on
+ *  what the caller sent. A draft carries valid payment terms
+ *  iff its basis is a known money basis, its stored deposit is
+ *  a positive amount of at most the quote total at exactly
+ *  2dp, and the amount is CONSISTENT with the basis: for
+ *  percent_of_total the fraction lies in (0, 1] and the stored
+ *  amount equals total × fraction rounded half-up to 2dp (the
+ *  one-time computation composeQuote performed); for
+ *  fixed_amount no fraction may be present. Anything else —
+ *  missing, unknown, or internally inconsistent terms — is
+ *  not issuable, whoever composed the draft and whatever
+ *  contract marker it carries. */
+export function hasValidStoredQuotePaymentTerms(quote: QuoteRow): boolean {
+  try {
+    if (quote.depositBasis !== 'percent_of_total' && quote.depositBasis !== 'fixed_amount') {
+      return false;
+    }
+    if (quote.depositRequired === null || quote.depositRequired === undefined) return false;
+    // Stored money reads back as a plain decimal literal; the
+    // literal guard keeps NaN / Infinity / exponent forms out
+    // before any Decimal arithmetic runs on them.
+    const DECIMAL_LITERAL = /^-?\d+(\.\d+)?$/;
+    if (!DECIMAL_LITERAL.test(String(quote.depositRequired as any))) return false;
+    if (!DECIMAL_LITERAL.test(String(quote.totalPrice as any))) return false;
+    const deposit = new Prisma.Decimal(String(quote.depositRequired as any));
+    const total = new Prisma.Decimal(String(quote.totalPrice as any));
+    if (deposit.comparedTo(0) <= 0) return false;
+    if (deposit.comparedTo(total) > 0) return false;
+    // Exactly 2dp: the amount equals its own 2dp rounding
+    // (numeric comparison — a trailing-zero amount like
+    // 255.00 renders as "255" and must still pass).
+    if (deposit.comparedTo(new Prisma.Decimal(deposit.toFixed(2))) !== 0) return false;
+    if (quote.depositBasis === 'percent_of_total') {
+      if (quote.depositPercent === null || quote.depositPercent === undefined) return false;
+      if (!DECIMAL_LITERAL.test(String(quote.depositPercent as any))) return false;
+      const fraction = new Prisma.Decimal(String(quote.depositPercent as any));
+      if (fraction.comparedTo(0) <= 0 || fraction.comparedTo(1) > 0) {
+        return false;
+      }
+      const expected = new Prisma.Decimal(total.times(fraction).toFixed(2));
+      return deposit.comparedTo(expected) === 0;
+    }
+    return quote.depositPercent === null || quote.depositPercent === undefined;
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // G7 — issue + customer response
 // ---------------------------------------------------------------------------
@@ -1053,18 +1102,25 @@ export async function issueQuote(
   if (quote.status !== 'DRAFT') {
     throw new ValidationError(`only a draft quote can be issued (status is ${quote.status})`);
   }
-  // Mission Stage 4.1 (D1): a NEW quote is never issued without
-  // payment terms — no default is invented, ever. The draft
-  // stays a draft; the admin re-composes it with terms. The
-  // gate applies to drafts composed under the 4.1 input
-  // contract (paymentTermsContractVersion marker): a legacy
-  // draft — composed before the change, or by a caller using
-  // the pre-4.1 input shape — is NOT refused here, and quotes
-  // already ISSUED before this change are untouched (this gate
-  // runs only on the DRAFT -> ISSUED transition).
-  if (!quote.depositBasis && quote.paymentTermsContractVersion != null) {
+  // Mission Stage 4.1 (D1), hardened by the Verification
+  // Closure: a quote is never issued without VALID payment
+  // terms — no default is invented, ever. The draft stays a
+  // draft; the admin re-composes it with terms. The check is
+  // evaluated on the stored row (hasValidStoredQuotePaymentTerms)
+  // and applies to EVERY draft, regardless of the
+  // paymentTermsContractVersion marker (which remains as
+  // provenance only): the Stage-4.1 gate keyed on the caller
+  // supplying the paymentTerms key, so a caller using the
+  // pre-4.1 input shape — an old cached compose client —
+  // could still issue a term-less quote, and a draft whose
+  // stored terms were incomplete or inconsistent passed on
+  // the strength of its basis string alone. Quotes already
+  // ISSUED before this change are untouched: this gate runs
+  // only on the DRAFT -> ISSUED transition, never at
+  // acceptance or on any read path.
+  if (!hasValidStoredQuotePaymentTerms(quote)) {
     throw new ValidationError(
-      'QUOTE_PAYMENT_TERMS_REQUIRED: this quote carries no payment terms — compose it with payment terms before issuing; no default terms are invented',
+      'QUOTE_PAYMENT_TERMS_REQUIRED: this quote carries no valid payment terms — compose it with payment terms before issuing; no default terms are invented',
       undefined,
       ERROR_REASONS.QUOTE_PAYMENT_TERMS_REQUIRED,
     );
