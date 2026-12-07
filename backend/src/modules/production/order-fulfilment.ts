@@ -23,13 +23,13 @@ import { createHash } from "node:crypto";
  *   --------------------  ----------------------------------------  --------------
  *   quality_rejected      latest decision on the run is REJECTED    quality_check
  *   rework_required       latest decision is REWORK_REQUIRED        quality_check
- *   in_quality_review     run is in quality_review, no blocking     quality_check
- *                         decision yet
  *   blocked               PO rejected and NOT superseded by a       quality_check
  *                         newer PO for its group (admin commercial
  *                         resolution outstanding)
  *   in_production         run in_progress / sample_production       in_production
  *   awaiting_production   PO confirmed, run not started             in_production
+ *   in_quality_review     run is in quality_review, no blocking     quality_check
+ *                         decision yet
  *   open                  PO draft / pending (not confirmed)        vendor_confirmed
  *   complete              run completed under a PASSED decision,    (only if ALL
  *                         or a CONDITIONALLY_ACCEPTED decision      non-excluded
@@ -45,7 +45,10 @@ import { createHash } from "node:crypto";
  * the order out of ready_to_ship until the admin resolves it
  * commercially — creating the replacement PO supersedes the
  * rejected one, which then drops to `excluded` and stops
- * governing.
+ * governing. Below the blocking rows, work still outstanding
+ * governs before QA handling (D1: the slowest open PO governs —
+ * an order with one PO still producing is in_production even
+ * when a sibling PO already sits in quality review).
  *
  * The derivation only governs the production segment of the order
  * lifecycle: applyOrderFulfilmentDerivation touches an order only
@@ -173,10 +176,10 @@ export function derivePOState(facts: POFacts): POQualityState {
 const ORDER_STATUS_BY_PRIORITY: Array<[POQualityState, string]> = [
   ["quality_rejected", "quality_check"],
   ["rework_required", "quality_check"],
-  ["in_quality_review", "quality_check"],
   ["blocked", "quality_check"],
   ["in_production", "in_production"],
   ["awaiting_production", "in_production"],
+  ["in_quality_review", "quality_check"],
   ["open", "vendor_confirmed"],
 ];
 
