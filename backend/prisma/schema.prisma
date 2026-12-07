@@ -82,6 +82,25 @@ enum QualityInspectionStatus {
   SUBMITTED
 }
 
+// Mission Stage 5D: the stored lifecycle of one rework cycle.
+// REQUESTED opens with its REWORK_REQUIRED decision; IN_PROGRESS
+// and COMPLETED are the execution states; the three CLOSED_* /
+// REOPENED states land ONLY through a re-inspection decision on
+// the follow-up inspection (see rework.service.ts). REOPENED is
+// terminal for THIS record: the follow-on work is a new cycle
+// (a new decision, hence a new record — decisionId is unique),
+// chained through previousReworkId. "Re-inspection pending" is
+// NOT stored: it is the derived state COMPLETED + no
+// re-inspection linked yet.
+enum ReworkStatus {
+  REQUESTED
+  IN_PROGRESS
+  COMPLETED
+  CLOSED_ACCEPTED
+  REOPENED
+  CLOSED_REJECTED
+}
+
 enum ShipmentStatus {
   created
   label_generated
@@ -195,6 +214,16 @@ enum AuditAction {
   QA_REJECTED
   PRODUCTION_COMPLETED
   ORDER_READY_FOR_SHIPPING
+  // Mission Stage 5D: the rework workflow's audit actions,
+  // written only by the rework/QA services through the Stage-5B
+  // production-event service, inside the operation's transaction.
+  REWORK_REQUESTED
+  REWORK_REASSIGNED
+  REWORK_STARTED
+  REWORK_COMPLETED
+  REWORK_ACCEPTED
+  REWORK_REJECTED
+  REWORK_REOPENED
 }
 
 // Catalog / product-catalog enums (Packhelp-style domain)
@@ -1201,14 +1230,83 @@ model ReworkRecord {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
+  // Mission Stage 5D: the record becomes the rework WORKFLOW
+  // entity (it was a metrics-only shell in 5C). Everything below
+  // is additive and NULL on 5C-era rows: a legacy row keeps its
+  // metrics meaning and simply has no recorded lifecycle.
+  //
+  // Lifecycle (ReworkStatus): REQUESTED at creation from a
+  // REWORK_REQUIRED decision — the ONLY creation path; the
+  // decisionId unique constraint is what makes a second cycle
+  // require a second decision. CLOSED_ACCEPTED / REOPENED /
+  // CLOSED_REJECTED land only through the re-inspection decision
+  // (qa.service applyReworkClosure).
+  status           ReworkStatus @default(REQUESTED)
+  // Cycle number within the run (1 = first rework cycle) and the
+  // chain to the previous cycle's record. Cycles are rows;
+  // units are the quantity columns; the two are never conflated.
+  cycle            Int          @default(1)
+  previousReworkId String?
+  // Defect classification + the work required, as recorded on the
+  // originating decision.
+  defectType       String?
+  requiredWork     String?      @db.Text
+  // The SIX quantities — distinct facts, never assumed equal:
+  //   producedQuantity  units the run produced for this PO group
+  //                     (frozen at creation from the order lines);
+  //   defectiveQuantity units found defective (decision input);
+  //   requiredQuantity  units the decision requires reworked;
+  //   reworkedQuantity  units actually reworked (at completion);
+  //   acceptedQuantity  of the reworked units, accepted at the
+  //                     re-inspection decision;
+  //   rejectedQuantity  of the reworked units, rejected there.
+  // affectedQuantity (5C) stays as the legacy affected-units
+  // input; new decisions also write defectiveQuantity, and the
+  // metrics layer reads defectiveQuantity ?? affectedQuantity.
+  // Quantities are BULK aggregates — this system has no
+  // unit-level tracking, so no per-piece identity is claimed.
+  quantityUnit                String?
+  producedQuantity            Int?
+  defectiveQuantity           Int?
+  requiredQuantity            Int?
+  reworkedQuantity            Int?
+  acceptedQuantity            Int?
+  rejectedQuantity            Int?
+  // Completing with reworkedQuantity > requiredQuantity is
+  // refused unless this justification is recorded with the
+  // completion — the exception is stored data, never a silent
+  // pass.
+  overRequiredJustification   String? @db.Text
+  // Execution responsibility. assignedVendorId is a plain
+  // reference (no FK, like Sample.reviewedBy): reassignment is
+  // an admin operation recorded in assignmentHistory
+  // ([{fromVendorId, toVendorId, actorId, reason, at}] — the
+  // initial entry has fromVendorId null). History is append-only.
+  assignedVendorId            String?
+  assignmentHistory           Json?
+  startedAt                   DateTime?
+  startedById                 String?
+  completedAt                 DateTime?
+  completedById               String?
+  completionEvidenceRef       String?
+  closedAt                    DateTime?
+  // D9 fault attribution, ANALYTIC ONLY: a proposed responsible
+  // party label recorded for later analysis. It moves no money:
+  // no vendor deduction, no PO cost change, no settlement reads
+  // or writes it.
+  proposedResponsibleParty    String?
+
   decision      QualityDecision    @relation(fields: [decisionId], references: [id], onDelete: Cascade)
   production    Production         @relation(fields: [productionId], references: [id], onDelete: Cascade)
   purchaseOrder PurchaseOrder      @relation(fields: [poId], references: [id], onDelete: Cascade)
   order         Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
   reinspection  QualityInspection? @relation("ReworkReinspection", fields: [reinspectionId], references: [id], onDelete: SetNull)
+  previousRework ReworkRecord?     @relation("ReworkChain", fields: [previousReworkId], references: [id], onDelete: SetNull)
+  nextReworks    ReworkRecord[]    @relation("ReworkChain")
 
   @@index([productionId, createdAt])
   @@index([orderId])
+  @@index([assignedVendorId, status])
   @@map("rework_records")
 }
 
