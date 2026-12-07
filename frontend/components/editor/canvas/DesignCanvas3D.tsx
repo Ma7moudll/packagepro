@@ -12,7 +12,7 @@ import {
   placePendingOnFace,
   subscribePlacement,
 } from "@/lib/editor/face-placement"
-import { productPreviewCoverage, type PreviewFamily } from "@/lib/editor/product-preview-coverage"
+import { productPreviewCoverage } from "@/lib/editor/product-preview-coverage"
 import { getBoxModel, setArtworkLightScale } from "@/components/design-editor/models/BoxModels"
 import { useDesignStore } from "@/lib/editor/state/store"
 import { intersectionFaceId } from "@/lib/editor/geometry/intersection-face"
@@ -611,7 +611,7 @@ export function DesignCanvas3D({ productType }: DesignCanvas3DProps) {
           </SpinBox>
         </Suspense>
 
-        <ProductOpeningCamera key={model.type==='menu_card'||model.type==='thank_you_card'?'centered-card':'existing'} productType={model.type} family={productPreviewCoverage(model.type).family as PreviewFamily | undefined} dimensions={model.dimensions} open={boxOpenState} camDist={camDist}/>
+        <ProductOpeningCamera key={model.type==='menu_card'||model.type==='thank_you_card'?'centered-card':'existing'} productType={model.type} family={productPreviewCoverage(model.type).family} dimensions={model.dimensions} open={boxOpenState} camDist={camDist}/>
       </Canvas>
     </div>
   )

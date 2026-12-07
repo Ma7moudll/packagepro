@@ -61,6 +61,11 @@ import {
   getCatalogueProductBySlug,
   type CatalogueProduct,
 } from "../../../shared/catalog/products.ts"
+// Type-only: product-preview-coverage.ts value-imports
+// batch2PreviewFamily from this module, so a value import of
+// PreviewFamily from it would close a module cycle. `import type`
+// is erased at compile time — no runtime cycle, no emitted code.
+import type { PreviewFamily } from "./product-preview-coverage.ts"
 
 /** The T225m batch-2 set (14) + paper_bag. */
 export const BATCH2_PREPARED_PRODUCT_IDS = [
@@ -129,7 +134,7 @@ export function batch2PreparedProductBySlug(
  * route by default and appear in neither this map nor any
  * flag: they need no flip.
  */
-const BATCH2_PREVIEW_FLIP_FAMILY: Record<string, string> = {
+const BATCH2_PREVIEW_FLIP_FAMILY: Record<string, PreviewFamily> = {
   snap_lock_box: "snaplock",
   auto_bottom_box: "autobottom",
   bottle_box: "snaplock",
@@ -153,7 +158,7 @@ const BATCH2_PREVIEW_FLIP_FAMILY: Record<string, string> = {
  * gate OFF coverage is exactly the base's, and with the gate
  * ON only these products' coverage changes.
  */
-export function batch2PreviewFamily(normalizedType: string | undefined | null): string | undefined {
+export function batch2PreviewFamily(normalizedType: string | undefined | null): PreviewFamily | undefined {
   if (!batch2PrepEnabled() || !normalizedType) return undefined
   for (const id of BATCH2_PREPARED_PRODUCT_IDS) {
     const family = BATCH2_PREVIEW_FLIP_FAMILY[id]
