@@ -117,6 +117,9 @@ export class SampleService {
         reviewedBy: null,
         revisionNotes: null,
       };
+      // Captured before the write: the superseded event must
+      // name the submission that was replaced, not the new one.
+      const previousSubmissionId = latest?.submissionId ?? null;
       const sample = latest
         ? await tx.sample.update({ where: { id: latest.id }, data })
         : await tx.sample.create({ data: { ...data, productionId } });
@@ -140,7 +143,7 @@ export class SampleService {
           action: "SAMPLE_SUPERSEDED",
           ...linkage,
           details: {
-            supersededSubmissionId: latest.submissionId,
+            supersededSubmissionId: previousSubmissionId,
             newSubmissionId: data.submissionId,
           },
         });

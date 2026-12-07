@@ -299,6 +299,7 @@ export async function recordVendorCommunication(
   if (!vendor) throw new NotFoundError("Vendor");
 
   let orderId: string | null = null;
+  let resolvedPoId: string | null = input.poId ?? null;
   if (input.poId) {
     const po = await db.purchaseOrder.findUnique({
       where: { id: input.poId },
@@ -328,6 +329,7 @@ export async function recordVendorCommunication(
         "The production run belongs to a different purchase order",
       );
     }
+    resolvedPoId = production.poId;
     if (!input.poId) {
       const po = await db.purchaseOrder.findUnique({
         where: { id: production.poId },
@@ -346,7 +348,7 @@ export async function recordVendorCommunication(
     actor,
     action: "VENDOR_COMMUNICATION_RECORDED",
     orderId,
-    poId: input.poId ?? null,
+    poId: resolvedPoId,
     productionId: input.productionId ?? null,
     vendorId: input.vendorId,
     details: {
