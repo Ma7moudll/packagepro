@@ -151,6 +151,31 @@ export default function QuoteRequestDetailPage() {
               <span className="text-slate-500">{t("Valid until", "صالح حتى")}</span>
               <span>{formatDate(quote.validUntil)}</span>
             </div>
+            {quote.paymentTerms && (
+              <>
+                <div className="flex items-baseline justify-between text-sm">
+                  <span className="text-slate-500">{t("Deposit required", "العربون المطلوب")}</span>
+                  <span className="font-medium">{formatMoney(quote.paymentTerms.depositRequired, quote.paymentTerms.currency)}</span>
+                </div>
+                <div className="flex items-baseline justify-between text-sm">
+                  <span className="text-slate-500">{t("Deposit basis", "أساس العربون")}</span>
+                  <span>
+                    {quote.paymentTerms.depositBasis === "percent_of_total"
+                      ? t(
+                          `${quote.paymentTerms.depositPercent !== null ? quote.paymentTerms.depositPercent * 100 : ""}% of the total price`,
+                          `${quote.paymentTerms.depositPercent !== null ? quote.paymentTerms.depositPercent * 100 : ""}% من السعر الإجمالي`,
+                        )
+                      : t("Fixed amount", "مبلغ ثابت")}
+                  </span>
+                </div>
+                {quote.paymentTerms.note && (
+                  <div className="flex items-baseline justify-between text-sm">
+                    <span className="text-slate-500">{t("Payment terms note", "ملاحظة شروط الدفع")}</span>
+                    <span>{quote.paymentTerms.note}</span>
+                  </div>
+                )}
+              </>
+            )}
             <div className="flex items-baseline justify-between text-sm">
               <span className="text-slate-500">{t("Quote status", "حالة عرض السعر")}</span>
               <Badge variant="secondary">{quoteStatusLabel(quote.status, language)}</Badge>

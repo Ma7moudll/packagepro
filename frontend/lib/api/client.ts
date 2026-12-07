@@ -111,6 +111,8 @@ export const REASON_ERROR_MESSAGES: Record<string, { en: string; ar: string }> =
   PAYMENT_PROVIDER_TXN_DUPLICATE: { en: "This provider transaction has already been recorded.", ar: "معاملة مقدم الخدمة هذه مسجلة من قبل." },
   PAYMENT_OVERPAYMENT: { en: "This payment would exceed the amount due on the order.", ar: "هذه الدفعة تتجاوز المبلغ المستحق على الطلب." },
   PAYMENT_TERMS_FROZEN: { en: "Payment terms can no longer be changed: payments have already been recorded against this order.", ar: "لا يمكن تغيير شروط الدفع بعد الآن: تم تسجيل دفعات على هذا الطلب بالفعل." },
+  PAYMENT_TERMS_AGREEMENT_FROZEN: { en: "Payment terms can no longer be changed: these terms were agreed with the customer when the quote was accepted.", ar: "لا يمكن تغيير شروط الدفع بعد الآن: تم الاتفاق على هذه الشروط مع العميل عند قبول عرض السعر." },
+  QUOTE_PAYMENT_TERMS_REQUIRED: { en: "This quote has no payment terms yet. Add payment terms before issuing it.", ar: "عرض السعر هذا ليس له شروط دفع بعد. أضف شروط الدفع قبل إصداره." },
   DEPOSIT_NOT_SATISFIED: { en: "The required deposit for this order has not been received yet, so the purchase order cannot be sent to the supplier.", ar: "لم يتم استلام العربون المطلوب لهذا الطلب بعد، لذلك لا يمكن إرسال أمر الشراء إلى المورّد." },
   PO_NOT_SENDABLE: { en: "This purchase order cannot be sent in its current state.", ar: "لا يمكن إرسال أمر الشراء هذا في حالته الحالية." },
   PO_REJECTION_REASON_REQUIRED: { en: "A reason is required when rejecting a purchase order.", ar: "يجب ذكر سبب عند رفض أمر الشراء." },

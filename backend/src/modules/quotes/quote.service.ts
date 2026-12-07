@@ -1,6 +1,8 @@
 import { randomUUID } from 'crypto';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { NotFoundError, ValidationError } from '../../utils/errors';
+import { ERROR_REASONS } from '../../utils/error-reasons';
 import { AuditAction } from '../../types';
 
 /**
@@ -93,6 +95,15 @@ const PRICE_KEYS = ['price', 'unitPrice', 'totalPrice', 'marginRate', 'margin', 
 // Views
 // ---------------------------------------------------------------------------
 
+export interface QuotePaymentTermsView {
+  depositRequired: number;
+  depositBasis: string;
+  /** The fraction (0,1] when the basis is percent_of_total. */
+  depositPercent: number | null;
+  currency: string;
+  note: string | null;
+}
+
 export interface QuoteCustomerView {
   id: string;
   unitPrice: number;
@@ -102,6 +113,10 @@ export interface QuoteCustomerView {
   status: string;
   issuedAt: string | null;
   respondedAt: string | null;
+  /** Mission Stage 4.1: the issued payment terms, or null when
+   *  the quote carries none (every legacy quote). Additive: a
+   *  client that predates 4.1 ignores this block. */
+  paymentTerms: QuotePaymentTermsView | null;
 }
 
 export interface QuoteRequestCustomerView {
@@ -120,6 +135,8 @@ export interface QuoteRequestCustomerView {
 }
 
 export interface QuoteAdminView extends QuoteCustomerView {
+  /** The composing admin — the terms' author of record (D7). */
+  paymentTermsSetById: string | null;
   lineItems: QuoteLineItem[];
   marginRate: number;
   subtotal: number;
@@ -240,6 +257,12 @@ type QuoteRow = {
   totalPrice: unknown;
   currency: string;
   validUntil: Date | string;
+  depositRequired?: unknown;
+  depositBasis?: string | null;
+  depositPercent?: unknown;
+  paymentTermsContractVersion?: number | null;
+  paymentTermsNote?: string | null;
+  paymentTermsSetById?: string | null;
   status: string;
   issuedAt: Date | string | null;
   respondedAt: Date | string | null;
@@ -263,6 +286,18 @@ type QuoteRequestRow = {
   updatedAt: Date | string;
 };
 
+function quotePaymentTermsView(row: QuoteRow): QuotePaymentTermsView | null {
+  if (!row.depositBasis) return null;
+  return {
+    depositRequired: Number(row.depositRequired),
+    depositBasis: row.depositBasis,
+    depositPercent:
+      row.depositPercent === null || row.depositPercent === undefined ? null : Number(row.depositPercent),
+    currency: row.currency,
+    note: row.paymentTermsNote ?? null,
+  };
+}
+
 function quoteCustomerView(row: QuoteRow): QuoteCustomerView {
   return {
     id: row.id,
@@ -273,12 +308,14 @@ function quoteCustomerView(row: QuoteRow): QuoteCustomerView {
     status: row.status,
     issuedAt: iso(row.issuedAt),
     respondedAt: iso(row.respondedAt),
+    paymentTerms: quotePaymentTermsView(row),
   };
 }
 
 function quoteAdminView(row: QuoteRow): QuoteAdminView {
   return {
     ...quoteCustomerView(row),
+    paymentTermsSetById: row.paymentTermsSetById ?? null,
     lineItems: (row.lineItems as QuoteLineItem[]) ?? [],
     marginRate: Number(row.marginRate),
     subtotal: Number(row.subtotal),
@@ -643,6 +680,107 @@ export interface ComposeQuoteInput {
   lineItems: QuoteLineItem[];
   marginRate: number;
   validUntil: Date;
+  paymentTerms?: QuotePaymentTermsInput | null;
+  /** True when the caller supplied the paymentTerms key at all
+   *  (the 4.1 input contract) — persisted on the draft as
+   *  paymentTermsContractVersion so the D1 issue gate can tell
+   *  a new-contract term-less draft from a legacy one. */
+  paymentTermsContract: boolean;
+}
+
+/** Mission Stage 4.1 (D3): custom terms are a free-text note PLUS
+ *  a numeric money basis — a note on its own is never valid
+ *  terms, because the deposit gate must never depend on free
+ *  text. `percent` is a percentage in (0, 100] (50 means 50%);
+ *  it is stored on the quote as the fraction depositPercent in
+ *  (0, 1], the OrderPaymentTerms shape. Full prepayment (D2) is
+ *  percent_of_total at 100 — no separate basis literal exists. */
+export interface QuotePaymentTermsInput {
+  basis: 'percent_of_total' | 'fixed_amount';
+  /** Percentage points, (0, 100]; required for percent_of_total. */
+  percent?: number;
+  /** Major units, > 0 and (checked at composition, where the
+   *  total exists) <= the composed total; required for
+   *  fixed_amount. */
+  fixedAmount?: number;
+  note?: string | null;
+}
+
+const TERMS_KEYS = ['basis', 'percent', 'fixedAmount', 'note'];
+
+export function validateQuotePaymentTermsInput(raw: unknown): QuotePaymentTermsInput {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ValidationError('paymentTerms must be an object carrying a numeric money basis');
+  }
+  const terms = raw as Record<string, unknown>;
+  for (const key of Object.keys(terms)) {
+    if (!TERMS_KEYS.includes(key)) {
+      throw new ValidationError(`paymentTerms field not accepted: ${key}`);
+    }
+  }
+  const noteRaw = terms.note;
+  let note: string | null = null;
+  if (noteRaw !== undefined && noteRaw !== null && noteRaw !== '') {
+    if (typeof noteRaw !== 'string' || noteRaw.length > 1000) {
+      throw new ValidationError('paymentTerms.note must be a string of at most 1000 characters');
+    }
+    note = noteRaw;
+  }
+  if (terms.basis === undefined || terms.basis === null) {
+    throw new ValidationError(
+      'paymentTerms.basis is required — a note alone is not payment terms: the deposit must rest on a numeric basis (percent_of_total or fixed_amount)',
+    );
+  }
+  if (terms.basis !== 'percent_of_total' && terms.basis !== 'fixed_amount') {
+    throw new ValidationError(`unknown paymentTerms.basis: ${String(terms.basis)}`);
+  }
+  if (terms.basis === 'percent_of_total') {
+    if (terms.fixedAmount !== undefined && terms.fixedAmount !== null) {
+      throw new ValidationError('paymentTerms.fixedAmount is not accepted with a percent_of_total basis');
+    }
+    const percent = terms.percent;
+    if (typeof percent !== 'number' || !Number.isFinite(percent) || percent <= 0 || percent > 100) {
+      throw new ValidationError('paymentTerms.percent must be a number in (0, 100]');
+    }
+    if (!isFourDp(percent)) {
+      throw new ValidationError('paymentTerms.percent may have at most 4 decimal places');
+    }
+    return { basis: 'percent_of_total', percent, note };
+  }
+  if (terms.percent !== undefined && terms.percent !== null) {
+    throw new ValidationError('paymentTerms.percent is not accepted with a fixed_amount basis');
+  }
+  const fixedAmount = terms.fixedAmount;
+  if (typeof fixedAmount !== 'number' || !Number.isFinite(fixedAmount) || fixedAmount <= 0) {
+    throw new ValidationError('paymentTerms.fixedAmount must be a number greater than 0');
+  }
+  if (!isTwoDp(fixedAmount)) {
+    throw new ValidationError('paymentTerms.fixedAmount may have at most 2 decimal places');
+  }
+  return { basis: 'fixed_amount', fixedAmount, note };
+}
+
+/** The deposit for a terms input against the composed total,
+ *  computed ONCE here (at composition) in Prisma.Decimal,
+ *  rounded half-up to exactly 2dp from the stored total — the
+ *  Stage-4 Decimal precedent. The returned amount is stored on
+ *  the quote and thereafter only ever COPIED, never recomputed
+ *  (not at issue, not at acceptance, not at read time). */
+export function computeQuoteDeposit(
+  terms: QuotePaymentTermsInput,
+  totalPrice: number,
+): { depositRequired: Prisma.Decimal; depositPercent: Prisma.Decimal | null } {
+  const total = new Prisma.Decimal(String(totalPrice));
+  if (terms.basis === 'percent_of_total') {
+    const fraction = new Prisma.Decimal(String(terms.percent)).times(new Prisma.Decimal('0.01'));
+    const amount = new Prisma.Decimal(total.times(fraction).toFixed(2));
+    return { depositRequired: amount, depositPercent: fraction };
+  }
+  const amount = new Prisma.Decimal(String(terms.fixedAmount));
+  if (amount.comparedTo(total) > 0) {
+    throw new ValidationError('paymentTerms.fixedAmount cannot exceed the composed quote total');
+  }
+  return { depositRequired: new Prisma.Decimal(amount.toFixed(2)), depositPercent: null };
 }
 
 export function validateComposeQuoteInput(input: unknown): ComposeQuoteInput {
@@ -651,7 +789,7 @@ export function validateComposeQuoteInput(input: unknown): ComposeQuoteInput {
   }
   const raw = input as Record<string, unknown>;
   for (const key of Object.keys(raw)) {
-    if (!['lineItems', 'marginRate', 'validUntil'].includes(key)) {
+    if (!['lineItems', 'marginRate', 'validUntil', 'paymentTerms'].includes(key)) {
       throw new ValidationError(`field not accepted on a quote composition: ${key}`);
     }
   }
@@ -696,7 +834,11 @@ export function validateComposeQuoteInput(input: unknown): ComposeQuoteInput {
   if (Number.isNaN(validUntil.getTime())) {
     throw new ValidationError('validUntil must be a valid date');
   }
-  return { lineItems, marginRate, validUntil };
+  const paymentTerms =
+    raw.paymentTerms === undefined || raw.paymentTerms === null
+      ? null
+      : validateQuotePaymentTermsInput(raw.paymentTerms);
+  return { lineItems, marginRate, validUntil, paymentTerms, paymentTermsContract: has(raw, 'paymentTerms') };
 }
 
 /** The composition arithmetic — the single place a managed-
@@ -735,6 +877,9 @@ export async function composeQuote(
     );
   }
   const totals = composeQuoteTotals(data.lineItems, data.marginRate, row.quantity);
+  // Mission Stage 4.1: the deposit is computed ONCE, here, from
+  // the composed (stored) total — see computeQuoteDeposit.
+  const deposit = data.paymentTerms ? computeQuoteDeposit(data.paymentTerms, totals.totalPrice) : null;
   const existing = await loadQuotes(requestId);
   const replacedDraft = existing.find((quote) => quote.status === 'DRAFT') ?? null;
   let created: QuoteRow;
@@ -753,6 +898,12 @@ export async function composeQuote(
         totalPrice: totals.totalPrice,
         currency: 'EGP',
         validUntil: data.validUntil,
+        depositRequired: deposit ? deposit.depositRequired : null,
+        depositBasis: data.paymentTerms ? data.paymentTerms.basis : null,
+        depositPercent: deposit ? deposit.depositPercent : null,
+        paymentTermsNote: data.paymentTerms ? (data.paymentTerms.note ?? null) : null,
+        paymentTermsSetById: data.paymentTerms ? actorUserId : null,
+        paymentTermsContractVersion: data.paymentTermsContract ? 1 : null,
         status: 'DRAFT',
       },
     });
@@ -767,6 +918,21 @@ export async function composeQuote(
         totalPrice: totals.totalPrice,
         unitPrice: totals.unitPrice,
         validUntil: data.validUntil.toISOString(),
+        // D7: the composing admin is the terms' author of
+        // record, named in this audit row at composition.
+        paymentTerms: data.paymentTerms
+          ? {
+              basis: data.paymentTerms.basis,
+              percent: data.paymentTerms.percent ?? null,
+              fixedAmount: data.paymentTerms.fixedAmount ?? null,
+              depositRequired: deposit ? deposit.depositRequired.toFixed(2) : null,
+              depositPercent: deposit && deposit.depositPercent ? deposit.depositPercent.toString() : null,
+              note: data.paymentTerms.note ?? null,
+              currency: 'EGP',
+              setById: actorUserId,
+              termsAuthorId: actorUserId,
+            }
+          : null,
       },
     });
   });
@@ -846,6 +1012,27 @@ export function buildQuoteOrderSnapshot(
       validUntil: iso(quote.validUntil),
       respondedAt: now.toISOString(),
     },
+    // Mission Stage 4.1: the payment terms the customer
+    // accepted, copied verbatim from the issued quote (the
+    // stored deposit amount — never recomputed). null for a
+    // legacy quote that carried none. This key is also the
+    // marker the order-side agreement freeze reads: a non-null
+    // paymentTerms here means the order's terms were agreed
+    // with the customer at acceptance and are frozen
+    // permanently (D5 as modified).
+    paymentTerms: quote.depositBasis
+      ? {
+          depositRequired: quote.depositRequired != null ? Number(quote.depositRequired) : null,
+          depositBasis: quote.depositBasis,
+          depositPercent:
+            quote.depositPercent === null || quote.depositPercent === undefined
+              ? null
+              : Number(quote.depositPercent),
+          currency: quote.currency,
+          note: quote.paymentTermsNote ?? null,
+          setById: quote.paymentTermsSetById ?? null,
+        }
+      : null,
   };
 }
 
@@ -866,6 +1053,22 @@ export async function issueQuote(
   if (quote.status !== 'DRAFT') {
     throw new ValidationError(`only a draft quote can be issued (status is ${quote.status})`);
   }
+  // Mission Stage 4.1 (D1): a NEW quote is never issued without
+  // payment terms — no default is invented, ever. The draft
+  // stays a draft; the admin re-composes it with terms. The
+  // gate applies to drafts composed under the 4.1 input
+  // contract (paymentTermsContractVersion marker): a legacy
+  // draft — composed before the change, or by a caller using
+  // the pre-4.1 input shape — is NOT refused here, and quotes
+  // already ISSUED before this change are untouched (this gate
+  // runs only on the DRAFT -> ISSUED transition).
+  if (!quote.depositBasis && quote.paymentTermsContractVersion != null) {
+    throw new ValidationError(
+      'QUOTE_PAYMENT_TERMS_REQUIRED: this quote carries no payment terms — compose it with payment terms before issuing; no default terms are invented',
+      undefined,
+      ERROR_REASONS.QUOTE_PAYMENT_TERMS_REQUIRED,
+    );
+  }
   assertRequestTransition(row.status, 'QUOTED');
   if (now.getTime() > new Date(quote.validUntil).getTime()) {
     throw new ValidationError(
@@ -885,6 +1088,8 @@ export async function issueQuote(
         quoteStatus: 'ISSUED',
         totalPrice: Number(quote.totalPrice),
         validUntil: iso(quote.validUntil),
+        paymentTerms: quotePaymentTermsView(quote),
+        termsAuthorId: quote.paymentTermsSetById ?? null,
       },
     });
   });
@@ -1017,6 +1222,27 @@ export async function respondToQuote(
     await tx.orderQuoteSnapshot.create({
       data: { orderId: created.id, quoteId: issued.id, snapshot: snapshot as any },
     });
+    // Mission Stage 4.1: transfer the accepted terms into the
+    // order's terms row, inside THIS transaction — the stored
+    // deposit amount is copied verbatim, never recomputed, and
+    // setById carries the composing admin (the terms' author of
+    // record, D7) through. A legacy issued quote (no terms)
+    // creates NO row: its acceptance is byte-identical to the
+    // pre-4.1 behaviour. Any failure here rolls the whole
+    // acceptance back (quote stays ISSUED, request stays
+    // QUOTED, no order, no snapshot, no terms).
+    if (issued.depositBasis) {
+      await tx.orderPaymentTerms.create({
+        data: {
+          orderId: created.id,
+          depositRequired: issued.depositRequired as any,
+          depositBasis: issued.depositBasis,
+          depositPercent: (issued.depositPercent ?? null) as any,
+          currency: issued.currency,
+          setById: issued.paymentTermsSetById ?? 'unknown',
+        },
+      });
+    }
     await audit(tx, userId, AuditAction.QUOTE_ACCEPTED, `quote-request:${requestId}:quote:${issued.id}`, {
       old: { requestStatus: 'QUOTED', quoteStatus: 'ISSUED' },
       new: {

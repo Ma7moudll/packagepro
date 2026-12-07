@@ -55,7 +55,7 @@ export function QuoteRequestDetail({
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState<string | null>(null)
   const [notes, setNotes] = useState("")
-  const [draft, setDraft] = useState<ComposeDraft>({ lines: [emptyLine()], marginRate: "", validUntil: "" })
+  const [draft, setDraft] = useState<ComposeDraft>({ lines: [emptyLine()], marginRate: "", validUntil: "", termsBasis: "", termsPercent: "", termsFixedAmount: "", termsNote: "" })
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -181,6 +181,16 @@ export function QuoteRequestDetail({
                     {t("Cost", "التكلفة")}: {formatMoney(quote.subtotal, quote.currency)} · {t("Margin", "الهامش")}:{" "}
                     {formatMoney(quote.marginAmount, quote.currency)} ({quote.marginRate})
                   </span>
+                  {quote.paymentTerms ? (
+                    <span className="text-slate-500">
+                      {t("Deposit", "العربون")}: {formatMoney(quote.paymentTerms.depositRequired, quote.paymentTerms.currency)} (
+                      {quote.paymentTerms.depositBasis}
+                      {quote.paymentTerms.depositPercent !== null ? ` · ${quote.paymentTerms.depositPercent}` : ""})
+                      {quote.paymentTermsSetById ? ` · ${t("by", "بواسطة")} ${quote.paymentTermsSetById}` : ""}
+                    </span>
+                  ) : (
+                    <span className="text-amber-700">{t("No payment terms — cannot be issued", "لا شروط دفع — لا يمكن إصداره")}</span>
+                  )}
                   {quote.status === "DRAFT" && (
                     <Button
                       size="sm"
@@ -263,6 +273,48 @@ export function QuoteRequestDetail({
                   onChange={(event) => setDraft((d) => ({ ...d, marginRate: event.target.value }))}
                   placeholder="0.35"
                   className="mt-1 w-32"
+                />
+              </label>
+              <label className="text-sm">
+                {t("Deposit basis", "أساس العربون")}
+                <select
+                  value={draft.termsBasis}
+                  onChange={(event) => setDraft((d) => ({ ...d, termsBasis: event.target.value as ComposeDraft["termsBasis"] }))}
+                  className="mt-1 block w-44 rounded border px-2 py-2"
+                >
+                  <option value="">{t("No terms yet (issue will be refused)", "لا شروط بعد (سيُرفض الإصدار)")}</option>
+                  <option value="percent_of_total">{t("Percent of total", "نسبة من الإجمالي")}</option>
+                  <option value="fixed_amount">{t("Fixed amount", "مبلغ ثابت")}</option>
+                </select>
+              </label>
+              {draft.termsBasis === "percent_of_total" && (
+                <label className="text-sm">
+                  {t("Deposit percent (%)", "نسبة العربون (%)")}
+                  <Input
+                    value={draft.termsPercent}
+                    onChange={(event) => setDraft((d) => ({ ...d, termsPercent: event.target.value }))}
+                    placeholder="50"
+                    className="mt-1 w-28"
+                  />
+                </label>
+              )}
+              {draft.termsBasis === "fixed_amount" && (
+                <label className="text-sm">
+                  {t("Deposit amount (EGP)", "مبلغ العربون (ج.م)")}
+                  <Input
+                    value={draft.termsFixedAmount}
+                    onChange={(event) => setDraft((d) => ({ ...d, termsFixedAmount: event.target.value }))}
+                    placeholder="1000.00"
+                    className="mt-1 w-36"
+                  />
+                </label>
+              )}
+              <label className="text-sm">
+                {t("Terms note (optional, with a basis)", "ملاحظة الشروط (اختيارية، مع أساس رقمي)")}
+                <Input
+                  value={draft.termsNote}
+                  onChange={(event) => setDraft((d) => ({ ...d, termsNote: event.target.value }))}
+                  className="mt-1 w-64"
                 />
               </label>
               <label className="text-sm">

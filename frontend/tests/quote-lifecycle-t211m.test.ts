@@ -128,6 +128,10 @@ const validDraft: ComposeDraft = {
   ],
   marginRate: "0.4173",
   validUntil: "2027-01-01T00:00",
+  termsBasis: "",
+  termsPercent: "",
+  termsFixedAmount: "",
+  termsNote: "",
 }
 
 test("a complete compose draft validates; each broken rule is refused with its reason", () => {
@@ -140,6 +144,19 @@ test("a complete compose draft validates; each broken rule is refused with its r
   assert.match(validateComposeDraft({ ...validDraft, marginRate: "" }) ?? "", /marginRate must be a number/)
   assert.match(validateComposeDraft({ ...validDraft, marginRate: "0.12345" }) ?? "", /marginRate may have at most 4 decimal places/)
   assert.match(validateComposeDraft({ ...validDraft, validUntil: "" }) ?? "", /validUntil is required/)
+})
+
+test("stage 4.1: compose draft payment-terms validation (note alone is never terms)", () => {
+  assert.equal(validateComposeDraft({ ...validDraft, termsBasis: "percent_of_total", termsPercent: "50" }), null)
+  assert.equal(validateComposeDraft({ ...validDraft, termsBasis: "percent_of_total", termsPercent: "100", termsNote: "balance on delivery" }), null)
+  assert.equal(validateComposeDraft({ ...validDraft, termsBasis: "fixed_amount", termsFixedAmount: "250.50" }), null)
+  assert.match(validateComposeDraft({ ...validDraft, termsNote: "pay something later" }) ?? "", /cannot stand alone/)
+  assert.match(validateComposeDraft({ ...validDraft, termsBasis: "percent_of_total", termsPercent: "0" }) ?? "", /\(0, 100\]/)
+  assert.match(validateComposeDraft({ ...validDraft, termsBasis: "percent_of_total", termsPercent: "100.5" }) ?? "", /\(0, 100\]/)
+  assert.match(validateComposeDraft({ ...validDraft, termsBasis: "fixed_amount", termsFixedAmount: "0" }) ?? "", /greater than 0/)
+  const body = composeDraftToBody({ ...validDraft, termsBasis: "percent_of_total", termsPercent: "50", termsNote: "balance on delivery" })
+  assert.deepEqual(body.paymentTerms, { basis: "percent_of_total", percent: 50, note: "balance on delivery" })
+  assert.equal(composeDraftToBody(validDraft).paymentTerms, null)
 })
 
 test("the compose preview arithmetic matches the backend's composition exactly", () => {

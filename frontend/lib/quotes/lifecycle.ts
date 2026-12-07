@@ -8,7 +8,7 @@
 // the only authority — it recomputes every total on compose.
 // Arabic strings are SUGGESTIONS for Mahmoud's review.
 
-import type { QuoteLineItem, QuoteRequestStatus, QuoteStatus } from "../api/quotes"
+import type { ComposeQuotePaymentTermsBody, QuoteLineItem, QuoteRequestStatus, QuoteStatus } from "../api/quotes"
 
 export type Language = "en" | "ar"
 
@@ -73,7 +73,18 @@ export interface ComposeDraft {
   lines: QuoteLineDraft[]
   marginRate: string
   validUntil: string
+  // Mission Stage 4.1: payment terms authored with the quote.
+  // An empty basis means "no terms composed" — the server then
+  // refuses to ISSUE the quote (no default is invented). A note
+  // without a numeric basis is invalid (the deposit gate must
+  // never depend on free text alone).
+  termsBasis: "" | "percent_of_total" | "fixed_amount"
+  termsPercent: string
+  termsFixedAmount: string
+  termsNote: string
 }
+
+export const emptyTermsDraft = { termsBasis: "" as const, termsPercent: "", termsFixedAmount: "", termsNote: "" }
 
 export function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
@@ -116,6 +127,23 @@ export function validateComposeDraft(draft: ComposeDraft): string | null {
   if (!isFourDp(marginRate)) {
     return "marginRate may have at most 4 decimal places"
   }
+  if ((draft.termsNote ?? "").trim() !== "" && (draft.termsBasis ?? "") === "") {
+    return "paymentTerms.note cannot stand alone — choose a numeric basis (percent or fixed amount) for the deposit"
+  }
+  if (draft.termsBasis === "percent_of_total") {
+    const percent = Number(draft.termsPercent)
+    if ((draft.termsPercent ?? "").trim() === "" || !Number.isFinite(percent) || percent <= 0 || percent > 100) {
+      return "paymentTerms.percent must be a number in (0, 100]"
+    }
+    if (!isFourDp(percent)) return "paymentTerms.percent may have at most 4 decimal places"
+  }
+  if (draft.termsBasis === "fixed_amount") {
+    const fixed = Number(draft.termsFixedAmount)
+    if ((draft.termsFixedAmount ?? "").trim() === "" || !Number.isFinite(fixed) || fixed <= 0) {
+      return "paymentTerms.fixedAmount must be a number greater than 0"
+    }
+    if (!isTwoDp(fixed)) return "paymentTerms.fixedAmount may have at most 2 decimal places"
+  }
   if (!draft.validUntil) {
     return "validUntil is required — the quote validity is set explicitly, never defaulted"
   }
@@ -145,10 +173,22 @@ export function composeDraftTotals(
   return { subtotal, marginAmount, totalPrice, unitPrice }
 }
 
+function composeDraftTerms(draft: ComposeDraft): ComposeQuotePaymentTermsBody | null {
+  const basis = draft.termsBasis ?? ""
+  if (basis === "") return null
+  return {
+    basis,
+    ...(basis === "percent_of_total" ? { percent: Number(draft.termsPercent) } : {}),
+    ...(basis === "fixed_amount" ? { fixedAmount: Number(draft.termsFixedAmount) } : {}),
+    note: (draft.termsNote ?? "").trim() === "" ? null : draft.termsNote,
+  }
+}
+
 export function composeDraftToBody(draft: ComposeDraft): {
   lineItems: QuoteLineItem[]
   marginRate: number
   validUntil: string
+  paymentTerms: ComposeQuotePaymentTermsBody | null
 } {
   return {
     lineItems: draft.lines.map((line) => ({
@@ -158,5 +198,6 @@ export function composeDraftToBody(draft: ComposeDraft): {
     })),
     marginRate: Number(draft.marginRate),
     validUntil: new Date(draft.validUntil).toISOString(),
+    paymentTerms: composeDraftTerms(draft),
   }
 }

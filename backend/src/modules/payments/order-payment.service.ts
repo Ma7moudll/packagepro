@@ -236,12 +236,68 @@ export interface SetPaymentTermsInput {
  * terms. Refused once the received figure is non-zero: terms are
  * part of the agreement the money was collected against.
  */
+/**
+ * Mission Stage 4.1 (D5, as modified): is this order's terms
+ * row the copy of terms a customer accepted on a quote? The
+ * marker is the acceptance snapshot's `paymentTerms` key
+ * (non-null only when the accepted quote carried terms) — no
+ * new column. Legacy quote orders (snapshot without terms) and
+ * checkout orders (no snapshot) are NOT agreement-frozen.
+ */
+export async function hasAgreementFrozenTerms(orderId: string, db: Db = prisma): Promise<boolean> {
+  const snap = await db.orderQuoteSnapshot.findUnique({ where: { orderId } });
+  const snapshot = (snap as { snapshot?: unknown } | null)?.snapshot as
+    | Record<string, unknown>
+    | null
+    | undefined;
+  return !!snapshot && snapshot.paymentTerms !== null && snapshot.paymentTerms !== undefined;
+}
+
 export async function setOrderPaymentTerms(
   actor: { userId: string; role: UserRole },
   orderId: string,
   input: SetPaymentTermsInput,
 ): Promise<OrderPaymentFigures> {
   assertAdmin(actor);
+  // Mission Stage 4.1 (D5, as modified): terms transferred from
+  // an accepted quote froze PERMANENTLY at acceptance. They
+  // never re-open — not before money, not after money, and not
+  // when every payment is later reversed and the net received
+  // figure returns to exactly zero. (This overrides the Stage-4
+  // money-freeze semantics below for quote-sourced orders only;
+  // admin-set terms on other orders keep that behaviour.) No
+  // amendment procedure exists in this stage. A rejected attempt
+  // is AUDITABLE: an ORDER_PAYMENT_TERMS_EDIT_REJECTED audit row
+  // (success=false) is written BEFORE the refusal is thrown, on
+  // the non-transactional client, so the refusal cannot roll it
+  // back.
+  if (await hasAgreementFrozenTerms(orderId)) {
+    await prisma.auditLog.create({
+      data: {
+        userId: actor.userId,
+        action: AuditAction.ORDER_PAYMENT_TERMS_EDIT_REJECTED,
+        resource: `order:${orderId}`,
+        details: {
+          reason: ERROR_REASONS.PAYMENT_TERMS_AGREEMENT_FROZEN,
+          attempted: {
+            depositRequired: String(input.depositRequired),
+            basis: input.basis,
+            depositPercent:
+              input.depositPercent === undefined || input.depositPercent === null
+                ? null
+                : String(input.depositPercent),
+          },
+        } as any,
+        ipAddress: 'unknown',
+        userAgent: 'unknown',
+        success: false,
+      },
+    });
+    throw new ConflictError(
+      'Payment terms are frozen: these terms were agreed with the customer when the quote was accepted and cannot be changed',
+      ERROR_REASONS.PAYMENT_TERMS_AGREEMENT_FROZEN,
+    );
+  }
   if (input.basis !== 'percent_of_total' && input.basis !== 'fixed_amount') {
     throw new ValidationError(`Unknown deposit basis '${String(input.basis)}'`);
   }
@@ -261,6 +317,12 @@ export async function setOrderPaymentTerms(
   }
 
   return prisma.$transaction(async (tx) => {
+    if (await hasAgreementFrozenTerms(orderId, tx)) {
+      throw new ConflictError(
+        'Payment terms are frozen: these terms were agreed with the customer when the quote was accepted and cannot be changed',
+        ERROR_REASONS.PAYMENT_TERMS_AGREEMENT_FROZEN,
+      );
+    }
     const figures = await computeOrderPaymentFigures(orderId, tx);
     if (dec(figures.received).comparedTo(ZERO) > 0) {
       throw new ConflictError(

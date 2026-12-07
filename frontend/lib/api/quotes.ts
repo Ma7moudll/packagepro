@@ -22,6 +22,14 @@ export type QuoteRequestStatus =
 
 export type QuoteStatus = "DRAFT" | "ISSUED" | "ACCEPTED" | "DECLINED" | "EXPIRED"
 
+export interface QuotePaymentTermsView {
+  depositRequired: number
+  depositBasis: "percent_of_total" | "fixed_amount"
+  depositPercent: number | null
+  currency: string
+  note: string | null
+}
+
 export interface QuoteCustomerView {
   id: string
   unitPrice: number
@@ -31,6 +39,7 @@ export interface QuoteCustomerView {
   status: QuoteStatus
   issuedAt: string | null
   respondedAt: string | null
+  paymentTerms: QuotePaymentTermsView | null
 }
 
 export interface QuoteRequestCustomerView {
@@ -65,6 +74,7 @@ export interface QuoteLineItem {
 }
 
 export interface QuoteAdminView extends QuoteCustomerView {
+  paymentTermsSetById: string | null
   lineItems: QuoteLineItem[]
   marginRate: number
   subtotal: number
@@ -80,10 +90,18 @@ export interface QuoteRequestAdminView extends Omit<QuoteRequestCustomerView, "q
   quotes: QuoteAdminView[]
 }
 
+export interface ComposeQuotePaymentTermsBody {
+  basis: "percent_of_total" | "fixed_amount"
+  percent?: number
+  fixedAmount?: number
+  note?: string | null
+}
+
 export interface ComposeQuoteBody {
   lineItems: QuoteLineItem[]
   marginRate: number
   validUntil: string
+  paymentTerms?: ComposeQuotePaymentTermsBody | null
 }
 
 export interface QuoteListPagination {
