@@ -1,5 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { handshakeService } from './handshake.service';
+import { projectHandshakeForVendor } from '../vendors/vendor-view';
 import { requireRoles, requireVendorProfile } from '../../middleware/rbac';
 import { prisma } from '../../lib/prisma';
 import { AuthorizationError } from '../../utils/errors';
@@ -89,7 +90,7 @@ export const handshakeRoutes: FastifyPluginAsync = async (fastify) => {
 
     return reply.send({
       success: true,
-      data: handshakes,
+      data: handshakes.map((h: any) => projectHandshakeForVendor(h)),
     });
   });
 
@@ -102,7 +103,7 @@ export const handshakeRoutes: FastifyPluginAsync = async (fastify) => {
 
     return reply.send({
       success: true,
-      data: handshake,
+      data: user.role === 'ADMIN' ? handshake : projectHandshakeForVendor(handshake),
     });
   });
 
@@ -121,7 +122,7 @@ export const handshakeRoutes: FastifyPluginAsync = async (fastify) => {
 
     return reply.send({
       success: true,
-      data: handshake,
+      data: user.role === 'ADMIN' ? handshake : projectHandshakeForVendor(handshake),
     });
   });
 };

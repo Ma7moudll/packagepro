@@ -4,6 +4,7 @@ import { AuthenticatedRequest } from "../../middleware/auth.middleware";
 import { requireRoles, assertProductionOwnership } from "../../middleware/rbac";
 import { ValidationError } from "../../utils/errors";
 import { z } from "zod";
+import { projectPOForVendor } from "../purchase-orders/po-vendor-view";
 
 const rejectSampleSchema = z.object({
   revisionNotes: z.string().min(1),
@@ -114,9 +115,24 @@ export class SampleController {
       role: user.role,
     });
 
+    // The service embeds the production's purchase order with its
+    // full order. A VENDOR caller gets the established PO projection
+    // for that embedded row; the customer (their own order) and
+    // ADMIN keep the full payload.
+    let data: any = sample;
+    if (user.role === "VENDOR" && sample?.production?.purchaseOrder) {
+      data = {
+        ...sample,
+        production: {
+          ...sample.production,
+          purchaseOrder: projectPOForVendor(sample.production.purchaseOrder),
+        },
+      };
+    }
+
     return reply.send({
       success: true,
-      data: sample,
+      data,
     });
   }
 }

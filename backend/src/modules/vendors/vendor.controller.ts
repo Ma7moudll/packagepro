@@ -1,4 +1,8 @@
 import { projectPOForVendor } from '../purchase-orders/po-vendor-view';
+import {
+  projectVendorProfileForPortal,
+  projectHandshakeForVendor,
+} from './vendor-view';
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { prisma } from '../../lib/prisma';
 import {
@@ -104,7 +108,7 @@ export class VendorController {
           totalPaid,
           totalPending,
         },
-        pendingHandshakes: vendor.handshakes,
+        pendingHandshakes: vendor.handshakes.map((h: any) => projectHandshakeForVendor(h)),
         activeOrders: vendor.purchaseOrders,
       },
     });
@@ -184,22 +188,7 @@ export class VendorController {
 
     return reply.send({
       success: true,
-      data: {
-        id: vendor.id,
-        companyName: vendor.companyName,
-        taxId: vendor.taxId,
-        address: vendor.address,
-        city: vendor.city,
-        country: vendor.country,
-        postalCode: vendor.postalCode,
-        phone: vendor.phone,
-        email: vendor.email,
-        isActive: vendor.isActive,
-        qualityRating: vendor.qualityRating,
-        averageLeadTime: vendor.averageLeadTime,
-        minOrderQuantity: vendor.minOrderQuantity,
-        createdAt: vendor.createdAt,
-      },
+      data: projectVendorProfileForPortal(vendor),
     });
   }
 
@@ -214,7 +203,7 @@ export class VendorController {
 
     return reply.send({
       success: true,
-      data: updated,
+      data: projectVendorProfileForPortal(updated),
     });
   }
 }

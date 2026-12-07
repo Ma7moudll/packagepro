@@ -21,6 +21,10 @@ import { handshakeService } from '../handshakes/handshake.service';
 import { randomUUID } from 'crypto';
 import { projectPOForVendor } from './po-vendor-view';
 import {
+  projectVendorProfileForPortal,
+  projectHandshakeForVendor,
+} from '../vendors/vendor-view';
+import {
   computeOrderPaymentFigures,
   type OrderPaymentFigures,
 } from '../payments/order-payment.service';
@@ -610,7 +614,18 @@ export class POService {
     if (actor.role !== 'ADMIN') {
       const vendor = actor.role === 'VENDOR' ? await prisma.vendor.findUnique({ where: { userId: actor.userId } }) : null;
       if (!vendor || vendor.id !== po.vendorId) throw new NotFoundError('Purchase Order');
-      return projectPOForVendor(po);
+      // The PO projection spreads the PO's own scalars, which would
+      // otherwise carry the fully-included vendor row (internal
+      // profile fields) and handshake row (reminder bookkeeping)
+      // through untouched — project both embedded rows as well.
+      const projected: Record<string, any> = projectPOForVendor(po);
+      if (po.vendor) {
+        projected.vendor = projectVendorProfileForPortal(po.vendor);
+      }
+      if (po.handshake) {
+        projected.handshake = projectHandshakeForVendor(po.handshake);
+      }
+      return projected;
     }
     return po;
   }

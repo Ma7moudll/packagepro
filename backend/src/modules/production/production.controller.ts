@@ -7,6 +7,29 @@ import {
 import { AuthorizationError } from "../../utils/errors";
 import { prisma } from "../../lib/prisma";
 import { z } from "zod";
+import { projectPOForVendor } from "../purchase-orders/po-vendor-view";
+import { projectVendorProfileForPortal } from "../vendors/vendor-view";
+
+/**
+ * The production service returns rows whose embedded purchase order
+ * (with its full order) and vendor row are raw. A vendor caller gets
+ * the established portal projections for both embedded rows; ADMIN
+ * keeps the full payload.
+ */
+function projectProductionForCaller(
+  production: Record<string, any>,
+  role: string,
+): Record<string, any> {
+  if (!production || role === "ADMIN") return production;
+  const projected: Record<string, any> = { ...production };
+  if (production.purchaseOrder) {
+    projected.purchaseOrder = projectPOForVendor(production.purchaseOrder);
+  }
+  if (production.vendor) {
+    projected.vendor = projectVendorProfileForPortal(production.vendor);
+  }
+  return projected;
+}
 
 const updateProgressSchema = z.object({
   progressPercent: z.number().int().min(0).max(100),
@@ -38,7 +61,7 @@ export class ProductionController {
 
     return reply.send({
       success: true,
-      data: production,
+      data: projectProductionForCaller(production, user.role),
     });
   }
 
@@ -55,18 +78,18 @@ export class ProductionController {
 
     return reply.send({
       success: true,
-      data: production,
+      data: projectProductionForCaller(production, user.role),
     });
   }
 
   async getProduction(request: FastifyRequest, reply: FastifyReply) {
     const productionId = (request.params as { id: string }).id;
-    await assertProductionOwnership(request, reply, productionId);
+    const user = await assertProductionOwnership(request, reply, productionId);
     const production = await productionService.getProduction(productionId);
 
     return reply.send({
       success: true,
-      data: production,
+      data: projectProductionForCaller(production, user.role),
     });
   }
 }
