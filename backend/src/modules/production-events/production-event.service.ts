@@ -61,6 +61,19 @@ export const PRODUCTION_EVENT_ACTIONS = [
   "QA_REJECTED",
   "PRODUCTION_COMPLETED",
   "ORDER_READY_FOR_SHIPPING",
+  // Mission Stage 5D: the rework workflow's transitions, written
+  // only by the rework/QA services through this module, inside
+  // the transaction of the operation they record. The
+  // re-inspection's own creation/submission/decision ride the
+  // Stage-5C QA actions above — no duplicate event vocabulary
+  // for the same act.
+  "REWORK_REQUESTED",
+  "REWORK_REASSIGNED",
+  "REWORK_STARTED",
+  "REWORK_COMPLETED",
+  "REWORK_ACCEPTED",
+  "REWORK_REJECTED",
+  "REWORK_REOPENED",
 ] as const;
 
 export type ProductionEventAction =
@@ -100,6 +113,7 @@ export interface ProductionEventInput {
   sampleId?: string | null;
   inspectionId?: string | null;
   decisionId?: string | null;
+  reworkId?: string | null;
   vendorId?: string | null;
   details?: Record<string, unknown>;
 }
@@ -107,6 +121,7 @@ export interface ProductionEventInput {
 function resourceFor(input: ProductionEventInput): string {
   if (input.decisionId) return `quality-decision:${input.decisionId}`;
   if (input.inspectionId) return `quality-inspection:${input.inspectionId}`;
+  if (input.reworkId) return `rework:${input.reworkId}`;
   if (input.sampleId) return `sample:${input.sampleId}`;
   if (input.productionId) return `production:${input.productionId}`;
   if (input.poId) return `purchase-order:${input.poId}`;
@@ -142,6 +157,7 @@ export async function recordProductionEvent(
     sampleId: input.sampleId ?? null,
     inspectionId: input.inspectionId ?? null,
     decisionId: input.decisionId ?? null,
+    reworkId: input.reworkId ?? null,
     vendorId: input.vendorId ?? null,
   };
   return db.auditLog.create({
@@ -169,6 +185,7 @@ export interface ProductionEventView {
   sampleId: string | null;
   inspectionId: string | null;
   decisionId: string | null;
+  reworkId: string | null;
   vendorId: string | null;
   details: Record<string, unknown>;
 }
@@ -182,6 +199,7 @@ const STANDARD_DETAIL_KEYS = new Set([
   "sampleId",
   "inspectionId",
   "decisionId",
+  "reworkId",
   "vendorId",
 ]);
 
@@ -203,6 +221,7 @@ export function projectProductionEvent(row: any): ProductionEventView {
     sampleId: (details.sampleId as string) ?? null,
     inspectionId: (details.inspectionId as string) ?? null,
     decisionId: (details.decisionId as string) ?? null,
+    reworkId: (details.reworkId as string) ?? null,
     vendorId: (details.vendorId as string) ?? null,
     details: rest,
   };
@@ -215,6 +234,7 @@ export interface ProductionEventFilter {
   sampleId?: string;
   inspectionId?: string;
   decisionId?: string;
+  reworkId?: string;
   /** Vendor-facing listings never include admin communication logs. */
   excludeCommunication?: boolean;
   limit?: number;
@@ -240,7 +260,9 @@ export async function listProductionEvents(
     ? `quality-decision:${filter.decisionId}`
     : filter.inspectionId
       ? `quality-inspection:${filter.inspectionId}`
-      : filter.productionId
+      : filter.reworkId
+        ? `rework:${filter.reworkId}`
+        : filter.productionId
         ? `production:${filter.productionId}`
         : filter.sampleId
           ? `sample:${filter.sampleId}`
@@ -277,6 +299,7 @@ export async function listProductionEvents(
       return false;
     if (filter.decisionId && details.decisionId !== filter.decisionId)
       return false;
+    if (filter.reworkId && details.reworkId !== filter.reworkId) return false;
     return true;
   });
   return matched

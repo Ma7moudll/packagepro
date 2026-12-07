@@ -13,6 +13,11 @@ import {
   unapprovedProductConditions,
   type QACondition,
 } from "./order-fulfilment";
+import {
+  REWORK_OPEN_STATUSES,
+  validateDecisionQuantities,
+  validateOutcomeQuantities,
+} from "./rework.service";
 
 /**
  * Mission Stage 5C — the production QA workflow.
@@ -48,6 +53,14 @@ import {
  *   ready_for_shipping (the D1-derived order status).
  * - D9: a REWORK_REQUIRED decision opens a ReworkRecord in the
  *   same transaction (metrics only — no money lives there).
+ *   Mission Stage 5D turns that record into the rework workflow
+ *   entity: the decision also freezes the produced quantity and
+ *   the decision's quantities onto it (status REQUESTED,
+ *   assigned to the PO's vendor), and a re-inspection decision
+ *   on the follow-up inspection CLOSES the record
+ *   (applyReworkClosure below) — CLOSED_ACCEPTED / REOPENED /
+ *   CLOSED_REJECTED land only there. Execution itself (start /
+ *   complete / reassign) lives in rework.service.ts.
  *
  * Roles: UserRole has no QA role in this codebase, so every QA
  * write is ADMIN-only (the route enforces it and so does this
@@ -169,6 +182,109 @@ function eventLinkage(production: any) {
     productionId: production.id,
     vendorId: production.vendorId,
   };
+}
+
+/**
+ * Mission Stage 5D — close the rework record this inspection
+ * re-inspects, from the inspection's decision. This is the ONLY
+ * path into CLOSED_ACCEPTED / REOPENED / CLOSED_REJECTED:
+ *
+ *   PASSED                  → CLOSED_ACCEPTED
+ *   CONDITIONALLY_ACCEPTED  → CLOSED_ACCEPTED only once every
+ *                             product-affecting condition holds a
+ *                             recorded customer approval (D3,
+ *                             exactly as at completion); until
+ *                             then the record stays COMPLETED and
+ *                             the approval path retries closure.
+ *   REWORK_REQUIRED         → REOPENED (terminal for this
+ *                             record; the caller then opens the
+ *                             NEW cycle's record from the same
+ *                             decision, chained to this one).
+ *   REJECTED                → CLOSED_REJECTED (final).
+ *
+ * A record closes from any NON-TERMINAL status: the
+ * re-inspection is itself the verification of the work, so a
+ * passing (or rejecting) re-inspection decision settles the
+ * cycle whether or not the execution steps were separately
+ * recorded in the system (the Stage-5C flow, which predates
+ * recorded execution, closes exactly this way). What can never
+ * happen is closure WITHOUT a re-inspection + decision — the
+ * completion gate in completeQA refuses while any record is
+ * still open. Outcome quantities, when the decision supplies
+ * them, are validated and stored on the record. Returns the
+ * prior record (closed or not), or null when this inspection
+ * re-inspects no rework.
+ */
+async function applyReworkClosure(
+  tx: any,
+  production: any,
+  inspection: any,
+  decision: any,
+  actor: QAActor,
+  outcomeQuantities?: {
+    acceptedQuantity?: number | null;
+    rejectedQuantity?: number | null;
+  },
+): Promise<any | null> {
+  const rework = await tx.reworkRecord.findFirst({
+    where: { reinspectionId: inspection.id },
+  });
+  if (!rework) return null;
+  if (
+    ["CLOSED_ACCEPTED", "REOPENED", "CLOSED_REJECTED"].includes(
+      rework.status,
+    )
+  ) {
+    return rework;
+  }
+
+  const closeWith = async (
+    status: string,
+    action:
+      | "REWORK_ACCEPTED"
+      | "REWORK_REJECTED"
+      | "REWORK_REOPENED",
+  ) => {
+    validateOutcomeQuantities(rework, outcomeQuantities ?? {});
+    const updated = await tx.reworkRecord.update({
+      where: { id: rework.id },
+      data: {
+        status,
+        acceptedQuantity: outcomeQuantities?.acceptedQuantity ?? null,
+        rejectedQuantity: outcomeQuantities?.rejectedQuantity ?? null,
+        closedAt: new Date(),
+      },
+    });
+    await recordProductionEvent(tx, {
+      actor,
+      action,
+      ...eventLinkage(production),
+      reworkId: rework.id,
+      inspectionId: inspection.id,
+      decisionId: decision.id,
+      details: { disposition: decision.disposition, cycle: rework.cycle },
+    });
+    return updated;
+  };
+
+  if (decision.disposition === "PASSED") {
+    return closeWith("CLOSED_ACCEPTED", "REWORK_ACCEPTED");
+  }
+  if (decision.disposition === "REJECTED") {
+    return closeWith("CLOSED_REJECTED", "REWORK_REJECTED");
+  }
+  if (decision.disposition === "REWORK_REQUIRED") {
+    return closeWith("REOPENED", "REWORK_REOPENED");
+  }
+  if (decision.disposition === "CONDITIONALLY_ACCEPTED") {
+    const approvals = await tx.qualityCustomerApproval.findMany({
+      where: { decisionId: decision.id },
+    });
+    if (unapprovedProductConditions(decision, approvals).length === 0) {
+      return closeWith("CLOSED_ACCEPTED", "REWORK_ACCEPTED");
+    }
+  }
+  return rework;
 }
 
 export class QAService {
@@ -372,6 +488,23 @@ export class QAService {
       rework?: {
         affectedQuantity?: number | null;
         affectedScope?: string | null;
+        // Stage 5D decision inputs: the defective and required
+        // quantities (distinct facts), the defect classification,
+        // the work required, and the analytic-only proposed
+        // responsible party (D9 — moves no money).
+        defectiveQuantity?: number | null;
+        requiredQuantity?: number | null;
+        defectType?: string | null;
+        requiredWork?: string | null;
+        quantityUnit?: string | null;
+        proposedResponsibleParty?: string | null;
+      };
+      // Stage 5D: outcome quantities recorded when THIS decision
+      // is a re-inspection decision closing a completed rework
+      // (accepted / rejected partition of the reworked units).
+      outcomeQuantities?: {
+        acceptedQuantity?: number | null;
+        rejectedQuantity?: number | null;
       };
     },
     actor: QAActor,
@@ -502,20 +635,63 @@ export class QAService {
           },
         });
       }
+      // Stage 5D: when this inspection re-inspects a completed
+      // rework, its decision closes that record FIRST (a
+      // REWORK_REQUIRED outcome reopens it), so the new cycle
+      // below chains to the record it follows.
+      const priorRework = await applyReworkClosure(
+        tx,
+        production,
+        inspection,
+        decision,
+        actor,
+        input.outcomeQuantities,
+      );
       if (input.disposition === "REWORK_REQUIRED") {
-        // D9: the rework metrics record opens in the same
-        // transaction as its decision. Metrics only — no money
-        // is read or written here.
+        // D9 + Stage 5D: the rework record opens in the same
+        // transaction as its decision, as a WORKFLOW entity —
+        // REQUESTED, assigned to the PO's vendor, cycle-numbered
+        // and chained. No money is read or written here; the
+        // proposed responsible party is analytic metadata only.
         const affectedQuantity = input.rework?.affectedQuantity ?? null;
-        if (
-          affectedQuantity !== null &&
-          (!Number.isInteger(affectedQuantity) || affectedQuantity < 0)
-        ) {
-          throw new ValidationError(
-            "Rework affected quantity must be a non-negative integer when recorded",
-          );
-        }
-        await tx.reworkRecord.create({
+        const defectiveQuantity = input.rework?.defectiveQuantity ?? null;
+        const requiredQuantity = input.rework?.requiredQuantity ?? null;
+        // The produced quantity is frozen from the order lines
+        // this PO covers (the same product-type grouping the D6
+        // snapshot check uses) — a recorded fact of the run, not
+        // a number the decision supplies.
+        const orderItems = await tx.orderItem.findMany({
+          where: { orderId: production.purchaseOrder.orderId },
+        });
+        const po = production.purchaseOrder;
+        const groupItems = orderItems.filter(
+          (item: any) =>
+            po.productType == null || item.productType === po.productType,
+        );
+        // No order lines for the group ⇒ the produced quantity is
+        // UNKNOWN (null), never a fabricated zero; the cap checks
+        // then cannot run and the record counts as incomplete
+        // quantity data in the metrics.
+        const producedQuantity =
+          groupItems.length === 0
+            ? null
+            : groupItems.reduce(
+                (sum: number, item: any) => sum + (item.quantity ?? 0),
+                0,
+              );
+        validateDecisionQuantities({
+          producedQuantity,
+          defectiveQuantity,
+          requiredQuantity,
+          affectedQuantity,
+        });
+        const chainHead =
+          priorRework ??
+          (await tx.reworkRecord.findFirst({
+            where: { productionId: production.id },
+            orderBy: { createdAt: "desc" },
+          }));
+        const created = await tx.reworkRecord.create({
           data: {
             decisionId: decision.id,
             productionId: production.id,
@@ -527,6 +703,38 @@ export class QAService {
             decidedAt: new Date(),
             reinspectionId: null,
             reinspectedAt: null,
+            status: "REQUESTED",
+            cycle: (chainHead?.cycle ?? 0) + 1,
+            previousReworkId: chainHead?.id ?? null,
+            defectType: input.rework?.defectType ?? null,
+            requiredWork: input.rework?.requiredWork ?? null,
+            quantityUnit: input.rework?.quantityUnit ?? null,
+            producedQuantity,
+            defectiveQuantity,
+            requiredQuantity,
+            assignedVendorId: production.vendorId,
+            assignmentHistory: [
+              {
+                fromVendorId: null,
+                toVendorId: production.vendorId,
+                actorId: actor.userId,
+                reason: "originating decision",
+                at: new Date().toISOString(),
+              },
+            ] as any,
+            proposedResponsibleParty:
+              input.rework?.proposedResponsibleParty ?? null,
+          },
+        });
+        await recordProductionEvent(tx, {
+          actor,
+          action: "REWORK_REQUESTED",
+          ...linkage,
+          reworkId: created.id,
+          details: {
+            cycle: created.cycle,
+            assignedVendorId: production.vendorId,
+            defectType: created.defectType,
           },
         });
       }
@@ -648,6 +856,52 @@ export class QAService {
         decisionId,
         details: { conditionId, channel, conditionTextHash: hash },
       });
+      // Stage 5D: if this decision is a re-inspection's
+      // CONDITIONALLY_ACCEPTED and this approval was the last
+      // product-affecting condition outstanding, the rework it
+      // re-inspects closes as accepted NOW (D3 applied exactly —
+      // the closure was deferred at decision time precisely
+      // because this approval did not yet exist). Outcome
+      // quantities are not recorded on this path (none were
+      // supplied with the approval); the record counts as
+      // incomplete-quantity data in the metrics.
+      if (decision.disposition === "CONDITIONALLY_ACCEPTED") {
+        const rework = await tx.reworkRecord.findFirst({
+          where: { reinspectionId: decision.inspectionId },
+        });
+        if (
+          rework &&
+          !["CLOSED_ACCEPTED", "REOPENED", "CLOSED_REJECTED"].includes(
+            rework.status,
+          )
+        ) {
+          const approvalsNow = await tx.qualityCustomerApproval.findMany({
+            where: { decisionId },
+          });
+          if (
+            unapprovedProductConditions(decision, approvalsNow).length ===
+            0
+          ) {
+            await tx.reworkRecord.update({
+              where: { id: rework.id },
+              data: { status: "CLOSED_ACCEPTED", closedAt: new Date() },
+            });
+            await recordProductionEvent(tx, {
+              actor,
+              action: "REWORK_ACCEPTED",
+              ...eventLinkage(production),
+              reworkId: rework.id,
+              inspectionId: decision.inspectionId,
+              decisionId,
+              details: {
+                disposition: decision.disposition,
+                cycle: rework.cycle,
+                via: "customer_approval",
+              },
+            });
+          }
+        }
+      }
       return approval;
     });
   }
@@ -722,6 +976,33 @@ export class QAService {
         throw new ConflictError(
           `Production cannot complete: the quality decision is ${decision.disposition}`,
           ERROR_REASONS.QA_DECISION_REQUIRED,
+        );
+      }
+      // Stage 5D: an OPEN rework cycle blocks completion even
+      // when the latest decision permits it (a stray record the
+      // re-inspection chain never closed must not let a run
+      // complete underneath it). REOPENED / CLOSED_* records are
+      // not open — REOPENED is terminal because its newer cycle
+      // carries the live state.
+      const openRework = await tx.reworkRecord.findFirst({
+        where: {
+          productionId,
+          status: { in: [...REWORK_OPEN_STATUSES] },
+        },
+      });
+      if (openRework) {
+        // Two distinct refusals: execution still open (the work
+        // itself is unfinished) vs execution complete but the
+        // closing re-inspection + decision still outstanding.
+        if (openRework.status === "COMPLETED") {
+          throw new ConflictError(
+            `Production cannot complete: rework cycle ${openRework.cycle} for this run is executed but still needs its re-inspection and a new quality decision`,
+            ERROR_REASONS.REWORK_REINSPECTION_REQUIRED,
+          );
+        }
+        throw new ConflictError(
+          `Production cannot complete: rework cycle ${openRework.cycle} for this run is still ${openRework.status}`,
+          ERROR_REASONS.QA_REWORK_OPEN,
         );
       }
       const updated = await tx.production.update({
@@ -849,6 +1130,24 @@ export class QAService {
           affectedScope: row.affectedScope,
           decidedAt: row.decidedAt,
           reinspectedAt: row.reinspectedAt,
+          // Stage 5D execution context: lifecycle, defect, required
+          // work and the quantities. Never the analytic fault
+          // attribution, the assignment history, or actor ids.
+          status: row.status,
+          cycle: row.cycle,
+          defectType: row.defectType,
+          requiredWork: row.requiredWork,
+          quantityUnit: row.quantityUnit,
+          producedQuantity: row.producedQuantity,
+          defectiveQuantity: row.defectiveQuantity,
+          requiredQuantity: row.requiredQuantity,
+          reworkedQuantity: row.reworkedQuantity,
+          acceptedQuantity: row.acceptedQuantity,
+          rejectedQuantity: row.rejectedQuantity,
+          assignedVendorId: row.assignedVendorId,
+          startedAt: row.startedAt,
+          completedAt: row.completedAt,
+          closedAt: row.closedAt,
         })),
       };
     }

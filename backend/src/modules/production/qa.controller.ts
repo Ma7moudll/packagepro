@@ -49,6 +49,18 @@ const decisionSchema = z.object({
     .object({
       affectedQuantity: z.number().int().min(0).nullable().optional(),
       affectedScope: z.string().max(2000).nullable().optional(),
+      defectiveQuantity: z.number().int().min(0).nullable().optional(),
+      requiredQuantity: z.number().int().min(0).nullable().optional(),
+      defectType: z.string().max(120).nullable().optional(),
+      requiredWork: z.string().max(4000).nullable().optional(),
+      quantityUnit: z.string().max(40).nullable().optional(),
+      proposedResponsibleParty: z.string().max(120).nullable().optional(),
+    })
+    .optional(),
+  outcomeQuantities: z
+    .object({
+      acceptedQuantity: z.number().int().min(0).nullable().optional(),
+      rejectedQuantity: z.number().int().min(0).nullable().optional(),
     })
     .optional(),
 });
