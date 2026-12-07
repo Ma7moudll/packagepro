@@ -12,6 +12,7 @@ import { approvalContentHash } from "../orders/approval-snapshot";
 import { approvalService } from "../orders/approval.service";
 import { ERROR_REASONS } from "../../utils/error-reasons";
 import { recordProductionEvent } from "../production-events/production-event.service";
+import { applyOrderFulfilmentDerivation } from "./order-fulfilment";
 
 const context = {
   purchaseOrder: { include: { order: true } },
@@ -266,11 +267,12 @@ export class ProductionService {
           contentHash: binding.contentHash,
         },
       });
-      if (po.order.status === "vendor_confirmed")
-        await tx.order.update({
-          where: { id: po.orderId },
-          data: { status: "in_production" },
-        });
+      // Stage 5C (D1): the order status is DERIVED from every
+      // PO's own state — a start on this PO moves the order only
+      // as far as the slowest open PO allows (previously this
+      // wrote in_production unconditionally for a vendor_confirmed
+      // order, which was the single-PO projection of this run).
+      await applyOrderFulfilmentDerivation(tx, po.orderId);
       const orderCustomer = await tx.order.findUnique({
         where: { id: po.orderId },
         select: { orderNumber: true, customer: { select: { userId: true } } },
@@ -447,13 +449,16 @@ export class ProductionService {
           },
         });
       }
-      // Preserve the existing single-run parent effect here, NOT a multi-PO projection.
-      // Aggregate completion/QA/fulfillment policy remains explicitly unresolved.
+      // Stage 5C (D1): the order status is DERIVED from every
+      // PO's own state. Previously this completing run dragged the
+      // WHOLE order to quality_check even when another PO had not
+      // started; now the order reaches quality_check only when
+      // the priority table says the slowest open PO is there.
       if (completing)
-        await tx.order.update({
-          where: { id: production.purchaseOrder.orderId },
-          data: { status: "quality_check" },
-        });
+        await applyOrderFulfilmentDerivation(
+          tx,
+          production.purchaseOrder.orderId,
+        );
       return tx.production.findUniqueOrThrow({
         where: { id: productionId },
         include: { purchaseOrder: { include: { order: true } } },

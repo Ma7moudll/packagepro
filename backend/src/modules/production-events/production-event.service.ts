@@ -48,6 +48,19 @@ export const PRODUCTION_EVENT_ACTIONS = [
   "SAMPLE_REJECTED",
   "SAMPLE_SUPERSEDED",
   "VENDOR_COMMUNICATION_RECORDED",
+  // Mission Stage 5C: QA inspection / quality-decision actions,
+  // written only by the QA service through this module, inside
+  // the transaction of the operation they record.
+  "QA_INSPECTION_CREATED",
+  "QA_CHECKLIST_SAVED",
+  "QA_INSPECTION_SUBMITTED",
+  "QUALITY_DECISION_CREATED",
+  "QA_CONDITIONAL_ACCEPTANCE_RECORDED",
+  "QA_CUSTOMER_APPROVAL_RECORDED",
+  "QA_APPROVED",
+  "QA_REJECTED",
+  "PRODUCTION_COMPLETED",
+  "ORDER_READY_FOR_SHIPPING",
 ] as const;
 
 export type ProductionEventAction =
@@ -85,11 +98,15 @@ export interface ProductionEventInput {
   poId?: string | null;
   productionId?: string | null;
   sampleId?: string | null;
+  inspectionId?: string | null;
+  decisionId?: string | null;
   vendorId?: string | null;
   details?: Record<string, unknown>;
 }
 
 function resourceFor(input: ProductionEventInput): string {
+  if (input.decisionId) return `quality-decision:${input.decisionId}`;
+  if (input.inspectionId) return `quality-inspection:${input.inspectionId}`;
   if (input.sampleId) return `sample:${input.sampleId}`;
   if (input.productionId) return `production:${input.productionId}`;
   if (input.poId) return `purchase-order:${input.poId}`;
@@ -123,6 +140,8 @@ export async function recordProductionEvent(
     poId: input.poId ?? null,
     productionId: input.productionId ?? null,
     sampleId: input.sampleId ?? null,
+    inspectionId: input.inspectionId ?? null,
+    decisionId: input.decisionId ?? null,
     vendorId: input.vendorId ?? null,
   };
   return db.auditLog.create({
@@ -148,6 +167,8 @@ export interface ProductionEventView {
   poId: string | null;
   productionId: string | null;
   sampleId: string | null;
+  inspectionId: string | null;
+  decisionId: string | null;
   vendorId: string | null;
   details: Record<string, unknown>;
 }
@@ -159,6 +180,8 @@ const STANDARD_DETAIL_KEYS = new Set([
   "poId",
   "productionId",
   "sampleId",
+  "inspectionId",
+  "decisionId",
   "vendorId",
 ]);
 
@@ -178,6 +201,8 @@ export function projectProductionEvent(row: any): ProductionEventView {
     poId: (details.poId as string) ?? null,
     productionId: (details.productionId as string) ?? null,
     sampleId: (details.sampleId as string) ?? null,
+    inspectionId: (details.inspectionId as string) ?? null,
+    decisionId: (details.decisionId as string) ?? null,
     vendorId: (details.vendorId as string) ?? null,
     details: rest,
   };
@@ -188,6 +213,8 @@ export interface ProductionEventFilter {
   poId?: string;
   productionId?: string;
   sampleId?: string;
+  inspectionId?: string;
+  decisionId?: string;
   /** Vendor-facing listings never include admin communication logs. */
   excludeCommunication?: boolean;
   limit?: number;
@@ -209,13 +236,17 @@ export async function listProductionEvents(
       !(filter.excludeCommunication &&
         action === "VENDOR_COMMUNICATION_RECORDED"),
   );
-  const resource = filter.productionId
-    ? `production:${filter.productionId}`
-    : filter.sampleId
-      ? `sample:${filter.sampleId}`
-      : filter.poId
-        ? `purchase-order:${filter.poId}`
-        : undefined;
+  const resource = filter.decisionId
+    ? `quality-decision:${filter.decisionId}`
+    : filter.inspectionId
+      ? `quality-inspection:${filter.inspectionId}`
+      : filter.productionId
+        ? `production:${filter.productionId}`
+        : filter.sampleId
+          ? `sample:${filter.sampleId}`
+          : filter.poId
+            ? `purchase-order:${filter.poId}`
+            : undefined;
   const rows = await db.auditLog.findMany({
     where: {
       action: { in: actions as unknown as AuditAction[] },
@@ -241,6 +272,10 @@ export async function listProductionEvents(
     )
       return false;
     if (filter.sampleId && details.sampleId !== filter.sampleId)
+      return false;
+    if (filter.inspectionId && details.inspectionId !== filter.inspectionId)
+      return false;
+    if (filter.decisionId && details.decisionId !== filter.decisionId)
       return false;
     return true;
   });
