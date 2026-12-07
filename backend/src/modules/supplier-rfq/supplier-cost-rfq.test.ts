@@ -574,6 +574,12 @@ describe('regression: the quote lifecycle around sourcing', () => {
       lineItems: [{ label: 'Production', quantity: 100, unitCost: 4.25 }],
       marginRate: 0.2,
       validUntil: FUTURE,
+      // Closure Round 2 fixture update (setup only, assertions
+      // unchanged): since Stage 4.1 + the Verification Closure a
+      // draft can only issue with valid stored payment terms, so
+      // this pre-terms fixture now composes with terms — the
+      // same adaptation the harness rig carries for this leg.
+      paymentTerms: { basis: 'percent_of_total', percent: 50 },
     });
     expect(composed).toMatchObject({ subtotal: 425, totalPrice: 510 });
     const issued = await issueQuote('admin-1', 'qr-9', composed.id);

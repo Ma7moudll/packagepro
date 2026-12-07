@@ -17,6 +17,7 @@ const db = vi.hoisted(() => ({
   quotes: [] as any[],
   orders: [] as any[],
   snapshots: [] as any[],
+  terms: [] as any[],
   customers: {} as Record<string, any>,
   users: {} as Record<string, any>,
   products: {} as Record<string, any>,
@@ -132,6 +133,17 @@ vi.mock('../../lib/prisma', () => {
         return row;
       }),
     },
+    // Mission Stage 4.1: the accept path transfers the issued
+    // terms into OrderPaymentTerms inside the transaction when
+    // the quote carries them; the delegate exists so the legs
+    // below keep running against that path.
+    orderPaymentTerms: {
+      create: vi.fn(async ({ data }: any) => {
+        const row = { id: nextId('terms'), ...data };
+        db.terms.push(row);
+        return row;
+      }),
+    },
     user: {
       findUnique: vi.fn(async ({ where }: any) => db.users[where.id] ?? null),
     },
@@ -187,6 +199,7 @@ function seed() {
   db.quotes = [];
   db.orders = [];
   db.snapshots = [];
+  db.terms = [];
   db.customers = { 'cust-a': { id: 'cust-a', userId: 'user-a' } };
   db.users = {
     'user-a': { id: 'user-a', email: 'a@example.test', role: 'CUSTOMER' },
@@ -215,6 +228,11 @@ async function quotedRequest(validUntil: Date) {
     ],
     marginRate: 0.4173,
     validUntil,
+    // Closure Round 2 fixture update (setup only, assertions
+    // unchanged): since Stage 4.1 + the Verification Closure a
+    // draft can only issue with valid stored payment terms, so
+    // this pre-terms fixture now composes with terms.
+    paymentTerms: { basis: 'percent_of_total', percent: 50 },
   });
   await issueQuote(ADMIN, created.id, draft.id, new Date('2026-05-01T00:00:00Z'));
   return created.id;
@@ -311,14 +329,22 @@ describe('G6 composition and G7 issue/response', () => {
       lineItems: [{ label: 'All-in', quantity: 100, unitCost: 20 }],
       marginRate: 0.25,
       validUntil: FUTURE,
+      // Closure Round 2 fixture update (setup only): the draft
+      // must carry valid payment terms to issue (Stage 4.1 +
+      // Verification Closure).
+      paymentTerms: { basis: 'percent_of_total', percent: 50 },
     });
     expect((await getMyQuoteRequest('user-a', created.id)).quote).toBeNull();
     await issueQuote(ADMIN, created.id, draft.id);
     const view = await getMyQuoteRequest('user-a', created.id);
     expect(view.status).toBe('QUOTED');
     expect(view.quote?.totalPrice).toBe(2500);
+    // The key set is still asserted EXACTLY; 'paymentTerms' is
+    // the additive Stage-4.1 key the customer view has carried
+    // since Stage 4.1 (null for a term-less legacy quote) — the
+    // expectation predated it and is aligned here, not loosened.
     expect(Object.keys(view.quote!).sort()).toEqual(
-      ['currency', 'id', 'issuedAt', 'respondedAt', 'status', 'totalPrice', 'unitPrice', 'validUntil'],
+      ['currency', 'id', 'issuedAt', 'paymentTerms', 'respondedAt', 'status', 'totalPrice', 'unitPrice', 'validUntil'],
     );
   });
 
@@ -368,6 +394,12 @@ describe('G6 composition and G7 issue/response', () => {
       lineItems: [{ label: 'x', quantity: 1, unitCost: 10 }],
       marginRate: 0.2,
       validUntil: new Date('2020-01-01T00:00:00Z'),
+      // Closure Round 2 fixture update (setup only): the draft
+      // carries valid terms so the refusal this leg pins is the
+      // LAPSED-VALIDITY one — the terms gate runs first in
+      // issueQuote and would otherwise mask it. The negative
+      // case and its expectation are unchanged.
+      paymentTerms: { basis: 'percent_of_total', percent: 50 },
     });
     await expect(issueQuote(ADMIN, created.id, stale.id)).rejects.toThrow(/validity has already lapsed/);
     expect(db.requests[created.id].status).toBe('IN_REVIEW');

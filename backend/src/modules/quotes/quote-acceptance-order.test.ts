@@ -14,6 +14,7 @@ const db = vi.hoisted(() => ({
   quotes: [] as any[],
   orders: [] as any[],
   snapshots: [] as any[],
+  terms: [] as any[],
   customers: {} as Record<string, any>,
   users: {} as Record<string, any>,
   products: {} as Record<string, any>,
@@ -156,6 +157,18 @@ vi.mock('../../lib/prisma', () => {
       findMany: vi.fn(async (args: any) => applyFindMany(db.orders, args)),
       count: vi.fn(async () => db.orders.length),
     },
+    // Mission Stage 4.1: the accept path transfers the issued
+    // terms into OrderPaymentTerms inside the transaction when
+    // the quote carries them; the delegate (and its rollback
+    // coverage below) exists so the Stage-2 legs keep running
+    // against that path.
+    orderPaymentTerms: {
+      create: vi.fn(async ({ data }: any) => {
+        const row = { id: nextId('terms'), createdAt: stamp(), ...data };
+        db.terms.push(row);
+        return row;
+      }),
+    },
     orderQuoteSnapshot: {
       create: vi.fn(async ({ data }: any) => {
         const row = { id: nextId('snap'), createdAt: stamp(), ...data };
@@ -186,21 +199,51 @@ vi.mock('../../lib/prisma', () => {
   };
   const $transaction = async (fn: any) => {
     const run = async () => {
-      const backup = structuredClone({
-        requests: db.requests,
-        quotes: db.quotes,
-        orders: db.orders,
-        snapshots: db.snapshots,
-        customers: db.customers,
-        audits: db.audits,
+      // Closure Round 2: the backup is a JSON snapshot (the
+      // quote-payment-terms.test.ts pattern), not a
+      // structuredClone — composed quote rows now carry
+      // Prisma.Decimal values (the stored payment-terms
+      // deposit), and structuredClone throws on a Decimal.
+      // Date fields are revived on restore.
+      const backup = JSON.parse(
+        JSON.stringify({
+          requests: db.requests,
+          quotes: db.quotes,
+          orders: db.orders,
+          snapshots: db.snapshots,
+          terms: db.terms,
+          customers: db.customers,
+          audits: db.audits,
+        }),
+      );
+      const reviveRow = (row: any) => ({
+        ...row,
+        ...(row.validUntil !== undefined
+          ? { validUntil: row.validUntil ? new Date(row.validUntil) : row.validUntil }
+          : {}),
+        ...(row.createdAt !== undefined
+          ? { createdAt: row.createdAt ? new Date(row.createdAt) : row.createdAt }
+          : {}),
+        ...(row.updatedAt !== undefined
+          ? { updatedAt: row.updatedAt ? new Date(row.updatedAt) : row.updatedAt }
+          : {}),
+        ...(row.issuedAt !== undefined
+          ? { issuedAt: row.issuedAt ? new Date(row.issuedAt) : row.issuedAt }
+          : {}),
+        ...(row.respondedAt !== undefined
+          ? { respondedAt: row.respondedAt ? new Date(row.respondedAt) : row.respondedAt }
+          : {}),
       });
       try {
         return await fn(tx);
       } catch (error) {
-        db.requests = backup.requests;
-        db.quotes = backup.quotes;
+        db.requests = Object.fromEntries(
+          Object.entries(backup.requests).map(([key, value]) => [key, reviveRow(value)]),
+        );
+        db.quotes = backup.quotes.map(reviveRow);
         db.orders = backup.orders;
         db.snapshots = backup.snapshots;
+        db.terms = backup.terms;
         db.customers = backup.customers;
         db.audits = backup.audits;
         throw error;
@@ -244,6 +287,7 @@ function seed() {
   db.quotes = [];
   db.orders = [];
   db.snapshots = [];
+  db.terms = [];
   db.customers = { 'cust-a': { id: 'cust-a', userId: 'user-a' } };
   db.users = {
     'user-a': { id: 'user-a', email: 'a@example.test', role: 'CUSTOMER' },
@@ -276,6 +320,11 @@ async function quotedRequest(validUntil: Date) {
     ],
     marginRate: 0.4173,
     validUntil,
+    // Closure Round 2 fixture update (setup only, assertions
+    // unchanged): since Stage 4.1 + the Verification Closure a
+    // draft can only issue with valid stored payment terms, so
+    // this pre-terms fixture now composes with terms.
+    paymentTerms: { basis: 'percent_of_total', percent: 50 },
   });
   await issueQuote(ADMIN, created.id, draft.id, new Date('2026-05-01T00:00:00Z'));
   return created.id;
