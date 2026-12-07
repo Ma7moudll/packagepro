@@ -7,6 +7,27 @@ import {
 } from "../../utils/errors";
 import { fileUploadService } from "../../services/file-upload/upload.service";
 import { recordProductionEvent } from "../production-events/production-event.service";
+import { ERROR_REASONS } from "../../utils/error-reasons";
+
+/**
+ * Mission Stage 5C (D5): the CURRENT sample of a run is the head
+ * of its supersession chain — the one row no other row points at
+ * through supersededById. Several rows per run are now normal
+ * (they are the run's sample history); more than one HEAD is a
+ * data-integrity problem, exactly as more than one row used to
+ * be. Legacy rows (written before this stage, supersededById
+ * null, one per run) resolve as their own head.
+ */
+export function currentSampleHead(samples: Array<any>): any | null {
+  const heads = samples.filter(
+    (row) => !samples.some((other) => other.supersededById === row.id),
+  );
+  if (heads.length > 1)
+    throw new ConflictError(
+      "Multiple current sample records require investigation",
+    );
+  return heads[0] ?? null;
+}
 
 export class SampleService {
   /**
@@ -23,10 +44,7 @@ export class SampleService {
       include: { samples: true, purchaseOrder: { include: { order: true } } },
     });
     if (!observed) throw new NotFoundError("Production");
-    const existing = observed.samples;
-    if (existing.length > 1)
-      throw new ConflictError("Multiple sample records require investigation");
-    const previous = existing[0];
+    const previous = currentSampleHead(observed.samples);
     if (actor.role !== "ADMIN") {
       const vendor =
         actor.role === "VENDOR"
@@ -87,11 +105,7 @@ export class SampleService {
         throw new ConflictError(
           "Production vendor differs from purchase order",
         );
-      if (current.samples.length > 1)
-        throw new ConflictError(
-          "Multiple sample records require investigation",
-        );
-      const latest = current.samples[0];
+      const latest = currentSampleHead(current.samples);
       if (
         latest?.id !== previous?.id ||
         latest?.submissionId !== previous?.submissionId ||
@@ -120,16 +134,20 @@ export class SampleService {
       // Captured before the write: the superseded event must
       // name the submission that was replaced, not the new one.
       const previousSubmissionId = latest?.submissionId ?? null;
-      const sample = latest
-        ? await tx.sample.update({ where: { id: latest.id }, data })
-        : await tx.sample.create({ data: { ...data, productionId } });
+      // Stage 5C (D5): the upload NEVER overwrites the prior
+      // row. It creates a new row chained to the head it
+      // replaces; the replaced row keeps its photos, its review
+      // outcome and its audit trail, and stays readable.
+      const sample = await tx.sample.create({
+        data: { ...data, productionId, supersededById: latest?.id ?? null },
+      });
       // D7: sample events, in this transaction. Replacing a
       // prior submission supersedes it (the prior submissionId
-      // is named in the event; the storage model itself is
-      // unchanged in this stage). The upload IS the submission
-      // in this codebase — the row is born `pending`, i.e.
-      // submitted for review — so both events record the one
-      // act, and a refused upload (any throw above) emits none.
+      // and row id are named in the event). The upload IS the
+      // submission in this codebase — the row is born `pending`,
+      // i.e. submitted for review — so both events record the
+      // one act, and a refused upload (any throw above) emits
+      // none.
       const linkage = {
         orderId: current.purchaseOrder.orderId,
         poId: current.poId,
@@ -144,6 +162,7 @@ export class SampleService {
           ...linkage,
           details: {
             supersededSubmissionId: previousSubmissionId,
+            supersededSampleId: latest.id,
             newSubmissionId: data.submissionId,
           },
         });
@@ -243,6 +262,19 @@ export class SampleService {
       if (sample.submissionId !== submissionId)
         throw new ConflictError(
           "Sample submission changed; reload before reviewing",
+        );
+      // Stage 5C (D5): a superseded sample is history. It keeps
+      // the review it already had, but it can no longer be
+      // reviewed as the current submission — approval never
+      // transfers to the newer file, and the newer file never
+      // inherits this row's review.
+      const successor = await tx.sample.findFirst({
+        where: { supersededById: sampleId },
+      });
+      if (successor)
+        throw new ConflictError(
+          "This sample was superseded by a newer submission; review the current submission instead",
+          ERROR_REASONS.SAMPLE_SUPERSEDED,
         );
       if (sample.status === decision) {
         // Same decision retry observes persisted metadata; it must not resume an old run.
