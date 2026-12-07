@@ -64,6 +64,24 @@ enum SampleStatus {
   revision_requested
 }
 
+// Mission Stage 5C (D2): the five quality dispositions. The
+// disposition lives on QualityDecision (one per inspection);
+// PENDING_INSPECTION is the initial value of the decision chain —
+// the derived state of a run whose submitted inspection still
+// awaits a decision — and is never a stored decision outcome.
+enum QualityDisposition {
+  PENDING_INSPECTION
+  PASSED
+  CONDITIONALLY_ACCEPTED
+  REWORK_REQUIRED
+  REJECTED
+}
+
+enum QualityInspectionStatus {
+  DRAFT
+  SUBMITTED
+}
+
 enum ShipmentStatus {
   created
   label_generated
@@ -163,6 +181,20 @@ enum AuditAction {
   SAMPLE_REJECTED
   SAMPLE_SUPERSEDED
   VENDOR_COMMUNICATION_RECORDED
+  // Mission Stage 5C: QA inspection / quality-decision audit
+  // actions. Written ONLY by the QA service (through the
+  // production-event service) inside the same transaction as the
+  // operation they record.
+  QA_INSPECTION_CREATED
+  QA_CHECKLIST_SAVED
+  QA_INSPECTION_SUBMITTED
+  QUALITY_DECISION_CREATED
+  QA_CONDITIONAL_ACCEPTANCE_RECORDED
+  QA_CUSTOMER_APPROVAL_RECORDED
+  QA_APPROVED
+  QA_REJECTED
+  PRODUCTION_COMPLETED
+  ORDER_READY_FOR_SHIPPING
 }
 
 // Catalog / product-catalog enums (Packhelp-style domain)
@@ -206,6 +238,11 @@ model User {
   customer      Customer?
   vendor        Vendor?
   designs       Design[]
+  // Mission Stage 5C: QA authorship / approval relations.
+  qualityInspections     QualityInspection[]       @relation("InspectionInspector")
+  qualityDecisions       QualityDecision[]         @relation("DecisionDecider")
+  qualityApprovalsGiven  QualityCustomerApproval[] @relation("ApprovalCustomer")
+  qualityApprovalsRecord QualityCustomerApproval[] @relation("ApprovalRecorder")
   quoteRequests QuoteRequest[]
   notifications Notification[]
   auditLogs     AuditLog[]
@@ -734,6 +771,10 @@ model Order {
   settlements    Settlement[]
   reviews         Review[]
   supplierRfqs   SupplierRfq[]
+  // Mission Stage 5C: QA records for this order's runs.
+  qualityInspections QualityInspection[]
+  qualityDecisions   QualityDecision[]
+  reworkRecords      ReworkRecord[]
 
   @@map("orders")
   approvalTokens OrderApprovalToken[]
@@ -943,6 +984,10 @@ model PurchaseOrder {
   vendor     Vendor      @relation(fields: [vendorId], references: [id])
   handshake  Handshake?
   production Production?
+  // Mission Stage 5C: QA records for this PO's run.
+  qualityInspections QualityInspection[]
+  qualityDecisions   QualityDecision[]
+  reworkRecords      ReworkRecord[]
 
   @@map("purchase_orders")
 }
@@ -987,6 +1032,10 @@ model Production {
   purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
   vendor        Vendor        @relation(fields: [vendorId], references: [id])
   samples       Sample[]
+  // Mission Stage 5C: QA records for this run.
+  inspections   QualityInspection[]
+  decisions     QualityDecision[]
+  reworkRecords ReworkRecord[]
 
   @@map("productions")
 }
@@ -1004,10 +1053,163 @@ model Sample {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
+  // Mission Stage 5C (D5): sample history is a chain, not an
+  // overwrite. A new upload creates a NEW row whose
+  // supersededById points at the row it replaces; the replaced
+  // row stays readable and auditable, keeps its own review
+  // outcome, and can no longer be reviewed as the current
+  // submission. Legacy rows (written before this stage) have a
+  // null supersededById and keep their meaning.
+  supersededById String?
+  supersededBy   Sample?  @relation("SampleChain", fields: [supersededById], references: [id], onDelete: SetNull)
+  successors     Sample[] @relation("SampleChain")
+
   // Relations
   production Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
 
+  @@index([productionId])
+  @@index([supersededById])
   @@map("samples")
+}
+
+// Mission Stage 5C: one durable record per QA inspection of a
+// production run. The checklist definition is snapshotted onto
+// the record (checklistDefinition + checklistVersion) so the
+// history is self-contained; per-item results live in `items`
+// ({key, result, note, evidenceRef, recordedById, recordedAt}).
+// Inspections are append-only history: a new inspection never
+// overwrites a prior one, and a follow-up inspection links back
+// through previousInspectionId.
+model QualityInspection {
+  id                   String                  @id @default(cuid())
+  productionId         String
+  poId                 String
+  orderId              String
+  inspectorId          String
+  status               QualityInspectionStatus @default(DRAFT)
+  checklistVersion     String
+  checklistDefinition  Json
+  items                Json
+  notes                String?                 @db.Text
+  evidenceRefs         String[]
+  previousInspectionId String?
+  submittedAt          DateTime?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  production         Production          @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  purchaseOrder      PurchaseOrder       @relation(fields: [poId], references: [id], onDelete: Cascade)
+  order              Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  inspector          User                @relation("InspectionInspector", fields: [inspectorId], references: [id])
+  previousInspection QualityInspection?  @relation("InspectionChain", fields: [previousInspectionId], references: [id], onDelete: SetNull)
+  nextInspections    QualityInspection[] @relation("InspectionChain")
+  decision           QualityDecision?
+  customerApprovals  QualityCustomerApproval[]
+  reworkAsReinspection ReworkRecord[]    @relation("ReworkReinspection")
+
+  @@index([productionId, createdAt])
+  @@index([poId])
+  @@index([orderId])
+  @@map("quality_inspections")
+}
+
+// Mission Stage 5C (D2): the quality disposition for ONE
+// inspection. A decision is final at creation: it is never edited
+// in place — a correction is a new inspection + a new decision.
+// REJECTED never auto-converts; a resubmission starts a fresh
+// inspection chain link instead.
+model QualityDecision {
+  id            String             @id @default(cuid())
+  inspectionId  String             @unique
+  productionId  String
+  poId          String
+  orderId       String
+  disposition   QualityDisposition
+  decidedById   String
+  decidedByRole String
+  reason        String?            @db.Text
+  // [{id, text, affectsDeliveredProduct}] — frozen at decision
+  // creation; a customer approval binds to one condition's exact
+  // text hash on THIS decision, so an edited condition (which can
+  // only exist on a later decision) never matches an old approval.
+  conditions    Json?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  inspection       QualityInspection       @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  production       Production              @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  purchaseOrder    PurchaseOrder           @relation(fields: [poId], references: [id], onDelete: Cascade)
+  order            Order                   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  decidedBy        User                    @relation("DecisionDecider", fields: [decidedById], references: [id])
+  customerApprovals QualityCustomerApproval[]
+  reworkRecord     ReworkRecord?
+
+  @@index([productionId, createdAt])
+  @@index([orderId])
+  @@map("quality_decisions")
+}
+
+// Mission Stage 5C (D3): a recorded, traceable customer approval
+// of ONE product-affecting condition on ONE conditional-acceptance
+// decision. The approval binds the inspection, the decision, the
+// condition id, and the sha256 of the condition's exact text at
+// approval time. Recorded either by the order's own customer
+// (channel 'portal') or by an admin relaying an off-system
+// approval (channel admin_recorded_*), which REQUIRES an
+// evidence reference — a bare note is not an approval.
+model QualityCustomerApproval {
+  id                String   @id @default(cuid())
+  decisionId        String
+  inspectionId      String
+  conditionId       String
+  conditionTextHash String
+  customerUserId    String
+  recordedById      String
+  channel           String
+  evidenceRef       String?
+  createdAt         DateTime @default(now())
+
+  decision   QualityDecision   @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  inspection QualityInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  customer   User              @relation("ApprovalCustomer", fields: [customerUserId], references: [id])
+  recordedBy User              @relation("ApprovalRecorder", fields: [recordedById], references: [id])
+
+  @@unique([decisionId, conditionId])
+  @@index([inspectionId])
+  @@map("quality_customer_approvals")
+}
+
+// Mission Stage 5C (D9): rework METRICS only — the record that a
+// REWORK_REQUIRED decision opened. It carries no money: no vendor
+// deduction, no PO cost change, no settlement effect lives here.
+// Rate inputs stay separate by construction: rework CYCLES are
+// counted as rows of this table; affected UNITS are the sum of
+// affectedQuantity over rows where it is known (a null quantity
+// is a cycle with unknown unit impact, never a zero).
+model ReworkRecord {
+  id               String    @id @default(cuid())
+  decisionId       String    @unique
+  productionId     String
+  poId             String
+  orderId          String
+  reason           String    @db.Text
+  affectedQuantity Int?
+  affectedScope    String?   @db.Text
+  decidedAt        DateTime
+  reinspectionId   String?
+  reinspectedAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  decision      QualityDecision    @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  production    Production         @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder      @relation(fields: [poId], references: [id], onDelete: Cascade)
+  order         Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reinspection  QualityInspection? @relation("ReworkReinspection", fields: [reinspectionId], references: [id], onDelete: SetNull)
+
+  @@index([productionId, createdAt])
+  @@index([orderId])
+  @@map("rework_records")
 }
 
 model Shipment {
