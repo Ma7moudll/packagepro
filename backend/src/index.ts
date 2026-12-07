@@ -184,6 +184,7 @@ async function registerRoutes() {
   const { productionRoutes } = await import('./modules/production/production.routes');
   const { consolidationRoutes } = await import('./modules/consolidation/consolidation.routes');
   const { sampleRoutes } = await import('./modules/samples/sample.routes');
+  const { productionEventRoutes } = await import('./modules/production-events/production-event.routes');
   const { shipmentRoutes } = await import('./modules/shipments/shipment.routes');
   const { reviewRoutes } = await import('./modules/reviews/review.routes');
   const { settlementRoutes } = await import('./modules/settlements/settlement.routes');
@@ -215,6 +216,7 @@ async function registerRoutes() {
   await server.register(productionRoutes, { prefix: '/api' });
   await server.register(consolidationRoutes, { prefix: '/api' });
   await server.register(sampleRoutes, { prefix: '/api' });
+  await server.register(productionEventRoutes, { prefix: '/api' });
   await server.register(shipmentRoutes, { prefix: '/api' });
   await server.register(reviewRoutes, { prefix: '/api' });
   await server.register(settlementRoutes, { prefix: '/api' });

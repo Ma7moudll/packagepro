@@ -8,15 +8,175 @@ import {
 import { notificationHub } from "../notifications/notification-hub";
 import { logger } from "../../utils/logger";
 import { notificationService } from "../notifications/notifications.service";
+import { approvalContentHash } from "../orders/approval-snapshot";
+import { approvalService } from "../orders/approval.service";
+import { ERROR_REASONS } from "../../utils/error-reasons";
+import { recordProductionEvent } from "../production-events/production-event.service";
 
 const context = {
   purchaseOrder: { include: { order: true } },
   vendor: true,
 } as const;
 
+/**
+ * Mission Stage 5B (D6) — specification-snapshot integrity at
+ * production start.
+ *
+ * The specification snapshot of record is the order's
+ * ApprovalRequest (the same one PO creation binds to): its
+ * contentHash covers the design's authored content
+ * (designData/productId/variantId/sku/designConfig), its
+ * designSnapshot freezes those fields, and its print/dieline
+ * snapshot URLs point at frozen file copies whose sha256 are
+ * recorded on the request. The PO carries the binding
+ * (printFileUrl / dielineFileUrl copied from the approval) and
+ * the Stage-4 costSpec (the frozen per-item record evaluated at
+ * creation). There is no second snapshot system.
+ *
+ * Byte verification runs BEFORE the start transaction, exactly
+ * as PO creation does it (approvalService.verifyBytes fetches
+ * stored files; holding the order/PO row locks across storage
+ * I/O would serialise starts on network latency). Everything
+ * that can be re-checked from stored rows — approval status and
+ * identity, the design content hash, the PO's file binding, the
+ * order lines against the frozen records — is then re-verified
+ * INSIDE the locked transaction below, so a design or approval
+ * changed between the byte check and the lock is still refused.
+ */
+async function verifyApprovedSnapshotBytes(orderId: string): Promise<void> {
+  const approval = await prisma.approvalRequest.findFirst({
+    where: { orderId },
+    orderBy: { createdAt: "desc" },
+  });
+  // A missing or unapproved snapshot is refused precisely by the
+  // in-transaction check; bytes are only meaningful for the
+  // approval that would bind.
+  if (!approval || approval.status !== "approved") return;
+  try {
+    await approvalService.verifyBytes(approval);
+  } catch (error) {
+    if (error instanceof ConflictError) {
+      throw new ConflictError(
+        error.message,
+        ERROR_REASONS.SPEC_SNAPSHOT_MISMATCH,
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * The in-transaction D6 gate. Reads stored truth only — nothing
+ * from the caller's request is consulted. Returns the binding it
+ * verified so the start event can name it.
+ */
+async function assertSpecSnapshotForStart(
+  tx: any,
+  po: any,
+): Promise<{ approvalId: string; contentHash: string }> {
+  const mismatch = (message: string) =>
+    new ConflictError(message, ERROR_REASONS.SPEC_SNAPSHOT_MISMATCH);
+  const approval = await tx.approvalRequest.findFirst({
+    where: { orderId: po.orderId },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!approval || approval.status !== "approved") {
+    throw new ConflictError(
+      "Production cannot start: no approved specification snapshot is bound to this purchase order; legacy purchase orders require explicit admin review",
+      ERROR_REASONS.SPEC_SNAPSHOT_MISSING,
+    );
+  }
+  const order = await tx.order.findUniqueOrThrow({
+    where: { id: po.orderId },
+    include: { items: true, design: true },
+  });
+  if (!order.design || order.design.id !== approval.designId) {
+    throw mismatch(
+      "Production cannot start: the order's design no longer matches the approved specification snapshot",
+    );
+  }
+  if (approvalContentHash(order.design) !== approval.contentHash) {
+    throw mismatch(
+      "Production cannot start: the design changed after approval (content hash mismatch)",
+    );
+  }
+  if (
+    po.printFileUrl !== approval.printSnapshotUrl ||
+    (po.dielineFileUrl ?? null) !== (approval.dielineSnapshotUrl ?? null)
+  ) {
+    throw mismatch(
+      "Production cannot start: the purchase order's manufacturing files no longer match the approved snapshot",
+    );
+  }
+  const snapshot = (approval.designSnapshot ?? {}) as Record<string, any>;
+  for (const item of order.items) {
+    if (item.designId && item.designId !== approval.designId) {
+      throw mismatch(
+        "Production cannot start: an order line references a design other than the approved one",
+      );
+    }
+    if (item.designId === approval.designId) {
+      if (
+        item.productId &&
+        snapshot.productId &&
+        item.productId !== snapshot.productId
+      ) {
+        throw mismatch(
+          "Production cannot start: an order line's product no longer matches the approved snapshot",
+        );
+      }
+      if (item.sku && snapshot.sku && item.sku !== snapshot.sku) {
+        throw mismatch(
+          "Production cannot start: an order line's SKU no longer matches the approved snapshot",
+        );
+      }
+      if (
+        item.variantId &&
+        snapshot.variantId &&
+        item.variantId !== snapshot.variantId
+      ) {
+        throw mismatch(
+          "Production cannot start: an order line's variant no longer matches the approved snapshot",
+        );
+      }
+    }
+  }
+  // The Stage-4 costSpec is the PO's frozen per-item record
+  // (product / material / quantity as evaluated at creation).
+  // Order lines mutated after creation diverge from it.
+  const specItems = (po.costSpec as any)?.items;
+  if (Array.isArray(specItems) && specItems.length > 0) {
+    const key = (productId: any, material: any, quantity: any) =>
+      `${productId ?? ""}|${material ?? ""}|${quantity}`;
+    const groupItems = order.items.filter(
+      (item: any) => po.productType == null || item.productType === po.productType,
+    );
+    const frozen = specItems
+      .map((entry: any) => key(entry.productId, entry.materialCode, entry.quantity))
+      .sort();
+    const current = groupItems
+      .map((item: any) => key(item.productId, item.material, item.quantity))
+      .sort();
+    if (JSON.stringify(frozen) !== JSON.stringify(current)) {
+      throw mismatch(
+        "Production cannot start: order lines changed after the purchase order was created (divergence from the frozen per-item record)",
+      );
+    }
+  }
+  return { approvalId: approval.id, contentHash: approval.contentHash };
+}
+
 export class ProductionService {
   /** A retry observes the existing run; it never restarts or erases its progress. */
   async startProduction(poId: string, actor: { userId: string; role: string }) {
+    // D6: verify the approved snapshot's file bytes before the
+    // locked transaction (see verifyApprovedSnapshotBytes). A
+    // missing PO keeps the transaction's own NotFound behaviour.
+    const pre = await prisma.purchaseOrder.findUnique({
+      where: { id: poId },
+      select: { orderId: true },
+    });
+    if (pre) await verifyApprovedSnapshotBytes(pre.orderId);
     const result = await prisma.$transaction(async (tx) => {
       const lookup = await tx.purchaseOrder.findUnique({
         where: { id: poId },
@@ -63,6 +223,13 @@ export class ProductionService {
         );
       if (!["vendor_confirmed", "in_production"].includes(po.order.status))
         throw new ConflictError("Order is not eligible to start production");
+      // D6: a start transition (a fresh run, or a not_started row
+      // being started) re-verifies the approved specification
+      // snapshot against stored truth inside this locked
+      // transaction. The idempotent return above (an already
+      // started run) deliberately skips it: a retry observes the
+      // run, it does not re-litigate its start.
+      const binding = await assertSpecSnapshotForStart(tx, po);
       const production = existing
         ? await tx.production.update({
             where: { id: existing.id },
@@ -83,6 +250,22 @@ export class ProductionService {
             },
             include: context,
           });
+      // D7: the start event is written in this transaction, only
+      // on the start transition itself — the idempotent return
+      // above never reaches here, so a retry emits no second
+      // PRODUCTION_STARTED.
+      await recordProductionEvent(tx, {
+        actor,
+        action: "PRODUCTION_STARTED",
+        orderId: po.orderId,
+        poId,
+        productionId: production.id,
+        vendorId: po.vendorId,
+        details: {
+          approvalId: binding.approvalId,
+          contentHash: binding.contentHash,
+        },
+      });
       if (po.order.status === "vendor_confirmed")
         await tx.order.update({
           where: { id: po.orderId },
@@ -230,6 +413,40 @@ export class ProductionService {
             : {}),
         },
       });
+      // D7: progress / status events, in this transaction. The
+      // completing transition is recorded as the status change it
+      // is (in_progress -> quality_review); a plain progress
+      // write is a progress event. A refused write above emits
+      // neither.
+      if (completing) {
+        await recordProductionEvent(tx, {
+          actor,
+          action: "PRODUCTION_STATUS_CHANGED",
+          orderId: production.purchaseOrder.orderId,
+          poId: production.poId,
+          productionId,
+          vendorId: production.vendorId,
+          details: {
+            fromStatus: production.status,
+            toStatus: "quality_review",
+            via: explicitCompletion ? "complete_production" : "progress_100",
+          },
+        });
+      } else {
+        await recordProductionEvent(tx, {
+          actor,
+          action: "PRODUCTION_PROGRESS_UPDATED",
+          orderId: production.purchaseOrder.orderId,
+          poId: production.poId,
+          productionId,
+          vendorId: production.vendorId,
+          details: {
+            fromPercent: production.progressPercent,
+            toPercent: progressPercent,
+            notesUpdated: notes !== undefined,
+          },
+        });
+      }
       // Preserve the existing single-run parent effect here, NOT a multi-PO projection.
       // Aggregate completion/QA/fulfillment policy remains explicitly unresolved.
       if (completing)

@@ -75,6 +75,7 @@ export class SampleController {
       sampleId,
       user.userId,
       body.submissionId,
+      { userId: user.userId, role: user.role },
     );
 
     return reply.send({
@@ -93,6 +94,7 @@ export class SampleController {
       user.userId,
       body.revisionNotes,
       body.submissionId,
+      { userId: user.userId, role: user.role },
     );
 
     return reply.send({

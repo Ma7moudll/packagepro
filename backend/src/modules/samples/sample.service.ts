@@ -6,6 +6,7 @@ import {
   AuthorizationError,
 } from "../../utils/errors";
 import { fileUploadService } from "../../services/file-upload/upload.service";
+import { recordProductionEvent } from "../production-events/production-event.service";
 
 export class SampleService {
   /**
@@ -119,6 +120,46 @@ export class SampleService {
       const sample = latest
         ? await tx.sample.update({ where: { id: latest.id }, data })
         : await tx.sample.create({ data: { ...data, productionId } });
+      // D7: sample events, in this transaction. Replacing a
+      // prior submission supersedes it (the prior submissionId
+      // is named in the event; the storage model itself is
+      // unchanged in this stage). The upload IS the submission
+      // in this codebase — the row is born `pending`, i.e.
+      // submitted for review — so both events record the one
+      // act, and a refused upload (any throw above) emits none.
+      const linkage = {
+        orderId: current.purchaseOrder.orderId,
+        poId: current.poId,
+        productionId,
+        sampleId: sample.id,
+        vendorId: current.vendorId,
+      };
+      if (latest) {
+        await recordProductionEvent(tx, {
+          actor,
+          action: "SAMPLE_SUPERSEDED",
+          ...linkage,
+          details: {
+            supersededSubmissionId: latest.submissionId,
+            newSubmissionId: data.submissionId,
+          },
+        });
+      }
+      await recordProductionEvent(tx, {
+        actor,
+        action: "SAMPLE_UPLOADED",
+        ...linkage,
+        details: {
+          submissionId: data.submissionId,
+          photoCount: uploads.length,
+        },
+      });
+      await recordProductionEvent(tx, {
+        actor,
+        action: "SAMPLE_SUBMITTED",
+        ...linkage,
+        details: { submissionId: data.submissionId },
+      });
       if (current.status === "in_progress")
         await tx.production.update({
           where: { id: productionId },
@@ -135,8 +176,9 @@ export class SampleService {
     sampleId: string,
     reviewedBy: string,
     submissionId: string,
+    actor?: { userId: string; role: string },
   ): Promise<any> {
-    return this.reviewSample(sampleId, reviewedBy, "approved", submissionId);
+    return this.reviewSample(sampleId, reviewedBy, "approved", submissionId, undefined, actor);
   }
 
   async rejectSample(
@@ -144,6 +186,7 @@ export class SampleService {
     reviewedBy: string,
     revisionNotes: string,
     submissionId: string,
+    actor?: { userId: string; role: string },
   ): Promise<any> {
     return this.reviewSample(
       sampleId,
@@ -151,6 +194,7 @@ export class SampleService {
       "rejected",
       submissionId,
       revisionNotes,
+      actor,
     );
   }
 
@@ -160,7 +204,13 @@ export class SampleService {
     decision: "approved" | "rejected",
     submissionId: string,
     revisionNotes?: string,
+    actor?: { userId: string; role: string },
   ) {
+    // The only HTTP route to a review is ADMIN-gated; a direct
+    // internal caller that omits the actor is recorded under the
+    // reviewer id it supplied, with the ADMIN role the route
+    // enforces.
+    const eventActor = actor ?? { userId: reviewedBy, role: "ADMIN" };
     return prisma.$transaction(async (tx) => {
       const lookup = await tx.sample.findUnique({
         where: { id: sampleId },
@@ -215,11 +265,47 @@ export class SampleService {
           ...(decision === "rejected" ? { revisionNotes } : {}),
         },
       });
-      if (decision === "approved")
+      // D7: the review event, in this transaction, only on the
+      // actual transition — the same-decision retry above
+      // returns before this point and emits nothing. The
+      // revision notes text itself is not copied into metadata
+      // (summaries only); its presence is recorded.
+      const linkage = {
+        orderId: sample.production.purchaseOrder.orderId,
+        poId: sample.production.poId,
+        productionId: sample.productionId,
+        sampleId,
+        vendorId: sample.production.vendorId,
+      };
+      await recordProductionEvent(tx, {
+        actor: eventActor,
+        action: decision === "approved" ? "SAMPLE_APPROVED" : "SAMPLE_REJECTED",
+        ...linkage,
+        details: {
+          submissionId,
+          ...(decision === "rejected"
+            ? { hasRevisionNotes: Boolean(revisionNotes?.trim()) }
+            : {}),
+        },
+      });
+      if (decision === "approved") {
         await tx.production.update({
           where: { id: sample.productionId },
           data: { status: "in_progress" },
         });
+        if (sample.production.status === "sample_production") {
+          await recordProductionEvent(tx, {
+            actor: eventActor,
+            action: "PRODUCTION_STATUS_CHANGED",
+            ...linkage,
+            details: {
+              fromStatus: "sample_production",
+              toStatus: "in_progress",
+              via: "sample_approved",
+            },
+          });
+        }
+      }
       return updated;
     });
   }
