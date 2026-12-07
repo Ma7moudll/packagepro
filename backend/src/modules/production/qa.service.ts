@@ -337,6 +337,7 @@ export class QAService {
       if (missing.length > 0) {
         throw new ValidationError(
           `QA checklist is incomplete: no recorded result for ${missing.join(", ")}`,
+          undefined,
           ERROR_REASONS.QA_INSPECTION_INCOMPLETE,
         );
       }
@@ -524,6 +525,8 @@ export class QAService {
             affectedQuantity,
             affectedScope: input.rework?.affectedScope ?? null,
             decidedAt: new Date(),
+            reinspectionId: null,
+            reinspectedAt: null,
           },
         });
       }
