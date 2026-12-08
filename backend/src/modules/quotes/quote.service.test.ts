@@ -152,6 +152,28 @@ vi.mock('../../lib/prisma', () => {
     },
     design: {
       findUnique: vi.fn(async ({ where }: any) => db.designs[where.id] ?? null),
+      // Phase A fixture completion (setup only, assertions
+      // unchanged): the accept path now claims the request's
+      // design via tx.design.updateMany. The delegate emulates
+      // the real conditional-write semantics, applying the
+      // schema defaults to the sparse fixture rows
+      // (lifecycleStatus DRAFT, orderId null when absent).
+      updateMany: vi.fn(async ({ where, data }: any) => {
+        const matches = (row: any, clause: any): boolean =>
+          Object.entries(clause).every(([key, value]) => {
+            if (key === 'OR') return (value as any[]).some((sub) => matches(row, sub));
+            const actual =
+              row[key] === undefined ? (key === 'lifecycleStatus' ? 'DRAFT' : null) : row[key];
+            return actual === value;
+          });
+        let count = 0;
+        for (const row of Object.values(db.designs)) {
+          if (!matches(row, where)) continue;
+          Object.assign(row, data);
+          count += 1;
+        }
+        return { count };
+      }),
     },
     auditLog: {
       create: vi.fn(async ({ data }: any) => {

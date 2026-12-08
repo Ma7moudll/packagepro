@@ -13,8 +13,8 @@ const src = readFileSync(new URL("../../backend/src/utils/error-reasons.ts", imp
 const block = src.slice(src.indexOf("ERROR_REASONS"), src.indexOf("ERROR_REASON_STATUS") > 0 ? src.indexOf("ERROR_REASON_STATUS") : undefined)
 const backendReasons = [...block.matchAll(/^\s+([A-Z][A-Z0-9_]+):\s*'\1'/gm)].map((m) => m[1]).sort()
 
-test("the backend registry is parsed (47 reasons)", () => {
-  assert.equal(backendReasons.length, 47)
+test("the backend registry is parsed (48 reasons)", () => {
+  assert.equal(backendReasons.length, 48)
 })
 
 test("every backend reason has a frontend row, and every row is a backend reason", () => {

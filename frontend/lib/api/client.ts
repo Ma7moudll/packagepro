@@ -126,6 +126,7 @@ export const REASON_ERROR_MESSAGES: Record<string, { en: string; ar: string }> =
   REWORK_QUANTITY_INVALID: { en: "A rework quantity is not valid: quantities can't be negative, can't exceed what was produced, and reworking more than required needs a recorded justification.", ar: "كمية إعادة عمل غير صالحة: الكميات لا يمكن أن تكون سالبة ولا تتجاوز المنتج، وإعادة عمل أكثر من المطلوب تحتاج مبررًا مسجلًا." },
   REWORK_REINSPECTION_REQUIRED: { en: "This rework can't be closed yet: a re-inspection and a new quality decision are required first.", ar: "لا يمكن إغلاق إعادة العمل هذه بعد: يلزم إعادة فحص وقرار جودة جديد أولًا." },
   QA_REWORK_OPEN: { en: "Production can't complete while a rework cycle is still open for this run.", ar: "لا يمكن إكمال الإنتاج بينما دورة إعادة عمل ما زالت مفتوحة لهذه التشغيلة." },
+  DESIGN_CLAIM_CONFLICT: { en: "The design linked to this quote can't be claimed for a new order — it may already belong to another order, no longer be a draft, or no longer be held by you.", ar: "لا يمكن ربط التصميم المرتبط بعرض السعر هذا بطلب جديد — فقد يكون مرتبطًا بطلب آخر، أو لم يعد مسودة، أو لم يعد بحوزتك." },
   PRODUCT_UNAVAILABLE: { en: "This product is not available.", ar: "هذا المنتج غير متاح." },
   PRODUCT_NOT_FOUND: { en: "This product is not available.", ar: "هذا المنتج غير متاح." },
   OPTION_REQUIRED: { en: "A required option is missing for this product. Choose all required options and try again.", ar: "هناك خيار مطلوب ناقص لهذا المنتج. اختر كل الخيارات المطلوبة وحاول مرة أخرى." },

@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
-import { NotFoundError, ValidationError } from '../../utils/errors';
+import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
 import { ERROR_REASONS } from '../../utils/error-reasons';
 import { AuditAction } from '../../types';
 
@@ -1275,6 +1275,64 @@ export async function respondToQuote(
       },
     });
     const created = order as unknown as { id: string; orderNumber: string };
+    // Phase A (X1 — DEC-3 Option 1): claim the request's design
+    // for the new order, inside this same transaction. The
+    // request resolves its design by designId when it names a
+    // saved design, and by its unique sessionId when it is
+    // session-only — a customer is never required to save a
+    // final design before a quote can be issued, and issuance
+    // never requires one. The guard set is checkout's claim
+    // pattern (OrderService.createOrder's design link),
+    // re-checked here atomically: the design must still be
+    // unclaimed (orderId null), still in DRAFT lifecycle, and
+    // held by the accepting customer. Held means the same
+    // thing request creation judged: ownerId is the
+    // authenticated user (identity comes from the auth
+    // context, never the body), or — for a holderless design —
+    // held through the session reference (on the session path
+    // the design is resolved BY that sessionId; on the
+    // designId path the request's sessionId must match the
+    // design's). The conditional updateMany is a single
+    // atomic write: if any guard fails it updates 0 rows and
+    // the whole acceptance rolls back — no partial order, no
+    // accepted quote, no claim — and a concurrent acceptance
+    // of another request naming the same design cannot also
+    // claim it (the loser sees count 0 here; Design.orderId
+    // is unique besides). The claim is a link write only:
+    // orderId is not an input to the approval content hash,
+    // so claiming can never invalidate a snapshot. A request
+    // carrying neither a designId nor a sessionId claims
+    // nothing — the pre-Phase-A behaviour for design-less
+    // requests is unchanged.
+    const claimDesignId = fresh.row.designId ?? null;
+    const claimSessionId = fresh.row.sessionId ?? null;
+    if (claimDesignId !== null || claimSessionId !== null) {
+      const heldBy: Record<string, unknown>[] = [{ ownerId: userId }];
+      if (claimDesignId !== null) {
+        if (claimSessionId !== null) {
+          heldBy.push({ ownerId: null, sessionId: claimSessionId });
+        }
+      } else {
+        heldBy.push({ ownerId: null });
+      }
+      const claimed = await tx.design.updateMany({
+        where: {
+          ...(claimDesignId !== null
+            ? { id: claimDesignId }
+            : { sessionId: claimSessionId }),
+          orderId: null,
+          lifecycleStatus: 'DRAFT',
+          OR: heldBy,
+        },
+        data: { orderId: created.id },
+      });
+      if (claimed.count !== 1) {
+        throw new ConflictError(
+          'DESIGN_CLAIM_CONFLICT: the design linked to this quote cannot be claimed for a new order — it may already belong to another order, no longer be a draft, or no longer be held by you; the acceptance has not been recorded',
+          ERROR_REASONS.DESIGN_CLAIM_CONFLICT,
+        );
+      }
+    }
     await tx.orderQuoteSnapshot.create({
       data: { orderId: created.id, quoteId: issued.id, snapshot: snapshot as any },
     });
