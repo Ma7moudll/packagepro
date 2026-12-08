@@ -1,7 +1,6 @@
 import { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireRoles } from "../../middleware/rbac.middleware";
-import { handleControllerError } from "../../utils/controller-error";
+import { requireRoles } from "../../middleware/rbac";
 import { reworkService } from "./rework.service";
 import { computeReworkMetrics } from "./rework-metrics.service";
 
@@ -24,6 +23,14 @@ import { computeReworkMetrics } from "./rework-metrics.service";
  * through a re-inspection decision (qa.controller's decision
  * route), and there is no delete route at all — history is
  * append-only.
+ *
+ * Phase 4.1.1: errors propagate to the global httpErrorHandler,
+ * exactly as in the sibling controllers (qa.controller,
+ * production-event.controller) — the previous revision imported
+ * a per-controller error helper from a module that does not
+ * exist, which prevented the backend from booting at all, and
+ * called requireRoles without await, handing the services a
+ * pending Promise instead of the resolved user.
  */
 
 const completeSchema = z.object({
@@ -39,86 +46,48 @@ const reassignSchema = z.object({
 
 export const reworkController = {
   async startRework(request: FastifyRequest, reply: FastifyReply) {
-    try {
-      const user = requireRoles(request, reply, "VENDOR", "ADMIN");
-      if (!user) return;
-      const { reworkId } = request.params as { reworkId: string };
-      const record = await reworkService.startRework(reworkId, user);
-      return reply.send({ success: true, data: record });
-    } catch (error) {
-      return handleControllerError(error, request, reply);
-    }
+    const user = await requireRoles(request, reply, "VENDOR", "ADMIN");
+    const { reworkId } = request.params as { reworkId: string };
+    const record = await reworkService.startRework(reworkId, user);
+    return reply.send({ success: true, data: record });
   },
 
   async completeRework(request: FastifyRequest, reply: FastifyReply) {
-    try {
-      const user = requireRoles(request, reply, "VENDOR", "ADMIN");
-      if (!user) return;
-      const { reworkId } = request.params as { reworkId: string };
-      const input = completeSchema.parse(request.body ?? {});
-      const record = await reworkService.completeRework(
-        reworkId,
-        input,
-        user,
-      );
-      return reply.send({ success: true, data: record });
-    } catch (error) {
-      return handleControllerError(error, request, reply);
-    }
+    const user = await requireRoles(request, reply, "VENDOR", "ADMIN");
+    const { reworkId } = request.params as { reworkId: string };
+    const input = completeSchema.parse(request.body ?? {});
+    const record = await reworkService.completeRework(reworkId, input, user);
+    return reply.send({ success: true, data: record });
   },
 
   async reassignRework(request: FastifyRequest, reply: FastifyReply) {
-    try {
-      const user = requireRoles(request, reply, "ADMIN");
-      if (!user) return;
-      const { reworkId } = request.params as { reworkId: string };
-      const input = reassignSchema.parse(request.body ?? {});
-      const record = await reworkService.reassignRework(
-        reworkId,
-        input,
-        user,
-      );
-      return reply.send({ success: true, data: record });
-    } catch (error) {
-      return handleControllerError(error, request, reply);
-    }
+    const user = await requireRoles(request, reply, "ADMIN");
+    const { reworkId } = request.params as { reworkId: string };
+    const input = reassignSchema.parse(request.body ?? {});
+    const record = await reworkService.reassignRework(reworkId, input, user);
+    return reply.send({ success: true, data: record });
   },
 
   async getRework(request: FastifyRequest, reply: FastifyReply) {
-    try {
-      const user = requireRoles(request, reply, "VENDOR", "ADMIN");
-      if (!user) return;
-      const { reworkId } = request.params as { reworkId: string };
-      const record = await reworkService.getRework(reworkId, user);
-      return reply.send({ success: true, data: record });
-    } catch (error) {
-      return handleControllerError(error, request, reply);
-    }
+    const user = await requireRoles(request, reply, "VENDOR", "ADMIN");
+    const { reworkId } = request.params as { reworkId: string };
+    const record = await reworkService.getRework(reworkId, user);
+    return reply.send({ success: true, data: record });
   },
 
   async listForProduction(request: FastifyRequest, reply: FastifyReply) {
-    try {
-      const user = requireRoles(request, reply, "VENDOR", "ADMIN");
-      if (!user) return;
-      const { id } = request.params as { id: string };
-      const records = await reworkService.listForProduction(id, user);
-      return reply.send({ success: true, data: records });
-    } catch (error) {
-      return handleControllerError(error, request, reply);
-    }
+    const user = await requireRoles(request, reply, "VENDOR", "ADMIN");
+    const { id } = request.params as { id: string };
+    const records = await reworkService.listForProduction(id, user);
+    return reply.send({ success: true, data: records });
   },
 
   async getMetrics(request: FastifyRequest, reply: FastifyReply) {
-    try {
-      const user = requireRoles(request, reply, "ADMIN");
-      if (!user) return;
-      const query = request.query as { vendorId?: string };
-      const metrics = await computeReworkMetrics(undefined, {
-        vendorId: query.vendorId,
-      });
-      return reply.send({ success: true, data: metrics });
-    } catch (error) {
-      return handleControllerError(error, request, reply);
-    }
+    await requireRoles(request, reply, "ADMIN");
+    const query = request.query as { vendorId?: string };
+    const metrics = await computeReworkMetrics(undefined, {
+      vendorId: query.vendorId,
+    });
+    return reply.send({ success: true, data: metrics });
   },
 };
