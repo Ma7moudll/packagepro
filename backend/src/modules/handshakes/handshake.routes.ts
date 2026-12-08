@@ -3,7 +3,7 @@ import { handshakeService } from './handshake.service';
 import { projectHandshakeForVendor } from '../vendors/vendor-view';
 import { requireRoles, requireVendorProfile } from '../../middleware/rbac';
 import { prisma } from '../../lib/prisma';
-import { AuthorizationError } from '../../utils/errors';
+import { AuthorizationError, ValidationError } from '../../utils/errors';
 import { z } from 'zod';
 
 /**
@@ -114,9 +114,26 @@ export const handshakeRoutes: FastifyPluginAsync = async (fastify) => {
 
     // Mission Stage 4: a rejection reason is required — it is
     // recorded on the purchase order itself.
-    const body = z.object({
-      reason: z.string().min(1).max(1000),
-    }).parse(request.body);
+    // Phase 4.1.1: convert a zod failure at this parse site to
+    // the ValidationError the service layer raises for the same
+    // condition (the house pattern, cf. modules/public/
+    // form-submission.ts). A raw ZodError carries no statusCode,
+    // so the global handler mapped a missing reason to 500
+    // instead of 400.
+    let body: { reason: string };
+    try {
+      body = z.object({
+        reason: z.string().min(1).max(1000),
+      }).parse(request.body);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        throw new ValidationError(
+          error.issues[0]?.message ?? 'A rejection reason is required',
+          error.issues,
+        );
+      }
+      throw error;
+    }
 
     const handshake = await handshakeService.rejectHandshake(handshakeId, body.reason, user.userId);
 
