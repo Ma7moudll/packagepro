@@ -7,7 +7,7 @@ import { OrderStatus } from '../../types';
 import {prisma} from '../../lib/prisma';
 import {parseCustomerOrderQuery} from './customer-order-query';
 
-const createOrderSchema = z.object({
+export const createOrderSchema = z.object({
   items: z.array(
     z.object({
       productType: z.enum(['box', 'bag', 'label']),
@@ -21,6 +21,26 @@ const createOrderSchema = z.object({
       materialCode: z.string().optional(),
       color: z.string().optional(),
       finish: z.string().optional(),
+      // Phase A (F1): the catalogue/design identity fields
+      // CreateOrderData has always accepted and the cart +
+      // checkout paths have always retained (cart's
+      // addItemSchema carries the same set). Until now this
+      // schema silently stripped them, so a directly posted
+      // order lost its product/design identity before
+      // persistence and fell to heuristic pricing. Only
+      // identity/specification fields are admitted — never
+      // prices, supplier cost, margins, approvals, or any
+      // client-chosen order/design-holder field; Zod's strip
+      // posture keeps removing everything not listed here,
+      // and the service's own validation by use (catalogue
+      // pricing, design priced-spec guard) is untouched.
+      productId: z.string().min(1).optional(),
+      variantId: z.string().min(1).optional(),
+      sku: z.string().min(1).optional(),
+      config: z.record(z.string(), z.unknown()).optional(),
+      designId: z.string().min(1).optional(),
+      templateId: z.string().min(1).optional(),
+      sessionId: z.string().min(1).optional(),
     })
   ),
   shippingAddress: z.object({
@@ -35,6 +55,11 @@ const createOrderSchema = z.object({
   }),
   notes: z.string().optional(),
   designSessionId: z.string().optional(),
+  // Phase A (F1): the order-level language CreateOrderData
+  // carries ('en' | 'ar', stored in order metadata) was
+  // stripped by the same omission; the checkout schema has
+  // always admitted it.
+  language: z.enum(['en', 'ar']).optional(),
 });
 
 export class OrderController {
