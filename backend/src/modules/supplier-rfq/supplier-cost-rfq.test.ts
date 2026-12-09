@@ -260,6 +260,14 @@ beforeEach(() => {
   db.materials.set('mat-1', { id: 'mat-1', code: 'kraft', name: 'Kraft' });
   seedVendor('vA');
   seedVendor('vB');
+  // Phase B fixture repair (B2): the Stage-3 capability-gate
+  // skip is abolished — a vendor with no capability rows is now
+  // refused, so the two baseline vendors declare the fixture
+  // spec (prod-1 + kraft) explicitly. Vendors seeded inside
+  // individual legs (vP / vS / vI / vC / vOut) deliberately keep
+  // no rows: their legs pin the status gates and the mismatch.
+  db.capabilities.set('cap-vA', { id: 'cap-vA', vendorId: 'vA', productId: 'prod-1', boxType: null, pricingFamily: null, materialCode: 'kraft', isActive: true });
+  db.capabilities.set('cap-vB', { id: 'cap-vB', vendorId: 'vB', productId: 'prod-1', boxType: null, pricingFamily: null, materialCode: 'kraft', isActive: true });
 });
 
 describe('supplier cost engine', () => {

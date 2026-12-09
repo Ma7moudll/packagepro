@@ -192,6 +192,51 @@ describe('capabilities (the specialization mapping)', () => {
   });
 });
 
+describe('capabilities — the material dimension (Phase B, DEC-1)', () => {
+  it('stores materialCode on product-scoped and material-only rows; the audit records it before/after', async () => {
+    const rows = await replaceVendorCapabilities(ACTOR, 'vendor-1', [
+      { productId: 'prod-1', materialCode: 'MAT-1' },
+      { materialCode: 'MAT-1' },
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].materialCode).toBe('MAT-1');
+    expect(rows[1]).toMatchObject({ productId: null, materialCode: 'MAT-1' });
+    expect(auditCalls).toHaveLength(1);
+    expect(auditCalls[0][3].new[0].materialCode).toBe('MAT-1');
+    expect(auditCalls[0][3].old).toEqual([]);
+  });
+
+  it('refuses an unknown materialCode — including the frontend-only egyptian-white — writing and auditing nothing', async () => {
+    await replaceVendorCapabilities(ACTOR, 'vendor-1', [{ boxType: 'mailer-box' }]);
+    auditCalls.length = 0;
+    await expect(
+      replaceVendorCapabilities(ACTOR, 'vendor-1', [{ materialCode: 'MAT-404' }]),
+    ).rejects.toThrow(/unknown materialCode/);
+    await expect(
+      replaceVendorCapabilities(ACTOR, 'vendor-1', [{ materialCode: 'egyptian-white' }]),
+    ).rejects.toThrow(/unknown materialCode/);
+    // The previous set is untouched: no partial replacement.
+    expect(db.capabilities).toHaveLength(1);
+    expect(db.capabilities[0].boxType).toBe('mailer-box');
+    expect(auditCalls).toHaveLength(0);
+  });
+
+  it('the duplicate rule covers the four-field tuple: same product, two materials is fine; the same tuple twice is not', async () => {
+    db.materials['MAT-2'] = { code: 'MAT-2' };
+    const rows = await replaceVendorCapabilities(ACTOR, 'vendor-1', [
+      { productId: 'prod-1', materialCode: 'MAT-1' },
+      { productId: 'prod-1', materialCode: 'MAT-2' },
+    ]);
+    expect(rows).toHaveLength(2);
+    await expect(
+      replaceVendorCapabilities(ACTOR, 'vendor-1', [
+        { productId: 'prod-1', materialCode: 'MAT-1' },
+        { productId: 'prod-1', materialCode: 'MAT-1' },
+      ]),
+    ).rejects.toThrow(/duplicate/);
+  });
+});
+
 describe('price tiers (the per-supplier price list)', () => {
   const tierInput = {
     productId: 'prod-1',
