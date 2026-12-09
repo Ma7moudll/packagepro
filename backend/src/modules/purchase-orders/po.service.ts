@@ -2,7 +2,17 @@ import {approvalService} from '../orders/approval.service';
 import {approvalContentHash} from '../orders/approval-snapshot';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
-import { evaluateSupplierCosts } from '../supplier-cost/supplier-cost.service';
+import {
+  evaluateSupplierCosts,
+  type SupplierCostClient,
+} from '../supplier-cost/supplier-cost.service';
+import {
+  closeReviewInTx,
+  groupSpecOf,
+  invalidateReviewDecisionIfSpecChanged,
+  recordRoutingFailure,
+  type RoutingFailureContext,
+} from './routing-review.service';
 import { ERROR_REASONS } from '../../utils/error-reasons';
 import {
   AuthorizationError,
@@ -72,6 +82,35 @@ export function groupOrderItemsByProductType(items: RoutedItem[]): ItemGroup[] {
   }
 
   return Array.from(groups.values());
+}
+
+/**
+ * Phase B: carries an in-transaction engine refusal out of the
+ * PO-creation transaction, so the caller can persist the routing
+ * review (in its own transaction, after the rollback) and
+ * surface the same typed RFQ_REQUIRED error a pre-flight refusal
+ * produces. Nothing from the rolled-back transaction survives.
+ */
+class InTxEligibilityFailure extends Error {
+  constructor(
+    public context: RoutingFailureContext,
+    public item: RoutedItem,
+  ) {
+    super(`in-transaction eligibility failure: ${context.failureReason}`);
+  }
+}
+
+/** The one typed refusal every engine failure on the PO path
+ *  surfaces as — pre-flight and in-transaction alike. */
+function rfqRequiredError(context: RoutingFailureContext, item: RoutedItem): ValidationError {
+  return new ValidationError(
+    `RFQ_REQUIRED: no approved supplier price for vendor ${context.routedVendorId} ` +
+      `(${context.productType} group, product ${item.productId ?? 'none'}, ` +
+      `material ${item.material ?? 'none'}): ` +
+      `${context.failureReason} — ${context.failureDetail}`,
+    undefined,
+    ERROR_REASONS.RFQ_REQUIRED,
+  );
 }
 
 export class POService {
@@ -212,10 +251,43 @@ export class POService {
    *   and engine costing run again, and the call itself is the
    *   admin's explicit reassignment action. A rejected PO is
    *   never edited or re-pointed at another vendor.
+   *
+   * Phase B (F2) — directed creation, routing reviews, final guard:
+   * - `directedVendorId` (admin-only) replaces the router's
+   *   proposal for every group in the call. It is an instruction,
+   *   not a grant: the engine verifies the named supplier exactly
+   *   like a routed one, and there is NO fallback (DEC-8).
+   * - Any engine refusal — pre-flight or in-transaction —
+   *   persists a SupplierRoutingReview (create-or-refresh, own
+   *   transaction, audited) before the typed RFQ_REQUIRED error
+   *   surfaces. No PO is written for a refused group.
+   * - FINAL GUARD: inside the creation transaction, each group's
+   *   vendor row is locked and the engine is re-run on the
+   *   transaction client; the costs that commit are THOSE
+   *   evaluations. A directed success closes the group's OPEN
+   *   review in the same transaction.
    */
-  async createPO(orderId: string, actorRole?: UserRole, actorUserId?: string): Promise<any> {
+  async createPO(
+    orderId: string,
+    actorRole?: UserRole,
+    actorUserId?: string,
+    directedVendorId?: string,
+  ): Promise<any> {
     if (actorRole !== undefined && actorRole !== 'ADMIN') {
       throw new AuthorizationError('Only admins can create purchase orders');
+    }
+
+    // Phase B (B4): directing creation to a named supplier is an
+    // admin instruction, never a customer/vendor input. The
+    // controller is admin-gated; the service refuses it for any
+    // non-admin caller as defense in depth. A directed supplier
+    // is a routing INSTRUCTION, not proof of eligibility: the
+    // engine verifies it exactly like a routed one, and a failure
+    // persists a routing review instead of falling back (DEC-8).
+    const directed =
+      directedVendorId !== undefined && directedVendorId !== null && directedVendorId !== '';
+    if (directed && actorRole !== 'ADMIN') {
+      throw new AuthorizationError('Only admins can direct a purchase order to a supplier');
     }
 
     const order = await prisma.order.findUnique({
@@ -240,6 +312,17 @@ export class POService {
 
     if (order.items.length === 0) {
       throw new ValidationError('Order has no items to route');
+    }
+
+    // Phase B (B4): the directed supplier must exist. Existence
+    // only — NO eligibility pre-check here; the engine's verdict
+    // is the only one, and it runs below.
+    let directedVendor: any = null;
+    if (directed) {
+      directedVendor = await prisma.vendor.findUnique({
+        where: { id: directedVendorId as string },
+      });
+      if (!directedVendor) throw new NotFoundError('Vendor');
     }
 
     const groups = groupOrderItemsByProductType(order.items);
@@ -302,35 +385,55 @@ export class POService {
 
     let created: any[] = [];
     if (groupsToCreate.length > 0) {
-      // Pre-flight: route every group first — a missing vendor for any group
-      // aborts before a single PO is written (no partial multi-PO state).
-      const routings = await Promise.all(
-        groupsToCreate.map((group) =>
-          vendorRouterService.routeOrder({
-            orderId,
-            requirements: { material: group.items[0]?.material ?? undefined },
-            quantity: group.quantity,
-          })
-        )
-      );
+      // Phase B (B4/B5): the vendor per group — the router's
+      // proposal, or, on a directed call, the admin's named
+      // supplier for EVERY group. The router is not consulted
+      // for directed groups, and there is no fallback within the
+      // call (DEC-8): a directed failure persists a review.
+      const groupVendors: any[] = directed
+        ? groupsToCreate.map(() => directedVendor)
+        : (
+            await Promise.all(
+              groupsToCreate.map((group) =>
+                vendorRouterService.routeOrder({
+                  orderId,
+                  requirements: { material: group.items[0]?.material ?? undefined },
+                  quantity: group.quantity,
+                }),
+              ),
+            )
+          ).map((routing) => routing.selectedVendor);
 
-      // Mission Stage 3: cost every group through the supplier-cost
-      // engine — the routed vendor's APPROVED, in-window price
-      // tiers — never as a percentage of the group's sale subtotal
-      // (the retired 60% rule). A group the routed vendor cannot
-      // price refuses the whole creation HERE, before any write,
-      // with the typed RFQ_REQUIRED reason: the honest state is
-      // "an RFQ must run for this vendor/spec", not an invented
-      // cost. Costs are Prisma.Decimal end to end.
-      // Mission Stage 4: the per-item evaluations are kept so the
-      // chosen cost can be SNAPSHOTTED onto the PO row.
-      const groupCosts: Prisma.Decimal[] = [];
-      const groupCostSpecs: any[] = [];
+      // Phase B (§9.2): on a directed call, a recorded review
+      // decision whose stored spec no longer matches the group's
+      // current spec is invalidated BEFORE any evaluation.
+      if (directed) {
+        for (const group of groupsToCreate) {
+          await invalidateReviewDecisionIfSpecChanged({
+            orderId,
+            productType: group.productType,
+            currentSpec: groupSpecOf(group, order.currency ?? 'EGP'),
+            actorUserId,
+          });
+        }
+      }
+
+      // Pre-flight: cost every group through the supplier-cost
+      // engine — the chosen vendor's APPROVED, in-window price
+      // tiers — never as a percentage of the group's sale
+      // subtotal (the retired 60% rule). A group the chosen
+      // vendor cannot price refuses the whole creation HERE,
+      // before any PO write, with the typed RFQ_REQUIRED
+      // reason — and the failure is first persisted as a
+      // routing review (DEC-8/B3): the honest state is "an
+      // admin must decide", not an invented cost or a silent
+      // reroute. The costs that COMMIT are recomputed inside
+      // the creation transaction below (the Phase B final
+      // guard); this pass is the fail-fast gate and the
+      // review's failure source, never the grant.
       for (let i = 0; i < groupsToCreate.length; i++) {
         const group = groupsToCreate[i];
-        const vendor = routings[i].selectedVendor;
-        let groupCost = new Prisma.Decimal(0);
-        const specItems: any[] = [];
+        const vendor = groupVendors[i];
         for (const item of group.items) {
           const result = await evaluateSupplierCosts({
             vendorId: vendor.id,
@@ -341,45 +444,26 @@ export class POService {
           });
           const evaluation = result.evaluations[0];
           if (!evaluation || evaluation.status !== 'COST_FOUND' || evaluation.totalCost === null) {
-            throw new ValidationError(
-              `RFQ_REQUIRED: no approved supplier price for vendor ${vendor.id} ` +
-                `(${group.productType} group, product ${item.productId ?? 'none'}, ` +
-                `material ${item.material ?? 'none'}): ` +
-                `${evaluation?.reason ?? 'NO_ELIGIBLE_VENDOR'} — ${evaluation?.selectionReason ?? 'no evaluation'}`,
-              undefined,
-              ERROR_REASONS.RFQ_REQUIRED,
-            );
+            const context: RoutingFailureContext = {
+              orderId,
+              productType: group.productType,
+              routedVendorId: vendor.id,
+              routedVendorName: evaluation?.companyName ?? vendor.companyName,
+              failureReason: evaluation?.reason ?? 'NO_ELIGIBLE_VENDOR',
+              failureDetail: evaluation?.selectionReason ?? 'no evaluation',
+              spec: groupSpecOf(group, order.currency ?? 'EGP'),
+            };
+            await recordRoutingFailure({ ...context, actorUserId });
+            throw rfqRequiredError(context, item);
           }
-          groupCost = groupCost.plus(evaluation.totalCost);
-          specItems.push({
-            productId: evaluation.matchedSpec.productId,
-            materialCode: evaluation.matchedSpec.materialCode,
-            quantity: evaluation.quantity,
-            priceTierId: evaluation.priceTierId,
-            unitCost: evaluation.unitCost,
-            totalCost: evaluation.totalCost,
-            currency: evaluation.currency,
-            validFrom: evaluation.validFrom,
-            validUntil: evaluation.validUntil,
-            leadTimeDays: evaluation.leadTimeDays,
-          });
         }
-        groupCosts.push(groupCost);
-        const tierIds = [...new Set(specItems.map((entry) => entry.priceTierId).filter(Boolean))];
-        groupCostSpecs.push({
-          costSpec: {
-            engine: 'supplier-cost',
-            reason: 'APPROVED_TIER_MATCH',
-            items: specItems,
-          },
-          costTierId: tierIds.length === 1 ? tierIds[0] : null,
-        });
       }
 
       // Atomic PO-row creation. The no-op order update takes the order row
       // lock, serializing concurrent creators; the second creator then sees
       // the first creator's committed POs in the count check and 409s.
-      created = await prisma.$transaction(
+      try {
+        created = await prisma.$transaction(
         async (tx) => {
           const claimed = await tx.order.updateMany({
             where: { id: orderId, status: 'ready_for_routing' },
@@ -414,13 +498,84 @@ export class POService {
           const year = new Date().getFullYear();
           for (let i = 0; i < groupsToCreate.length; i++) {
             const group = groupsToCreate[i];
-            const routing = routings[i];
-            const vendor = routing.selectedVendor;
+            const vendor = groupVendors[i];
 
-            // Mission Stage 3: the engine cost computed in the
-            // pre-flight above (approved tiers of the routed
-            // vendor, Decimal-exact), aligned with groups/routings.
-            const vendorCost = groupCosts[i];
+            // Phase B FINAL GUARD: the eligibility + approved-
+            // cost verdict that commits this PO is computed
+            // HERE, inside the creation transaction, on the
+            // transaction's own reads — never trusted from the
+            // router, the admin review, or the pre-flight above.
+            // The vendor row is locked first, so a concurrent
+            // vendor status change (suspend / deactivate /
+            // unverify) either commits before this evaluation
+            // (and is seen) or waits for this transaction. A
+            // refusal aborts the whole transaction; the caller
+            // persists the routing review after the rollback.
+            await tx.$queryRaw`SELECT id FROM vendors WHERE id = ${vendor.id} FOR UPDATE`;
+            let groupCost = new Prisma.Decimal(0);
+            const specItems: any[] = [];
+            for (const item of group.items) {
+              const result = await evaluateSupplierCosts(
+                {
+                  vendorId: vendor.id,
+                  productId: item.productId ?? null,
+                  materialCode: item.material ?? null,
+                  quantity: item.quantity,
+                  currency: order.currency ?? 'EGP',
+                },
+                tx as unknown as SupplierCostClient,
+              );
+              const evaluation = result.evaluations[0];
+              if (!evaluation || evaluation.status !== 'COST_FOUND' || evaluation.totalCost === null) {
+                throw new InTxEligibilityFailure(
+                  {
+                    orderId,
+                    productType: group.productType,
+                    routedVendorId: vendor.id,
+                    routedVendorName: evaluation?.companyName ?? vendor.companyName,
+                    failureReason: evaluation?.reason ?? 'NO_ELIGIBLE_VENDOR',
+                    failureDetail: evaluation?.selectionReason ?? 'no evaluation',
+                    spec: groupSpecOf(group, order.currency ?? 'EGP'),
+                  },
+                  item,
+                );
+              }
+              groupCost = groupCost.plus(evaluation.totalCost);
+              specItems.push({
+                productId: evaluation.matchedSpec.productId,
+                materialCode: evaluation.matchedSpec.materialCode,
+                quantity: evaluation.quantity,
+                priceTierId: evaluation.priceTierId,
+                unitCost: evaluation.unitCost,
+                totalCost: evaluation.totalCost,
+                currency: evaluation.currency,
+                validFrom: evaluation.validFrom,
+                validUntil: evaluation.validUntil,
+                leadTimeDays: evaluation.leadTimeDays,
+              });
+            }
+            const tierIds = [...new Set(specItems.map((entry) => entry.priceTierId).filter(Boolean))];
+
+            // Phase B (B3): a directed retry that creates the
+            // PO closes the group's OPEN review in THIS
+            // transaction — the only place a review's status
+            // flips to RESOLVED.
+            let routingReviewId: string | null = null;
+            if (directed) {
+              routingReviewId = await closeReviewInTx(tx, {
+                orderId,
+                productType: group.productType,
+                vendorId: vendor.id,
+                vendorName: vendor.companyName,
+                actorUserId,
+              });
+            }
+
+            // Mission Stage 3/4: the engine cost from the
+            // in-transaction evaluation above (approved tiers of
+            // the chosen vendor, Decimal-exact), snapshotted
+            // onto the row; later tier changes never reach it.
+            const vendorCost = groupCost;
 
             // The suffix keeps poNumbers unique and readable when an order splits.
             const suffix = groups.length > 1 ? `-${group.productType.toUpperCase()}-${i + 1}` : '';
@@ -433,11 +588,17 @@ export class POService {
                 poNumber,
                 productType: group.productType,
                 vendorCost,
-                // Mission Stage 4: the cost snapshot — copied
-                // engine values; later tier changes never reach
-                // this row.
-                costTierId: groupCostSpecs[i].costTierId,
-                costSpec: groupCostSpecs[i].costSpec,
+                costTierId: tierIds.length === 1 ? tierIds[0] : null,
+                costSpec: {
+                  engine: 'supplier-cost',
+                  reason: 'APPROVED_TIER_MATCH',
+                  items: specItems,
+                  // Phase B (B4): the direction that produced
+                  // this PO, and the review it closed, ride the
+                  // internal snapshot (admin-only surface).
+                  ...(directed ? { directedVendorId: directedVendorId as string } : {}),
+                  ...(routingReviewId ? { routingReviewId } : {}),
+                },
                 costCapturedAt: new Date(),
                 printFileUrl: printFile?.fileUrl,
                 dielineFileUrl: dielineFile?.fileUrl,
@@ -453,13 +614,25 @@ export class POService {
               productType: group.productType,
               vendorCost: vendorCost.toFixed(2),
               currency: order.currency ?? 'EGP',
+              ...(directed ? { directedVendorId: directedVendorId as string } : {}),
             });
             rows.push(row);
           }
           return rows;
         },
-        { maxWait: 10000, timeout: 30000 }
-      );
+        { maxWait: 10000, timeout: 30000 },
+        );
+      } catch (error) {
+        if (error instanceof InTxEligibilityFailure) {
+          // The transaction rolled back — no PO, no assignment
+          // persists. Persist the failure as a routing review in
+          // its own transaction, then surface the same typed
+          // refusal the pre-flight produces.
+          await recordRoutingFailure({ ...error.context, actorUserId });
+          throw rfqRequiredError(error.context, error.item);
+        }
+        throw error;
+      }
     }
 
     // Send phase (post-commit). Runs ONLY when the deposit gate

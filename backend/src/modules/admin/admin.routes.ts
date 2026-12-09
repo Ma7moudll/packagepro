@@ -1,5 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { adminController } from './admin.controller';
+import { routingReviewController } from '../purchase-orders/routing-review.controller';
 import { requireAdmin } from '../../middleware/rbac';
 
 /**
@@ -72,5 +73,29 @@ export const adminRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/admin/samples', async (request, reply) => {
     await requireAdmin(request, reply);
     return adminController.getSamples(request, reply);
+  });
+
+  // Phase B (F2, B3): supplier routing reviews — the persisted
+  // record of a routing failure (DEC-8: no silent fallback).
+  // Admin-only like every route in this file; the review
+  // endpoints record decisions, they never grant eligibility.
+  fastify.get('/admin/routing-reviews', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return routingReviewController.listReviews(request, reply);
+  });
+
+  fastify.get('/admin/routing-reviews/:id', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return routingReviewController.getReview(request, reply);
+  });
+
+  fastify.post('/admin/routing-reviews/:id/resolve', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return routingReviewController.resolveReview(request, reply);
+  });
+
+  fastify.post('/admin/routing-reviews/:id/dismiss', async (request, reply) => {
+    await requireAdmin(request, reply);
+    return routingReviewController.dismissReview(request, reply);
   });
 };

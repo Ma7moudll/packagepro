@@ -15,7 +15,20 @@ export class POController {
   async createPO(request: FastifyRequest, reply: FastifyReply) {
     const user = await requireAdmin(request, reply);
     const orderId = (request.params as { id: string }).id;
-    const po = await poService.createPO(orderId, user.role, user.userId);
+    // Phase B (B4): directedVendorId is read ONLY here, after
+    // requireAdmin — a customer or vendor caller is refused
+    // before the body is ever read, and the service re-checks
+    // the role. It is a routing instruction, not an eligibility
+    // grant: the cost engine verifies the named supplier.
+    const body = (request.body ?? {}) as { directedVendorId?: unknown };
+    let directedVendorId: string | undefined;
+    if (body.directedVendorId !== undefined && body.directedVendorId !== null) {
+      if (typeof body.directedVendorId !== 'string' || body.directedVendorId.length === 0) {
+        throw new ValidationError('directedVendorId must be a vendor id string');
+      }
+      directedVendorId = body.directedVendorId;
+    }
+    const po = await poService.createPO(orderId, user.role, user.userId, directedVendorId);
 
     return reply.status(201).send({
       success: true,

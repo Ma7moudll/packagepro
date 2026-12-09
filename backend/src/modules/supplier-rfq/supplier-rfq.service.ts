@@ -570,6 +570,37 @@ export async function createSupplierRfq(
         invitedVendorIds: recipients,
       },
     });
+    // Phase B (F2): when this RFQ prices the alternative an
+    // admin selected on an OPEN routing review for the same
+    // order + product group, link it onto the review — the
+    // review's record of which RFQ was opened to resolve it.
+    // The link is bookkeeping only: it approves nothing.
+    if (data.orderId !== null && data.productId !== null) {
+      const product = await tx.product.findUnique({
+        where: { id: data.productId },
+        select: { productType: true },
+      });
+      if (product) {
+        const review = await tx.supplierRoutingReview.findFirst({
+          where: {
+            orderId: data.orderId,
+            productType: product.productType,
+            status: 'OPEN',
+            resolvedRfqId: null,
+          },
+        });
+        if (
+          review &&
+          review.resolvedVendorId !== null &&
+          recipients.includes(review.resolvedVendorId)
+        ) {
+          await tx.supplierRoutingReview.update({
+            where: { id: review.id },
+            data: { resolvedRfqId: created.id },
+          });
+        }
+      }
+    }
   });
   return adminView(created!);
 }
