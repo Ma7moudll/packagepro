@@ -1,0 +1,45 @@
+-- Mission Phase B.1.1: issued-quote material referential
+-- integrity (FK CHANGE ONLY). Deploy order: no application code
+-- is coupled to this migration; it changes one constraint.
+--
+-- What this changes (one foreign key — nothing else):
+--   * quotes_materialCode_fkey: ON DELETE SET NULL becomes
+--     ON DELETE RESTRICT. ON UPDATE CASCADE is unchanged.
+--
+-- Why: under SET NULL, deleting a materials row referenced by
+-- a quote silently cleared the quote's materialCode. For an
+-- ISSUED quote that silently turned a material-aware quote
+-- into a NULL-material (legacy-looking, product-only) quote,
+-- destroying the authoritative material record B.1 created.
+-- Under RESTRICT the database itself refuses the deletion
+-- while any quote references the material — enforced even if
+-- an application-level guard is bypassed or absent (today no
+-- application path deletes materials at all; the rule belongs
+-- in the constraint).
+--
+-- Scope discipline:
+--   * The other three Material foreign keys (vendor
+--     capabilities, vendor price tiers, supplier RFQs) keep
+--     ON DELETE SET NULL — they are separate decisions with
+--     their own blast radius and are NOT touched here.
+--   * Zero data statements: no row is updated, deleted, or
+--     backfilled. Legacy NULL-material quotes are untouched
+--     (a NULL reference never triggers a referential action).
+--   * Re-ADD validation cannot fail on existing data: the
+--     replaced constraint already guarantees every non-NULL
+--     quotes.materialCode resolves to a live materials(code);
+--     only the delete action differs.
+--   * The known order_approval_tokens drift item lives on a
+--     different table/constraint and is NOT repaired here.
+--
+-- The two statements below are byte-identical to the delta
+-- `prisma migrate diff` generates for the schema change
+-- (Quote.material onDelete: SetNull -> Restrict).
+-- Rollback is a compensating FORWARD migration restoring
+-- ON DELETE SET NULL.
+
+-- DropForeignKey
+ALTER TABLE "quotes" DROP CONSTRAINT "quotes_materialCode_fkey";
+
+-- AddForeignKey
+ALTER TABLE "quotes" ADD CONSTRAINT "quotes_materialCode_fkey" FOREIGN KEY ("materialCode") REFERENCES "materials"("code") ON DELETE RESTRICT ON UPDATE CASCADE;

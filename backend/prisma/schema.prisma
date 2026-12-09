@@ -628,7 +628,7 @@ model Quote {
 
   // Relations
   quoteRequest QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
-  material     Material?    @relation(fields: [materialCode], references: [code], onDelete: SetNull)
+  material     Material?    @relation(fields: [materialCode], references: [code], onDelete: Restrict)
   // Mission Stage 2: the order this quote was converted into on
   // acceptance (at most one — Order.quoteId is unique).
   order         Order?            @relation("QuoteOrder")
