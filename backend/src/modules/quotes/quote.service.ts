@@ -58,6 +58,24 @@ import { AuditAction } from '../../types';
  *   composition must never reach a customer payload. No payment
  *   is initiated and no purchase order is created here.
  *
+ * - Material authority (Mission Phase B.1, DEC-B1-1): the
+ *   composing admin records the quote's material as an exact
+ *   Material.code, validated against the Material table at
+ *   composition (unknown and inactive codes are refused by
+ *   name). The value lives on the Quote row — never derived
+ *   from the request's configuration, whose material
+ *   vocabulary is the editor's and is not a catalogue code.
+ *   Issuance requires a present, valid stored code for every
+ *   draft (a legacy draft is completed by re-composition
+ *   before it can issue); an issued quote's material is
+ *   frozen with the quote, because no path in this service
+ *   rewrites an issued row's content. Acceptance copies the
+ *   stored code verbatim into the order item's material
+ *   column — the column createPO reads for its material
+ *   demand. A legacy ISSUED quote (materialCode NULL, only
+ *   reachable for quotes issued before B.1) accepts exactly
+ *   as before, its item material staying NULL.
+ *
  * BOUNDARIES KEPT BY THIS BATCH:
  * - A supplier cost never reaches a customer payload: lineItems,
  *   marginRate, subtotal and marginAmount exist only on the
@@ -137,6 +155,11 @@ export interface QuoteRequestCustomerView {
 export interface QuoteAdminView extends QuoteCustomerView {
   /** The composing admin — the terms' author of record (D7). */
   paymentTermsSetById: string | null;
+  /** Mission Phase B.1: the quote's authoritative material (an
+   *  exact Material.code), or null when none is recorded (every
+   *  legacy quote). Admin-only, like the composition itself: the
+   *  customer projection never carries it. */
+  materialCode: string | null;
   lineItems: QuoteLineItem[];
   marginRate: number;
   subtotal: number;
@@ -263,6 +286,7 @@ type QuoteRow = {
   paymentTermsContractVersion?: number | null;
   paymentTermsNote?: string | null;
   paymentTermsSetById?: string | null;
+  materialCode?: string | null;
   status: string;
   issuedAt: Date | string | null;
   respondedAt: Date | string | null;
@@ -316,6 +340,7 @@ function quoteAdminView(row: QuoteRow): QuoteAdminView {
   return {
     ...quoteCustomerView(row),
     paymentTermsSetById: row.paymentTermsSetById ?? null,
+    materialCode: row.materialCode ?? null,
     lineItems: (row.lineItems as QuoteLineItem[]) ?? [],
     marginRate: Number(row.marginRate),
     subtotal: Number(row.subtotal),
@@ -680,6 +705,13 @@ export interface ComposeQuoteInput {
   lineItems: QuoteLineItem[];
   marginRate: number;
   validUntil: Date;
+  /** Mission Phase B.1: the material the composing admin
+   *  records for this quote — an exact Material.code, validated
+   *  against the Material table in composeQuote. Null/absent
+   *  composes a draft without a recorded material; such a
+   *  draft cannot be issued (DEC-B1-1) until it is re-composed
+   *  with one. Never derived from the request configuration. */
+  materialCode: string | null;
   paymentTerms?: QuotePaymentTermsInput | null;
   /** True when the caller supplied the paymentTerms key at all
    *  (the 4.1 input contract) — persisted on the draft as
@@ -789,7 +821,7 @@ export function validateComposeQuoteInput(input: unknown): ComposeQuoteInput {
   }
   const raw = input as Record<string, unknown>;
   for (const key of Object.keys(raw)) {
-    if (!['lineItems', 'marginRate', 'validUntil', 'paymentTerms'].includes(key)) {
+    if (!['lineItems', 'marginRate', 'validUntil', 'paymentTerms', 'materialCode'].includes(key)) {
       throw new ValidationError(`field not accepted on a quote composition: ${key}`);
     }
   }
@@ -838,7 +870,24 @@ export function validateComposeQuoteInput(input: unknown): ComposeQuoteInput {
     raw.paymentTerms === undefined || raw.paymentTerms === null
       ? null
       : validateQuotePaymentTermsInput(raw.paymentTerms);
-  return { lineItems, marginRate, validUntil, paymentTerms, paymentTermsContract: has(raw, 'paymentTerms') };
+  // Phase B.1: shape only — the code is stored verbatim (codes
+  // are exact; no trimming or case folding, so a padded or
+  // re-cased value fails the catalogue lookup as unknown rather
+  // than being silently corrected). Whether the code EXISTS
+  // and is active is a database fact, checked in composeQuote
+  // against the Material table (the supplier-RFQ pattern).
+  let materialCode: string | null = null;
+  if (raw.materialCode !== undefined && raw.materialCode !== null) {
+    if (
+      typeof raw.materialCode !== 'string' ||
+      raw.materialCode.trim().length === 0 ||
+      raw.materialCode.length > 100
+    ) {
+      throw new ValidationError('materialCode must be a non-empty string of at most 100 characters');
+    }
+    materialCode = raw.materialCode;
+  }
+  return { lineItems, marginRate, validUntil, paymentTerms, paymentTermsContract: has(raw, 'paymentTerms'), materialCode };
 }
 
 /** The composition arithmetic — the single place a managed-
@@ -876,6 +925,31 @@ export async function composeQuote(
       `a quote can only be composed on a request in review or sourcing (status is ${row.status}) — take the request into review first`,
     );
   }
+  // Mission Phase B.1: a supplied material code must be a real,
+  // active catalogue material — the existence check the
+  // supplier-RFQ writer performs, plus the active flag the
+  // Material model carries (the pricing catalogue treats an
+  // inactive material as unavailable; a quote must not be
+  // authored on one). The check runs before any write: an
+  // unknown or inactive code refuses the WHOLE composition,
+  // and an existing draft survives untouched.
+  if (data.materialCode !== null) {
+    const material = await prisma.material.findUnique({ where: { code: data.materialCode } });
+    if (!material) {
+      throw new ValidationError(
+        `QUOTE_MATERIAL_UNKNOWN: unknown materialCode: ${data.materialCode} — the material must be an exact code from the material catalogue`,
+        undefined,
+        ERROR_REASONS.QUOTE_MATERIAL_UNKNOWN,
+      );
+    }
+    if (!material.isActive) {
+      throw new ValidationError(
+        `QUOTE_MATERIAL_INACTIVE: material ${data.materialCode} is not active in the catalogue — choose an active material`,
+        undefined,
+        ERROR_REASONS.QUOTE_MATERIAL_INACTIVE,
+      );
+    }
+  }
   const totals = composeQuoteTotals(data.lineItems, data.marginRate, row.quantity);
   // Mission Stage 4.1: the deposit is computed ONCE, here, from
   // the composed (stored) total — see computeQuoteDeposit.
@@ -904,6 +978,7 @@ export async function composeQuote(
         paymentTermsNote: data.paymentTerms ? (data.paymentTerms.note ?? null) : null,
         paymentTermsSetById: data.paymentTerms ? actorUserId : null,
         paymentTermsContractVersion: data.paymentTermsContract ? 1 : null,
+        materialCode: data.materialCode,
         status: 'DRAFT',
       },
     });
@@ -918,6 +993,10 @@ export async function composeQuote(
         totalPrice: totals.totalPrice,
         unitPrice: totals.unitPrice,
         validUntil: data.validUntil.toISOString(),
+        // Phase B.1: the recorded material is part of the
+        // composition's audit record (null when the draft
+        // carries none yet).
+        materialCode: data.materialCode,
         // D7: the composing admin is the terms' author of
         // record, named in this audit row at composition.
         paymentTerms: data.paymentTerms
@@ -985,6 +1064,13 @@ export function buildQuoteOrderSnapshot(
     acceptedAt: now.toISOString(),
     configuration: structuredClone(row.configuration),
     quantity: row.quantity,
+    // Mission Phase B.1: the approved material, copied from the
+    // issued quote row (the authority) — never from the request
+    // configuration riding along above. Null for a legacy quote
+    // that recorded none. Additive key: existing snapshot
+    // readers (the terms freeze reads paymentTerms only) are
+    // unaffected.
+    materialCode: quote.materialCode ?? null,
     product: {
       productId: row.productId ?? null,
       productSlug: row.productSlug ?? null,
@@ -1085,6 +1171,30 @@ export function hasValidStoredQuotePaymentTerms(quote: QuoteRow): boolean {
   }
 }
 
+/** Mission Phase B.1 (DEC-B1-1): the issue-time material check,
+ *  evaluated on the STORED quote row — never on what the caller
+ *  sent. A draft may issue only when its recorded material still
+ *  resolves to an active Material row:
+ *  - 'missing': no code recorded (a legacy draft is completed
+ *    by re-composition, exactly like a term-less draft);
+ *  - 'unknown': the recorded code no longer resolves in the
+ *    catalogue;
+ *  - 'inactive': the catalogue deactivated it after composition;
+ *  - 'valid': present and active.
+ *  Quotes already ISSUED before B.1 are untouched: the gate
+ *  that uses this runs only on the DRAFT -> ISSUED transition,
+ *  never at acceptance or on any read path. */
+export async function storedQuoteMaterialState(
+  quote: QuoteRow,
+): Promise<'missing' | 'unknown' | 'inactive' | 'valid'> {
+  const code = quote.materialCode ?? null;
+  if (code === null) return 'missing';
+  const material = await prisma.material.findUnique({ where: { code } });
+  if (!material) return 'unknown';
+  if (!material.isActive) return 'inactive';
+  return 'valid';
+}
+
 // ---------------------------------------------------------------------------
 // G7 — issue + customer response
 // ---------------------------------------------------------------------------
@@ -1125,6 +1235,38 @@ export async function issueQuote(
       ERROR_REASONS.QUOTE_PAYMENT_TERMS_REQUIRED,
     );
   }
+  // Mission Phase B.1 (DEC-B1-1): a quote is never issued
+  // without a recorded, valid material — no default is
+  // invented and nothing is inferred from the request's
+  // configuration. The check is evaluated on the stored row
+  // against the live catalogue (storedQuoteMaterialState) and
+  // applies to EVERY draft, legacy ones included: a draft
+  // composed before B.1 is completed by re-composition with a
+  // material, exactly like a term-less draft under the gate
+  // above. Quotes already ISSUED are untouched — this gate
+  // runs only on the DRAFT -> ISSUED transition.
+  const materialState = await storedQuoteMaterialState(quote);
+  if (materialState === 'missing') {
+    throw new ValidationError(
+      'QUOTE_MATERIAL_REQUIRED: this quote carries no recorded material — compose it with a material before issuing; no material is inferred from the request configuration',
+      undefined,
+      ERROR_REASONS.QUOTE_MATERIAL_REQUIRED,
+    );
+  }
+  if (materialState === 'unknown') {
+    throw new ValidationError(
+      `QUOTE_MATERIAL_UNKNOWN: the material recorded on this quote (${quote.materialCode}) is not in the material catalogue — re-compose it with a valid material before issuing`,
+      undefined,
+      ERROR_REASONS.QUOTE_MATERIAL_UNKNOWN,
+    );
+  }
+  if (materialState === 'inactive') {
+    throw new ValidationError(
+      `QUOTE_MATERIAL_INACTIVE: the material recorded on this quote (${quote.materialCode}) is no longer active in the catalogue — re-compose it with an active material before issuing`,
+      undefined,
+      ERROR_REASONS.QUOTE_MATERIAL_INACTIVE,
+    );
+  }
   assertRequestTransition(row.status, 'QUOTED');
   if (now.getTime() > new Date(quote.validUntil).getTime()) {
     throw new ValidationError(
@@ -1146,6 +1288,7 @@ export async function issueQuote(
         validUntil: iso(quote.validUntil),
         paymentTerms: quotePaymentTermsView(quote),
         termsAuthorId: quote.paymentTermsSetById ?? null,
+        materialCode: quote.materialCode ?? null,
       },
     });
   });
@@ -1264,6 +1407,14 @@ export async function respondToQuote(
                   : (fresh.row.productSlug ?? 'custom'),
               quantity: fresh.row.quantity,
               dimensions: dimensions as any,
+              // Mission Phase B.1: the approved material, copied
+              // verbatim from the issued quote row — the column
+              // createPO reads for its material demand. A legacy
+              // issued quote (NULL) leaves the column NULL,
+              // exactly as before B.1. The value never comes
+              // from the request configuration or any client
+              // input: respondToQuote takes no body at all.
+              material: issued.materialCode ?? undefined,
               productId: fresh.row.productId ?? undefined,
               designId: fresh.row.designId ?? undefined,
               config: structuredClone(configuration) as any,
@@ -1365,6 +1516,7 @@ export async function respondToQuote(
         totalPrice,
         orderId: created.id,
         orderNumber: created.orderNumber,
+        materialCode: issued.materialCode ?? null,
       },
     });
     await audit(tx, userId, AuditAction.ORDER_CREATED_FROM_QUOTE, `order:${created.id}`, {
