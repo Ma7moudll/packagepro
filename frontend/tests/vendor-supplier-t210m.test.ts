@@ -65,11 +65,15 @@ test("a complete tier draft validates; each broken rule is refused with its reas
 })
 
 test("a capability draft needs at least one of product, box type or family, and a known family", () => {
-  assert.equal(validateCapabilityDraft({ productId: "prod-1", boxType: "", pricingFamily: "" }), null)
-  assert.equal(validateCapabilityDraft({ productId: "", boxType: "mailer-box", pricingFamily: "" }), null)
-  assert.equal(validateCapabilityDraft({ productId: "", boxType: "", pricingFamily: "box" }), null)
-  assert.match(validateCapabilityDraft({ productId: "", boxType: "", pricingFamily: "" }) ?? "", /at least one of/)
-  assert.match(validateCapabilityDraft({ productId: "", boxType: "", pricingFamily: "crate" }) ?? "", /pricingFamily/)
+  assert.equal(validateCapabilityDraft({ productId: "prod-1", boxType: "", pricingFamily: "", materialCode: "" }), null)
+  assert.equal(validateCapabilityDraft({ productId: "", boxType: "mailer-box", pricingFamily: "", materialCode: "" }), null)
+  assert.equal(validateCapabilityDraft({ productId: "", boxType: "", pricingFamily: "box", materialCode: "" }), null)
+  assert.match(validateCapabilityDraft({ productId: "", boxType: "", pricingFamily: "", materialCode: "" }) ?? "", /at least one of/)
+  assert.match(validateCapabilityDraft({ productId: "", boxType: "", pricingFamily: "crate", materialCode: "" }) ?? "", /pricingFamily/)
+})
+
+test("a capability draft may be material-only (Phase B: the material dimension is a scope of its own)", () => {
+  assert.equal(validateCapabilityDraft({ productId: "", boxType: "", pricingFamily: "", materialCode: "corrugated-kraft" }), null)
 })
 
 test("wiring: the vendors page mounts the supplier editor and the admin API carries the new endpoints", () => {

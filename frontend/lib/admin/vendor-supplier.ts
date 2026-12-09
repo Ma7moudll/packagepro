@@ -21,6 +21,9 @@ export interface VendorCapabilityRow {
   productId: string | null
   boxType: string | null
   pricingFamily: string | null
+  /** Phase B (DEC-1): the material dimension. Null on a stored
+   *  row = material capability unverified — never a wildcard. */
+  materialCode: string | null
   isActive: boolean
 }
 
@@ -63,6 +66,7 @@ export interface VendorCapabilityDraft {
   productId: string
   boxType: string
   pricingFamily: string
+  materialCode: string
 }
 
 export function classificationLabel(
@@ -164,13 +168,15 @@ export function validateTierDraft(draft: VendorPriceTierDraft): string | null {
   return null
 }
 
-/** Mirrors the backend capability rule: at least one key, a known family. */
+/** Mirrors the backend capability rule: at least one key (a
+ *  material code alone is a valid scope — Phase B), a known family. */
 export function validateCapabilityDraft(draft: VendorCapabilityDraft): string | null {
   const hasProduct = draft.productId.trim() !== ""
   const hasBoxType = draft.boxType.trim() !== ""
   const hasFamily = draft.pricingFamily.trim() !== ""
-  if (!hasProduct && !hasBoxType && !hasFamily) {
-    return "a capability must name at least one of productId, boxType, pricingFamily"
+  const hasMaterial = draft.materialCode.trim() !== ""
+  if (!hasProduct && !hasBoxType && !hasFamily && !hasMaterial) {
+    return "a capability must name at least one of productId, boxType, pricingFamily, materialCode"
   }
   if (hasFamily && !(PRICING_FAMILIES as readonly string[]).includes(draft.pricingFamily.trim())) {
     return `pricingFamily must be one of ${PRICING_FAMILIES.join(", ")}`

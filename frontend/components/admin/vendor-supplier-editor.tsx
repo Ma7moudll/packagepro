@@ -91,6 +91,7 @@ export function VendorSupplierEditor({
           productId: row.productId ?? "",
           boxType: row.boxType ?? "",
           pricingFamily: row.pricingFamily ?? "",
+          materialCode: row.materialCode ?? "",
         })),
       )
     } catch {
@@ -132,7 +133,11 @@ export function VendorSupplierEditor({
   const saveCapabilities = async () => {
     setCapsError(null)
     const rows = capDrafts.filter(
-      (row) => row.productId.trim() !== "" || row.boxType.trim() !== "" || row.pricingFamily.trim() !== "",
+      (row) =>
+        row.productId.trim() !== "" ||
+        row.boxType.trim() !== "" ||
+        row.pricingFamily.trim() !== "" ||
+        row.materialCode.trim() !== "",
     )
     for (const row of rows) {
       const problem = validateCapabilityDraft(row)
@@ -149,6 +154,7 @@ export function VendorSupplierEditor({
           productId: row.productId.trim() === "" ? null : row.productId.trim(),
           boxType: row.boxType.trim() === "" ? null : row.boxType.trim(),
           pricingFamily: row.pricingFamily.trim() === "" ? null : row.pricingFamily.trim(),
+          materialCode: row.materialCode.trim() === "" ? null : row.materialCode.trim(),
           isActive: true,
         })),
       )
@@ -327,6 +333,14 @@ export function VendorSupplierEditor({
                         <option key={family} value={family}>{family}</option>
                       ))}
                     </select>
+                    <Input
+                      className="w-44"
+                      value={row.materialCode}
+                      onChange={(e) =>
+                        setCapDrafts((prev) => prev.map((r, i) => (i === index ? { ...r, materialCode: e.target.value } : r)))
+                      }
+                      placeholder={t("Material code (optional)", "كود الخامة (اختياري)")}
+                    />
                     <Button
                       variant="ghost"
                       size="sm"
@@ -342,7 +356,7 @@ export function VendorSupplierEditor({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setCapDrafts((prev) => [...prev, { productId: "", boxType: "", pricingFamily: "" }])}
+                  onClick={() => setCapDrafts((prev) => [...prev, { productId: "", boxType: "", pricingFamily: "", materialCode: "" }])}
                 >
                   <Plus className="mr-1 h-4 w-4" /> {t("Add capability", "إضافة قدرة")}
                 </Button>
