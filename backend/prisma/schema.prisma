@@ -605,6 +605,21 @@ model Quote {
   // five terms columns alone cannot express this (NULL terms
   // is exactly the legacy state).
   paymentTermsContractVersion Int?
+  // Mission Phase B.1: the authoritative material for this
+  // quote, recorded by the composing admin and validated
+  // against the Material table at composition (an exact
+  // Material.code — never derived from the request's
+  // configuration, whose material vocabulary is the editor's,
+  // not the catalogue's). Nullable with NO default and NO
+  // backfill: every pre-B.1 quote row reads NULL = "no
+  // approved material recorded" (legacy), and a legacy ISSUED
+  // quote accepts exactly as before. Issuance requires a
+  // present, valid code for every draft (DEC-B1-1); acceptance
+  // copies the stored code verbatim into the order item's
+  // material column. A Quote is a one-product document (its
+  // request names a single product and acceptance creates
+  // exactly one order item), so one code is the whole spec.
+  materialCode String?
   status         QuoteStatus @default(DRAFT)
   issuedAt       DateTime?
   respondedAt    DateTime? // When the customer accepted or declined
@@ -613,6 +628,7 @@ model Quote {
 
   // Relations
   quoteRequest QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
+  material     Material?    @relation(fields: [materialCode], references: [code], onDelete: SetNull)
   // Mission Stage 2: the order this quote was converted into on
   // acceptance (at most one — Order.quoteId is unique).
   order         Order?            @relation("QuoteOrder")
@@ -620,6 +636,7 @@ model Quote {
 
   @@index([quoteRequestId])
   @@index([status])
+  @@index([materialCode])
   @@map("quotes")
 }
 
@@ -1691,6 +1708,7 @@ model Material {
   vendorPriceTiers VendorPriceTier[]
   supplierRfqs     SupplierRfq[]
   vendorCapabilities VendorCapability[]
+  quotes           Quote[]
 
   @@map("materials")
 }
