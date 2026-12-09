@@ -150,6 +150,19 @@ vi.mock('../../lib/prisma', () => {
     product: {
       findUnique: vi.fn(async ({ where }: any) => db.products[where.id] ?? null),
     },
+    material: {
+      // Phase B.1 fixture completion (setup only, assertions
+      // unchanged): compose/issue now validate a recorded
+      // material against the Material table. The delegate
+      // emulates the catalogue row for the code these fixtures
+      // record (corrugated-kraft, active); any other code
+      // reads as unknown, like the real table.
+      findUnique: vi.fn(async ({ where }: any) =>
+        where.code === 'corrugated-kraft'
+          ? { id: 'mat-corrugated-kraft', code: 'corrugated-kraft', name: 'Corrugated Kraft', isActive: true }
+          : null,
+      ),
+    },
     design: {
       findUnique: vi.fn(async ({ where }: any) => db.designs[where.id] ?? null),
       // Phase A fixture completion (setup only, assertions
@@ -255,6 +268,11 @@ async function quotedRequest(validUntil: Date) {
     // draft can only issue with valid stored payment terms, so
     // this pre-terms fixture now composes with terms.
     paymentTerms: { basis: 'percent_of_total', percent: 50 },
+    // Phase B.1 fixture update (setup only, assertions
+    // unchanged): since DEC-B1-1 a draft can only issue with a
+    // recorded valid material, so this pre-B.1 fixture now
+    // composes with one — the code its configuration names.
+    materialCode: 'corrugated-kraft',
   });
   await issueQuote(ADMIN, created.id, draft.id, new Date('2026-05-01T00:00:00Z'));
   return created.id;
@@ -355,6 +373,10 @@ describe('G6 composition and G7 issue/response', () => {
       // must carry valid payment terms to issue (Stage 4.1 +
       // Verification Closure).
       paymentTerms: { basis: 'percent_of_total', percent: 50 },
+      // Phase B.1 fixture update (setup only): the draft must
+      // also carry a recorded valid material to issue
+      // (DEC-B1-1).
+      materialCode: 'corrugated-kraft',
     });
     expect((await getMyQuoteRequest('user-a', created.id)).quote).toBeNull();
     await issueQuote(ADMIN, created.id, draft.id);
@@ -422,6 +444,11 @@ describe('G6 composition and G7 issue/response', () => {
       // issueQuote and would otherwise mask it. The negative
       // case and its expectation are unchanged.
       paymentTerms: { basis: 'percent_of_total', percent: 50 },
+      // Phase B.1 fixture update (setup only): the draft also
+      // carries a recorded valid material, for the same reason
+      // — the material gate runs before the lapse check too,
+      // and this leg pins the lapse refusal specifically.
+      materialCode: 'corrugated-kraft',
     });
     await expect(issueQuote(ADMIN, created.id, stale.id)).rejects.toThrow(/validity has already lapsed/);
     expect(db.requests[created.id].status).toBe('IN_REVIEW');

@@ -188,6 +188,19 @@ vi.mock('../../lib/prisma', () => {
     product: {
       findUnique: vi.fn(async ({ where }: any) => db.products[where.id] ?? null),
     },
+    material: {
+      // Phase B.1 fixture completion (setup only, assertions
+      // unchanged): compose/issue now validate a recorded
+      // material against the Material table. The delegate
+      // emulates the catalogue row for the code these fixtures
+      // record (corrugated-kraft, active); any other code
+      // reads as unknown, like the real table.
+      findUnique: vi.fn(async ({ where }: any) =>
+        where.code === 'corrugated-kraft'
+          ? { id: 'mat-corrugated-kraft', code: 'corrugated-kraft', name: 'Corrugated Kraft', isActive: true }
+          : null,
+      ),
+    },
     design: {
       findUnique: vi.fn(async ({ where }: any) => {
         if (where.id !== undefined) return db.designs[where.id] ?? null;
@@ -346,6 +359,11 @@ async function issueFor(userId: string, body: Record<string, unknown>) {
     marginRate: 0.4173,
     validUntil: FUTURE,
     paymentTerms: { basis: 'percent_of_total', percent: 50 },
+    // Phase B.1 fixture update (setup only, assertions
+    // unchanged): since DEC-B1-1 a draft can only issue with a
+    // recorded valid material, so this pre-B.1 fixture now
+    // composes with one — the code its configuration names.
+    materialCode: 'corrugated-kraft',
   });
   await issueQuote(ADMIN, created.id, draft.id, new Date('2026-05-01T00:00:00Z'));
   return created.id;

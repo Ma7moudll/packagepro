@@ -120,6 +120,19 @@ vi.mock('../../lib/prisma', () => {
     user: { findUnique: vi.fn(async ({ where }: any) => db.users[where.id] ?? null) },
     product: { findUnique: vi.fn(async () => null) },
     design: { findUnique: vi.fn(async () => null) },
+    material: {
+      // Phase B.1 fixture completion (setup only, assertions
+      // unchanged): compose/issue now validate a recorded
+      // material against the Material table. The delegate
+      // emulates the catalogue row for the code the helper
+      // below records (corrugated-kraft, active); any other
+      // code reads as unknown, like the real table.
+      findUnique: vi.fn(async ({ where }: any) =>
+        where.code === 'corrugated-kraft'
+          ? { id: 'mat-corrugated-kraft', code: 'corrugated-kraft', name: 'Corrugated Kraft', isActive: true }
+          : null,
+      ),
+    },
     order: {
       create: vi.fn(async ({ data }: any) => {
         const now = stamp();
@@ -228,6 +241,14 @@ async function composedRequest(terms?: unknown, unitCost = 33.33) {
     marginRate: 0,
     validUntil: FUTURE,
     ...(terms !== undefined ? { paymentTerms: terms } : {}),
+    // Phase B.1 fixture update (setup only, assertions
+    // unchanged): since DEC-B1-1 a draft can only issue with a
+    // recorded valid material, so this pre-B.1 helper now
+    // composes with one. The terms legs are unaffected: the
+    // terms gate runs before the material gate in issueQuote,
+    // so the D1 terms refusal still fires first where a leg
+    // pins it.
+    materialCode: 'corrugated-kraft',
   });
   return { requestId: id, quote };
 }
