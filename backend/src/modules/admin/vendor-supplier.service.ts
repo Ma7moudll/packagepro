@@ -57,6 +57,10 @@ export interface VendorCapabilityView {
   productId: string | null;
   boxType: string | null;
   pricingFamily: string | null;
+  /** Phase B (DEC-1): the material dimension. NULL on a stored
+   *  row = material capability unverified (B1) — the view
+   *  reports it as-is; nothing infers a material here. */
+  materialCode: string | null;
   isActive: boolean;
 }
 
@@ -106,6 +110,7 @@ function capabilityView(row: {
   productId: string | null;
   boxType: string | null;
   pricingFamily: string | null;
+  materialCode?: string | null;
   isActive: boolean;
 }): VendorCapabilityView {
   return {
@@ -114,6 +119,7 @@ function capabilityView(row: {
     productId: row.productId ?? null,
     boxType: row.boxType ?? null,
     pricingFamily: row.pricingFamily ?? null,
+    materialCode: row.materialCode ?? null,
     isActive: row.isActive,
   };
 }
@@ -242,6 +248,10 @@ export interface VendorCapabilityInput {
   productId: string | null;
   boxType: string | null;
   pricingFamily: string | null;
+  /** Phase B (DEC-1): the material dimension of the row. A row
+   *  may be product-scoped, material-scoped, or both; a row with
+   *  NO scope at all stays impossible. */
+  materialCode: string | null;
   isActive: boolean;
 }
 
@@ -261,26 +271,35 @@ export function validateCapabilityRows(input: unknown): VendorCapabilityInput[] 
     const productId = text(row.productId, 'productId');
     const boxType = text(row.boxType, 'boxType');
     const pricingFamily = text(row.pricingFamily, 'pricingFamily');
+    // Phase B: the material scope parses with the same text
+    // rules. Existence against the Material table is checked in
+    // replaceVendorCapabilities (the validator stays pure, like
+    // the tier writer's split). A frontend-only code such as
+    // 'egyptian-white' is not a Material row and is refused
+    // there — never mapped, never merged with another code.
+    const materialCode = text(row.materialCode, 'materialCode');
     if (pricingFamily !== null && !(PRICING_FAMILIES as readonly string[]).includes(pricingFamily)) {
       throw new ValidationError(
         `capabilities[${index}].pricingFamily must be one of ${PRICING_FAMILIES.join(', ')}`,
       );
     }
-    if (productId === null && boxType === null && pricingFamily === null) {
+    if (productId === null && boxType === null && pricingFamily === null && materialCode === null) {
       throw new ValidationError(
-        `capabilities[${index}] must name at least one of productId, boxType, pricingFamily`,
+        `capabilities[${index}] must name at least one of productId, boxType, pricingFamily, materialCode`,
       );
     }
     if (row.isActive !== undefined && typeof row.isActive !== 'boolean') {
       throw new ValidationError(`capabilities[${index}].isActive must be a boolean`);
     }
-    return { productId, boxType, pricingFamily, isActive: row.isActive ?? true };
+    return { productId, boxType, pricingFamily, materialCode, isActive: row.isActive ?? true };
   });
   const seen = new Set<string>();
   for (const row of rows) {
-    const key = `${row.productId ?? ''}|${row.boxType ?? ''}|${row.pricingFamily ?? ''}`;
+    const key = `${row.productId ?? ''}|${row.boxType ?? ''}|${row.pricingFamily ?? ''}|${row.materialCode ?? ''}`;
     if (seen.has(key)) {
-      throw new ValidationError('capabilities contain a duplicate row (same productId, boxType and pricingFamily)');
+      throw new ValidationError(
+        'capabilities contain a duplicate row (same productId, boxType, pricingFamily and materialCode)',
+      );
     }
     seen.add(key);
   }
@@ -306,6 +325,16 @@ export async function replaceVendorCapabilities(
     const product = await prisma.product.findUnique({ where: { id: productId as string } });
     if (!product) {
       throw new ValidationError(`capabilities reference an unknown productId: ${productId}`);
+    }
+  }
+  // Phase B: material references validate against the Material
+  // table, exactly like the tier writer's check — an unknown
+  // code (including frontend-only codes) refuses the WHOLE
+  // replace before anything is written.
+  for (const materialCode of new Set(rows.map((row) => row.materialCode).filter(Boolean))) {
+    const material = await prisma.material.findUnique({ where: { code: materialCode as string } });
+    if (!material) {
+      throw new ValidationError(`capabilities reference an unknown materialCode: ${materialCode}`);
     }
   }
   const before = await listVendorCapabilities(vendorId);

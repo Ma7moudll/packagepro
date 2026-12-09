@@ -26,10 +26,20 @@ import { NotFoundError, ValidationError } from '../../utils/errors';
  *   price, the specific one wins.
  * - Vendor eligibility is gated BEFORE price: the vendor must
  *   be active, not suspended, and verified (Vendor.status is
- *   the verification lifecycle); where the vendor declares
- *   capabilities, one must match the product; the vendor-level
- *   MOQ (Vendor.minOrderQuantity) must be met. Monthly capacity
- *   is reported where the data carries it, never invented.
+ *   the verification lifecycle); the capability gate below must
+ *   pass; the vendor-level MOQ (Vendor.minOrderQuantity) must
+ *   be met. Monthly capacity is reported where the data
+ *   carries it, never invented.
+ * - Phase B (F2, DEC-1 + B1 + B2): capability has TWO
+ *   independent dimensions — product and material — and the
+ *   gate is conjunctive over them. A vendor with no active
+ *   capability rows is refused (the Stage-3 skip is abolished);
+ *   a NULL row materialCode is UNKNOWN, never a wildcard, and
+ *   a material is never inferred from a price tier; a product
+ *   capability never satisfies a material demand. "Verified
+ *   capability" = a row written through the audited admin
+ *   completion workflow, active, on a verified vendor, matching
+ *   the request on every dimension the request carries.
  * - Every eligible vendor is evaluated INDEPENDENTLY. Selection
  *   ranks the vendors that CAN price (lowest total cost first);
  *   an ineligible vendor is never picked at any price.
@@ -143,6 +153,8 @@ type CapabilityRow = {
   productId: string | null;
   boxType: string | null;
   pricingFamily: string | null;
+  /** Phase B: the material dimension. NULL = unverified (B1). */
+  materialCode: string | null;
   isActive: boolean;
 };
 
@@ -213,10 +225,38 @@ function evaluateVendor(
     );
   }
 
+  // Phase B (F2, DEC-1 + B1 + B2): the capability gate.
+  // Product capability and material capability are SEPARATE
+  // conditions and both must hold (conjunctive):
+  //  - zero active capability rows → CAPABILITY_MISMATCH. The
+  //    Stage-3 skip (a vendor declaring nothing passed the
+  //    gate) is abolished in every automatic path; the only
+  //    route back is the admin capability completion workflow.
+  //  - a NULL row materialCode NEVER satisfies a material
+  //    demand: unknown is not a wildcard, and a material is
+  //    never inferred from a price tier.
+  //  - a product capability never satisfies a material demand;
+  //    for a product-less material request the matching row
+  //    must carry NO product claim (its scope is a product).
+  // A product-only request makes no material demand (the row's
+  // material field is not consulted). A dimensionless request
+  // (product- and material-less, reachable only vendorId-scoped
+  // from the PO path) is matched by any active row — the
+  // vendor's unscoped tiers then decide.
   const activeCaps = capabilities.filter((cap) => cap.isActive);
-  if (activeCaps.length > 0) {
-    const matches = activeCaps.some(
-      (cap) =>
+  if (activeCaps.length === 0) {
+    return emptyEvaluation(
+      vendor,
+      base,
+      'CAPABILITY_MISMATCH',
+      'vendor declares no active capabilities',
+    );
+  }
+  const materialOk = (cap: CapabilityRow) =>
+    request.materialCode === null || cap.materialCode === request.materialCode;
+  const productOk = (cap: CapabilityRow) => {
+    if (request.productId !== null) {
+      return (
         (cap.productId !== null && cap.productId === request.productId) ||
         (cap.productId === null &&
           product !== null &&
@@ -226,16 +266,38 @@ function evaluateVendor(
         (cap.productId === null &&
           product !== null &&
           cap.pricingFamily !== null &&
-          cap.pricingFamily === product.productType),
-    );
-    if (!matches) {
-      return emptyEvaluation(
-        vendor,
-        base,
-        'CAPABILITY_MISMATCH',
-        'no active capability of this vendor matches the product',
+          cap.pricingFamily === product.productType)
       );
     }
+    if (request.materialCode === null) return true; // dimensionless: any active row
+    return cap.productId === null && cap.boxType === null && cap.pricingFamily === null;
+  };
+  if (!activeCaps.some((cap) => materialOk(cap) && productOk(cap))) {
+    // Name the failing dimension: prefer a row that fails
+    // exactly one dimension, so the recorded reason is the
+    // truthful, remediable one. The reason CODE stays
+    // CAPABILITY_MISMATCH either way.
+    let selectionReason = 'no active capability of this vendor matches the product and material';
+    const failsProductOnly = activeCaps.filter((cap) => materialOk(cap) && !productOk(cap));
+    const failsMaterialOnly = activeCaps.filter((cap) => productOk(cap) && !materialOk(cap));
+    if (failsProductOnly.length > 0) {
+      selectionReason =
+        request.productId !== null
+          ? 'no active capability of this vendor matches the product'
+          : 'no material-only capability of this vendor matches the request';
+    } else if (request.materialCode !== null) {
+      // The material dimension is implicated: either a row
+      // failed ONLY on material, or every row failed both
+      // dimensions. A NULL row material is reported as what it
+      // is — unverified (B1), the remediable state.
+      const unverified =
+        failsMaterialOnly.some((cap) => cap.materialCode === null) ||
+        (failsMaterialOnly.length === 0 && activeCaps.some((cap) => cap.materialCode === null));
+      selectionReason = unverified
+        ? `material capability unverified: no active capability records material '${request.materialCode}'`
+        : `no active capability of this vendor matches material '${request.materialCode}'`;
+    }
+    return emptyEvaluation(vendor, base, 'CAPABILITY_MISMATCH', selectionReason);
   }
 
   if (vendor.minOrderQuantity !== null && request.quantity < vendor.minOrderQuantity) {
@@ -349,7 +411,30 @@ function evaluateVendor(
   return { ...emptyEvaluation(vendor, base, reason, selectionReason), monthlyCapacity: vendor.monthlyCapacity ?? null };
 }
 
-export async function evaluateSupplierCosts(request: SupplierCostRequest): Promise<SupplierCostResult> {
+/**
+ * The read surface the engine needs. The global Prisma client
+ * satisfies it, and so does a transaction client — Phase B's PO
+ * final guard runs the SAME engine inside the PO-creation
+ * transaction, so the eligibility + approved-cost verdict that
+ * commits a PO is computed on the transaction's own reads, not
+ * on an earlier pre-flight's.
+ */
+export interface SupplierCostClient {
+  product: { findUnique: (args: any) => Promise<any> };
+  material: { findUnique: (args: any) => Promise<any> };
+  vendor: {
+    findUnique: (args: any) => Promise<any>;
+    findMany: (args: any) => Promise<any>;
+  };
+  vendorPriceTier: { findMany: (args: any) => Promise<any> };
+  vendorCapability: { findMany: (args: any) => Promise<any> };
+}
+
+export async function evaluateSupplierCosts(
+  request: SupplierCostRequest,
+  client?: SupplierCostClient,
+): Promise<SupplierCostResult> {
+  const db: SupplierCostClient = client ?? (prisma as unknown as SupplierCostClient);
   const quantity = request.quantity;
   if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1) {
     throw new ValidationError('quantity must be a positive integer');
@@ -384,30 +469,30 @@ export async function evaluateSupplierCosts(request: SupplierCostRequest): Promi
 
   let product: { productType: string; boxType: string | null } | null = null;
   if (productId !== null) {
-    product = (await prisma.product.findUnique({ where: { id: productId } })) as typeof product;
+    product = (await db.product.findUnique({ where: { id: productId } })) as typeof product;
     if (!product) throw new NotFoundError('Catalog product');
   }
   if (materialCode !== null) {
-    const material = await prisma.material.findUnique({ where: { code: materialCode } });
+    const material = await db.material.findUnique({ where: { code: materialCode } });
     if (!material) throw new ValidationError(`unknown materialCode: ${materialCode}`);
   }
 
   let vendors: VendorRow[];
   if (request.vendorId !== undefined && request.vendorId !== null) {
-    const vendor = (await prisma.vendor.findUnique({
+    const vendor = (await db.vendor.findUnique({
       where: { id: request.vendorId },
     })) as VendorRow | null;
     if (!vendor) throw new NotFoundError('Vendor');
     vendors = [vendor];
   } else {
-    vendors = (await prisma.vendor.findMany({ orderBy: [{ id: 'asc' }] })) as VendorRow[];
+    vendors = (await db.vendor.findMany({ orderBy: [{ id: 'asc' }] })) as VendorRow[];
   }
 
   const evaluations: VendorCostEvaluation[] = [];
   for (const vendor of vendors) {
     const [tiers, capabilities] = await Promise.all([
-      prisma.vendorPriceTier.findMany({ where: { vendorId: vendor.id } }),
-      prisma.vendorCapability.findMany({ where: { vendorId: vendor.id } }),
+      db.vendorPriceTier.findMany({ where: { vendorId: vendor.id } }),
+      db.vendorCapability.findMany({ where: { vendorId: vendor.id } }),
     ]);
     evaluations.push(
       evaluateVendor(
@@ -453,6 +538,9 @@ export async function evaluateSupplierCosts(request: SupplierCostRequest): Promi
  *  the RFQ_REQUIRED result explaining why no vendor qualifies.
  *  Lowest cost ranks first ONLY among vendors that already
  *  passed every eligibility gate. */
-export async function selectSupplierCost(request: SupplierCostRequest): Promise<SupplierCostResult> {
-  return evaluateSupplierCosts(request);
+export async function selectSupplierCost(
+  request: SupplierCostRequest,
+  client?: SupplierCostClient,
+): Promise<SupplierCostResult> {
+  return evaluateSupplierCosts(request, client);
 }

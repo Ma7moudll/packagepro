@@ -100,13 +100,19 @@ export class VendorRouterService {
     // Optional quantity override (one item-group of a multi-PO order).
     const totalQuantity = request.quantity ?? order.items.reduce((sum, item) => sum + item.quantity, 0);
 
-    // Get active vendors
+    // Candidate pool: active AND verified suppliers only
+    // (Phase B, F2). The router PROPOSES; it never grants
+    // eligibility — the supplier-cost engine is the sole
+    // authority on capability (product AND material), MOQ,
+    // currency and approved cost, and it re-verifies the
+    // proposed vendor before any PO is written. Material is
+    // deliberately NOT filtered here: the former empty
+    // material-filter block implied a check that did not
+    // exist; the engine owns that dimension end to end.
     const vendors = await prisma.vendor.findMany({
       where: {
         isActive: true,
-        ...(request.requirements.material && {
-          // Filter by material capability if needed
-        }),
+        status: 'verified',
       },
       include: {
         user: {
@@ -120,7 +126,7 @@ export class VendorRouterService {
     });
 
     if (vendors.length === 0) {
-      throw new NotFoundError('No active vendors available');
+      throw new NotFoundError('No active verified vendors available');
     }
 
     // Score each vendor
