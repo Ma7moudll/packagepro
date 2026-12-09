@@ -11,28 +11,31 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // best = the capability-less vendor — the selection inversion
 // that DEC-1 + B1 + B2 abolish.
 
-class MockDecimal {
-  v: number;
-  constructor(value: unknown) {
-    this.v = value instanceof MockDecimal ? value.v : Number(value ?? 0);
-  }
-  plus(other: unknown) {
-    return new MockDecimal(this.v + Number((other as MockDecimal)?.v ?? other));
-  }
-  times(other: unknown) {
-    return new MockDecimal(this.v * Number((other as MockDecimal)?.v ?? other));
-  }
-  comparedTo(other: unknown) {
-    const d = this.v - Number((other as MockDecimal)?.v ?? other);
-    return d < 0 ? -1 : d > 0 ? 1 : 0;
-  }
-  toFixed(dp: number) {
-    return this.v.toFixed(dp);
-  }
-  toString() {
-    return String(this.v);
-  }
-}
+const MockDecimal = vi.hoisted(
+  () =>
+    class MockDecimal {
+      v: number;
+      constructor(value: unknown) {
+        this.v = value instanceof MockDecimal ? value.v : Number(value ?? 0);
+      }
+      plus(other: unknown) {
+        return new MockDecimal(this.v + Number((other as MockDecimal)?.v ?? other));
+      }
+      times(other: unknown) {
+        return new MockDecimal(this.v * Number((other as MockDecimal)?.v ?? other));
+      }
+      comparedTo(other: unknown) {
+        const d = this.v - Number((other as MockDecimal)?.v ?? other);
+        return d < 0 ? -1 : d > 0 ? 1 : 0;
+      }
+      toFixed(dp: number) {
+        return this.v.toFixed(dp);
+      }
+      toString() {
+        return String(this.v);
+      }
+    },
+);
 
 vi.mock('@prisma/client', () => ({
   Prisma: { Decimal: MockDecimal },
