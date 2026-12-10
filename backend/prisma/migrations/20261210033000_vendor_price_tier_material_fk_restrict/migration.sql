@@ -1,0 +1,54 @@
+-- VendorPriceTier material referential integrity (FK CHANGE ONLY).
+-- Deploy order: no application code is coupled to this migration;
+-- it changes one constraint.
+--
+-- What this changes (one foreign key — nothing else):
+--   * vendor_price_tiers_materialCode_fkey: ON DELETE SET NULL
+--     becomes ON DELETE RESTRICT. ON UPDATE CASCADE is unchanged.
+--
+-- Why: under SET NULL, deleting a materials row referenced by a
+-- material-scoped price tier silently cleared the tier's
+-- materialCode. A NULL materialCode on a tier is a legitimate,
+-- deliberate commercial state — a general (unscoped) tier that
+-- the pricing engine applies to any material in its product
+-- scope, with material-specific tiers taking priority. The
+-- deletion-driven conversion was neither authored nor audited:
+-- it silently widened a supplier's price to materials that price
+-- never covered. Under RESTRICT the database itself refuses the
+-- deletion while any tier references the material — enforced even
+-- if an application-level guard is bypassed or absent (today no
+-- application path deletes materials at all; the rule belongs in
+-- the constraint).
+--
+-- What this deliberately does NOT change:
+--   * Deliberate general tiers: creating a tier with
+--     materialCode NULL stays allowed, and the engine's
+--     specific-beats-general ordering is untouched.
+--   * The existing audited admin conversion of a tier from a
+--     specific material to NULL stays possible — that is an
+--     UPDATE of the referencing row, which a delete-action
+--     constraint does not govern.
+--   * The other three Material foreign keys (quotes — already
+--     RESTRICT since Phase B.1.1 — vendor capabilities, supplier
+--     RFQs) keep their current actions; they are separate
+--     decisions with their own blast radius and are NOT touched
+--     here.
+--   * Zero data statements: no row is updated, deleted, or
+--     backfilled. NULL-material tiers are untouched (a NULL
+--     reference never triggers a referential action).
+--   * Re-ADD validation cannot fail on existing data: the
+--     replaced constraint already guarantees every non-NULL
+--     vendor_price_tiers.materialCode resolves to a live
+--     materials(code); only the delete action differs.
+--
+-- The two statements below are byte-identical to the delta
+-- `prisma migrate diff` generates for the schema change
+-- (VendorPriceTier.material onDelete: SetNull -> Restrict).
+-- Rollback is a compensating FORWARD migration restoring
+-- ON DELETE SET NULL.
+
+-- DropForeignKey
+ALTER TABLE "vendor_price_tiers" DROP CONSTRAINT "vendor_price_tiers_materialCode_fkey";
+
+-- AddForeignKey
+ALTER TABLE "vendor_price_tiers" ADD CONSTRAINT "vendor_price_tiers_materialCode_fkey" FOREIGN KEY ("materialCode") REFERENCES "materials"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
