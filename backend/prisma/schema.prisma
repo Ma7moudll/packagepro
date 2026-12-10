@@ -693,7 +693,7 @@ model SupplierRfq {
   quoteRequest QuoteRequest? @relation(fields: [quoteRequestId], references: [id], onDelete: SetNull)
   order        Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
   product      Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
-  material     Material?     @relation(fields: [materialCode], references: [code], onDelete: SetNull)
+  material     Material?     @relation(fields: [materialCode], references: [code], onDelete: Restrict)
   invitations  SupplierRfqInvitation[]
   responses    SupplierRfqResponse[]
   // Phase B (F2): the routing review this RFQ was opened to

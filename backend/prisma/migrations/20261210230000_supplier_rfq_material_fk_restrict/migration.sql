@@ -1,0 +1,60 @@
+-- SupplierRfq material referential integrity (FK CHANGE ONLY).
+-- Deploy order: no application code is coupled to this migration;
+-- it changes one constraint.
+--
+-- What this changes (one foreign key — nothing else):
+--   * supplier_rfqs_materialCode_fkey: ON DELETE SET NULL
+--     becomes ON DELETE RESTRICT. ON UPDATE CASCADE is unchanged.
+--
+-- Why: under SET NULL, deleting a materials row referenced by a
+-- supplier RFQ silently cleared the RFQ's materialCode. RFQ
+-- approval copies the RFQ's materialCode into the VendorPriceTier
+-- it creates, with no material-existence or capability re-check —
+-- so a material deleted between RFQ creation and approval turned
+-- a scoped RFQ into an UNSCOPED (general) price tier, and the
+-- cost engine then priced other materials from a cost that was
+-- only ever quoted for the deleted one (proven end-to-end in the
+-- SupplierRFQ discovery round). This is a cost-scope integrity
+-- defect, not a privilege bypass: the widened tier is bounded to
+-- the exact quoted quantity, product scope survives, and the
+-- capability gate still decides eligibility at PO time. Under
+-- RESTRICT the database itself refuses the deletion while any
+-- RFQ references the material — enforced even if an
+-- application-level guard is bypassed or absent (today no
+-- application path deletes materials at all; the rule belongs in
+-- the constraint). This is the last of the four Material foreign
+-- keys to move to RESTRICT (quotes, vendor price tiers, and
+-- vendor capabilities already are).
+--
+-- What this deliberately does NOT change:
+--   * Authored NULL RFQs: a product-only RFQ with
+--     materialCode NULL remains a legitimate business case —
+--     creation, vendor response, and approval (which deliberately
+--     produces a material-unscoped tier, consistent with tier
+--     NULL = general) are unaffected. A NULL reference never
+--     triggers a referential action, and the INSUFFICIENT_SPEC
+--     rule (product and material both NULL is refused) is
+--     untouched. NULL does not become a new wildcard.
+--   * Pricing, RFQ, approval, and PO logic: untouched. No
+--     service, controller, validator, or UI change.
+--   * The other three Material foreign keys (quotes, vendor
+--     price tiers, vendor capabilities — already RESTRICT) are
+--     NOT touched here.
+--   * Zero data statements: no row is updated, deleted, or
+--     backfilled. NULL-material RFQ rows are untouched.
+--   * Re-ADD validation cannot fail on existing data: the
+--     replaced constraint already guarantees every non-NULL
+--     supplier_rfqs.materialCode resolves to a live
+--     materials(code); only the delete action differs.
+--
+-- The two statements below are byte-identical to the delta
+-- `prisma migrate diff` generates for the schema change
+-- (SupplierRfq.material onDelete: SetNull -> Restrict).
+-- Rollback is a compensating FORWARD migration restoring
+-- ON DELETE SET NULL.
+
+-- DropForeignKey
+ALTER TABLE "supplier_rfqs" DROP CONSTRAINT "supplier_rfqs_materialCode_fkey";
+
+-- AddForeignKey
+ALTER TABLE "supplier_rfqs" ADD CONSTRAINT "supplier_rfqs_materialCode_fkey" FOREIGN KEY ("materialCode") REFERENCES "materials"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
