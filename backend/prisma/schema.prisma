@@ -442,7 +442,7 @@ model VendorCapability {
 
   vendor   Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   product  Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
-  material Material? @relation(fields: [materialCode], references: [code], onDelete: SetNull)
+  material Material? @relation(fields: [materialCode], references: [code], onDelete: Restrict)
 
   @@index([vendorId])
   @@index([productId])

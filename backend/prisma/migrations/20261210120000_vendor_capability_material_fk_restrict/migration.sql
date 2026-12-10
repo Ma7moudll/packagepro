@@ -1,0 +1,56 @@
+-- VendorCapability material referential integrity (FK CHANGE ONLY).
+-- Deploy order: no application code is coupled to this migration;
+-- it changes one constraint.
+--
+-- What this changes (one foreign key — nothing else):
+--   * vendor_capabilities_materialCode_fkey: ON DELETE SET NULL
+--     becomes ON DELETE RESTRICT. ON UPDATE CASCADE is unchanged.
+--
+-- Why: under SET NULL, deleting a materials row referenced by a
+-- vendor capability silently cleared the capability's
+-- materialCode. A capability's materialCode = NULL means material
+-- capability UNKNOWN / UNVERIFIED (Phase B, B1) — it never widens
+-- eligibility, and the pricing engine was proven fail-safe. The
+-- harm is to the record, not to eligibility: the deletion
+-- irreversibly destroyed admin-verified capability data (re-
+-- inserting the material under the same code does not restore the
+-- rows), and it manufactured states the audited admin writer
+-- refuses to author — duplicate capability tuples and a fully
+-- scope-less row. Under RESTRICT the database itself refuses the
+-- deletion while any capability references the material —
+-- enforced even if an application-level guard is bypassed or
+-- absent (today no application path deletes materials at all;
+-- the rule belongs in the constraint).
+--
+-- What this deliberately does NOT change:
+--   * Authored NULL capability rows: an admin may still write a
+--     product-scoped capability with materialCode NULL through
+--     the audited replace-set, and may still convert a scoped row
+--     to NULL the same way — those are UPDATEs of the referencing
+--     row, which a delete-action constraint does not govern.
+--   * NULL semantics (B1): NULL stays unknown/unverified, never
+--     a wildcard; the engine is untouched.
+--   * The other three Material foreign keys (quotes and vendor
+--     price tiers — already RESTRICT since Phases B.1.1 and the
+--     VendorPriceTier fix — and supplier RFQs, which keep
+--     ON DELETE SET NULL as a separate decision) are NOT touched
+--     here.
+--   * Zero data statements: no row is updated, deleted, or
+--     backfilled. NULL-material capability rows are untouched
+--     (a NULL reference never triggers a referential action).
+--   * Re-ADD validation cannot fail on existing data: the
+--     replaced constraint already guarantees every non-NULL
+--     vendor_capabilities.materialCode resolves to a live
+--     materials(code); only the delete action differs.
+--
+-- The two statements below are byte-identical to the delta
+-- `prisma migrate diff` generates for the schema change
+-- (VendorCapability.material onDelete: SetNull -> Restrict).
+-- Rollback is a compensating FORWARD migration restoring
+-- ON DELETE SET NULL.
+
+-- DropForeignKey
+ALTER TABLE "vendor_capabilities" DROP CONSTRAINT "vendor_capabilities_materialCode_fkey";
+
+-- AddForeignKey
+ALTER TABLE "vendor_capabilities" ADD CONSTRAINT "vendor_capabilities_materialCode_fkey" FOREIGN KEY ("materialCode") REFERENCES "materials"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
