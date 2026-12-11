@@ -33,6 +33,25 @@ const ORDER_NOTIFICATION_COLS: DeliveryColumns = {
   sentAt: 'createdNotificationSentAt',
 };
 
+// Phase E-2 (E2-DEC-01): dedicated delivery state for the
+// delivered/completed in-app notifications.
+const STATUS_NOTIFICATION_COLS: Record<'delivered' | 'completed', DeliveryColumns> = {
+  delivered: {
+    state: 'deliveredNotificationState',
+    failureCode: 'deliveredNotificationFailureCode',
+    attempts: 'deliveredNotificationAttempts',
+    lastAttemptAt: 'deliveredNotificationLastAttemptAt',
+    sentAt: 'deliveredNotificationSentAt',
+  },
+  completed: {
+    state: 'completedNotificationState',
+    failureCode: 'completedNotificationFailureCode',
+    attempts: 'completedNotificationAttempts',
+    lastAttemptAt: 'completedNotificationLastAttemptAt',
+    sentAt: 'completedNotificationSentAt',
+  },
+};
+
 /** Canonical JSON (sorted keys) so property order never changes the fingerprint. */
 function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
@@ -186,6 +205,16 @@ export function serializeOrder<T extends Record<string, any>>(
     createdNotificationAttempts: undefined,
     createdNotificationLastAttemptAt: undefined,
     createdNotificationSentAt: undefined,
+    deliveredNotificationState: undefined,
+    deliveredNotificationFailureCode: undefined,
+    deliveredNotificationAttempts: undefined,
+    deliveredNotificationLastAttemptAt: undefined,
+    deliveredNotificationSentAt: undefined,
+    completedNotificationState: undefined,
+    completedNotificationFailureCode: undefined,
+    completedNotificationAttempts: undefined,
+    completedNotificationLastAttemptAt: undefined,
+    completedNotificationSentAt: undefined,
   };
 }
 
@@ -422,6 +451,77 @@ export class OrderService {
       include: { items: true, customer: { include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } } } },
     });
     return { ...serializeOrder(fresh ?? order, 'admin'), notification };
+  }
+
+  private async attemptStatusNotification(
+    order: any,
+    which: 'delivered' | 'completed',
+  ): Promise<NotificationStatus> {
+    const customerUserId = order.customer?.user?.id;
+    return attemptNotification(prisma.order as any, order.id, STATUS_NOTIFICATION_COLS[which], async () => {
+      if (!customerUserId) return;
+      await notificationService.createIfUnseen(
+        customerUserId,
+        { entityType: 'order', entityId: order.id },
+        which === 'delivered'
+          ? {
+              type: 'delivery_confirmed',
+              title: `Order ${order.orderNumber} delivered`,
+              message: `Your order ${order.orderNumber} has been delivered.`,
+              link: `/orders/${order.id}`,
+            }
+          : {
+              type: 'review_requested',
+              title: `Share your feedback on ${order.orderNumber}`,
+              message: `Your order ${order.orderNumber} is complete. We'd love your review.`,
+              link: `/reviews`,
+            },
+      );
+    });
+  }
+
+  /** Phase E-2 (E2-DEC-03): administrative status-notification resend. */
+  async resendStatusNotification(
+    orderId: string,
+    which: 'delivered' | 'completed',
+    actor: { userId: string; role: string },
+  ): Promise<any> {
+    if (!actor || actor.role !== 'ADMIN') {
+      throw new AuthorizationError('Only admins can resend order notifications');
+    }
+    if (which !== 'delivered' && which !== 'completed') {
+      throw new ValidationError('which must be delivered or completed');
+    }
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true, customer: { include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } } } },
+    });
+    if (!order) throw new NotFoundError('Order');
+    // E-2 caveat closure: resend only when the order actually
+    // reached that state; refusal makes no provider call, no
+    // delivery-state change, and no success audit.
+    if (order.status !== which) {
+      throw new ConflictError(
+        `Order has not reached ${which}; status notification is not eligible for resend`,
+      );
+    }
+    const notification = await this.attemptStatusNotification(order, which);
+    await prisma.auditLog.create({
+      data: {
+        userId: actor.userId,
+        action: AuditAction.NOTIFICATION_RESENT,
+        resource: `order:${order.id}`,
+        details: { notification: which, state: notification.state, ...(notification.failureCode ? { failureCode: notification.failureCode } : {}) } as any,
+        ipAddress: 'unknown',
+        userAgent: 'unknown',
+        success: true,
+      },
+    });
+    const fresh = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true, customer: { include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } } } },
+    });
+    return { ...serializeOrder(fresh ?? order, 'admin'), statusNotification: notification };
   }
 
   private async createOrderRecord(data: CreateOrderData, options: {db?: import('@prisma/client').Prisma.TransactionClient} = {}): Promise<any> {
@@ -852,33 +952,14 @@ export class OrderService {
       throw new NotFoundError('Order');
     }
 
-    const customerUserId = updatedOrder.customer?.user?.id;
-    if (customerUserId) {
-      if (status === 'delivered') {
-        await notificationService.createIfUnseen(
-          customerUserId,
-          { entityType: 'order', entityId: orderId },
-          {
-            type: 'delivery_confirmed',
-            title: `Order ${updatedOrder.orderNumber} delivered`,
-            message: `Your order ${updatedOrder.orderNumber} has been delivered.`,
-            link: `/orders/${orderId}`,
-          }
-        );
-      }
-
-      if (status === 'completed') {
-        await notificationService.createIfUnseen(
-          customerUserId,
-          { entityType: 'order', entityId: orderId },
-          {
-            type: 'review_requested',
-            title: `Share your feedback on ${updatedOrder.orderNumber}`,
-            message: `Your order ${updatedOrder.orderNumber} is complete. We'd love your review.`,
-            link: `/reviews`,
-          }
-        );
-      }
+    // Phase E-2 (E2-DEC-01/02): delivered/completed notifications
+    // run through Phase D delivery state after the transition
+    // commits; failure is persisted and reported as typed status,
+    // never thrown into the committed result. Other transitions
+    // carry no notification field.
+    if (status === 'delivered' || status === 'completed') {
+      const statusNotification = await this.attemptStatusNotification(updatedOrder, status);
+      return { ...serializeOrder(updatedOrder, 'admin'), statusNotification };
     }
 
     // Reached from the admin status endpoint and trusted backend callers.

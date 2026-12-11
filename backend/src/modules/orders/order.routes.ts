@@ -11,6 +11,11 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
     return orderController.resendOrderCreatedNotification(request, reply);
   });
 
+  // Phase E-2 (E2-DEC-03): administrative status-notification resend.
+  fastify.post('/orders/:id/resend-status-notification', async (request, reply) => {
+    return orderController.resendStatusNotification(request, reply);
+  });
+
   fastify.get('/orders/:id', async (request, reply) => {
     return orderController.getOrder(request, reply);
   });

@@ -110,6 +110,19 @@ export class OrderController {
     return reply.send({ success: true, data: order });
   }
 
+  /** Phase E-2 (E2-DEC-03): administrative status-notification resend. */
+  async resendStatusNotification(request: FastifyRequest, reply: FastifyReply) {
+    const user = await requireAdmin(request, reply);
+    const orderId = (request.params as { id: string }).id;
+    const body = (request.body ?? {}) as { which?: string };
+    const order = await orderService.resendStatusNotification(
+      orderId,
+      body.which as 'delivered' | 'completed',
+      { userId: user.userId, role: user.role },
+    );
+    return reply.send({ success: true, data: order });
+  }
+
   async getOrder(request: FastifyRequest, reply: FastifyReply) {
     await authenticate(request, reply);
     const user = (request as AuthenticatedRequest).user;

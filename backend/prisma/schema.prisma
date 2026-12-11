@@ -891,6 +891,16 @@ model Order {
   createdNotificationAttempts      Int       @default(0)
   createdNotificationLastAttemptAt DateTime?
   createdNotificationSentAt        DateTime?
+  deliveredNotificationState         String    @default("not_sent")
+  deliveredNotificationFailureCode   String?
+  deliveredNotificationAttempts      Int       @default(0)
+  deliveredNotificationLastAttemptAt DateTime?
+  deliveredNotificationSentAt        DateTime?
+  completedNotificationState         String    @default("not_sent")
+  completedNotificationFailureCode   String?
+  completedNotificationAttempts      Int       @default(0)
+  completedNotificationLastAttemptAt DateTime?
+  completedNotificationSentAt        DateTime?
 
   idempotencyKey OrderIdempotencyKey?
 
