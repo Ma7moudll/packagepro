@@ -4,10 +4,10 @@ import cors from '@fastify/cors';
 import {corsOptions} from './utils/cors-options';
 import { jwtService } from './modules/auth/services/jwt.service';
 import rateLimit from '@fastify/rate-limit';
-import { connectRedis, isRedisEnabled, getRedisClient } from './lib/redis';
+import { connectRedis, disconnectRedis, isRedisEnabled, getRedisClient } from './lib/redis';
 import { logger } from './utils/logger';
 import { httpErrorHandler } from './utils/http-error-handler';
-import { startWorkers, getBackgroundWorkerStatus } from './workers';
+import { startWorkers, stopWorkers, getBackgroundWorkerStatus } from './workers';
 
 import { registerReviewFileRedaction } from './modules/designs/artwork-review-response';
 import { redactUrl } from './utils/redact-url';
@@ -286,17 +286,43 @@ async function start() {
   }
 }
 
-// Graceful shutdown
-process.on('SIGINT', async () => {
-  logger.info('Shutting down server...');
-  await server.close();
-  process.exit(0);
-});
+// Graceful shutdown: HTTP first, then workers (ordinary waiting close),
+// then the shared Redis client. One shared guard so SIGINT and SIGTERM
+// never run two shutdowns in parallel. No force close inside the app;
+// the external supervisor owns the hard deadline.
+let shuttingDown = false;
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) {
+    logger.info(`Shutdown already in progress, ignoring ${signal}`);
+    return;
+  }
+  shuttingDown = true;
+  logger.info(`Shutting down server (${signal})...`);
+  // Every stage is attempted even when an earlier stage fails: an HTTP
+  // close failure must never skip worker and Redis cleanup.
+  let failed = false;
+  try {
+    await server.close();
+  } catch (error) {
+    failed = true;
+    logger.error('HTTP server close failed; continuing shutdown', error);
+  }
+  try {
+    await stopWorkers();
+  } catch (error) {
+    failed = true;
+    logger.error('Worker shutdown failed; continuing shutdown', error);
+  }
+  try {
+    await disconnectRedis();
+  } catch (error) {
+    failed = true;
+    logger.error('Redis disconnect failed', error);
+  }
+  process.exit(failed ? 1 : 0);
+}
 
-process.on('SIGTERM', async () => {
-  logger.info('Shutting down server...');
-  await server.close();
-  process.exit(0);
-});
+process.on('SIGINT', () => { void shutdown('SIGINT'); });
+process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
 
 start();
