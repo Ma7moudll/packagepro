@@ -9,6 +9,8 @@ import { prisma } from "../../lib/prisma";
 import { z } from "zod";
 import { projectPOForVendor } from "../purchase-orders/po-vendor-view";
 import { projectVendorProfileForPortal } from "../vendors/vendor-view";
+import { requireAdmin } from "../../middleware/rbac";
+import { getAdminOrderProduction } from "./admin-production-projection";
 
 /**
  * The production service returns rows whose embedded purchase order
@@ -37,6 +39,14 @@ const updateProgressSchema = z.object({
 });
 
 export class ProductionController {
+  /** Phase E-3a: admin read-only production visibility for one order. */
+  async getAdminOrderProduction(request: FastifyRequest, reply: FastifyReply) {
+    await requireAdmin(request, reply);
+    const orderId = (request.params as { id: string }).id;
+    const data = await getAdminOrderProduction(orderId);
+    return reply.send({ success: true, data });
+  }
+
   async startProduction(request: FastifyRequest, reply: FastifyReply) {
     // Only the vendor assigned to the PO (or ADMIN) may start production.
     const { user, vendor } = await requireVendorProfile(request, reply);

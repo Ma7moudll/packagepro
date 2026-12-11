@@ -12,6 +12,11 @@ export const productionRoutes: FastifyPluginAsync = async (fastify) => {
     return productionController.updateProgress(request, reply);
   });
 
+  // Phase E-3a: admin read-only production visibility.
+  fastify.get('/admin/orders/:id/production', async (request, reply) => {
+    return productionController.getAdminOrderProduction(request, reply);
+  });
+
   fastify.get('/production/:id', async (request, reply) => {
     return productionController.getProduction(request, reply);
   });
