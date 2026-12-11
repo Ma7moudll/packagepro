@@ -291,6 +291,20 @@ export class SampleService {
         )
       )
         throw new ConflictError("Order is closed for sample review");
+      // E-1 (E-DEC-01 Option A): approving a sample starts
+      // production, so a cancelled/rejected PO refuses approval
+      // before any write. Rejecting stays allowed as
+      // record-keeping; it never touches the run.
+      if (
+        decision === "approved" &&
+        ["cancelled", "rejected"].includes(
+          sample.production.purchaseOrder.status,
+        )
+      )
+        throw new ConflictError(
+          "Purchase order is closed for production",
+          ERROR_REASONS.PO_CLOSED_FOR_PRODUCTION,
+        );
       const updated = await tx.sample.update({
         where: { id: sampleId },
         data: {

@@ -405,6 +405,14 @@ export class ProductionService {
         )
       )
         throw new ConflictError("Order is closed for production changes");
+      // E-1 (E-DEC-01 Option A): no progress on a cancelled or
+      // rejected PO; evaluated on the locked re-read, before
+      // any write.
+      if (["cancelled", "rejected"].includes(production.purchaseOrder.status))
+        throw new ConflictError(
+          "Purchase order is closed for production",
+          ERROR_REASONS.PO_CLOSED_FOR_PRODUCTION,
+        );
       await tx.production.update({
         where: { id: productionId },
         data: {
