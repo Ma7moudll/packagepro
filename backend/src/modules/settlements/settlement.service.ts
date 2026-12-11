@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { prisma } from '../../lib/prisma';
 import {
   NotFoundError,
@@ -231,9 +232,26 @@ export class SettlementService {
     }
 
     // Phase 2 — atomic claim (replaces the read-then-write status check).
+    // R19 contract phase 1: the claim freezes the payout snapshot, sets the
+    // stable business idempotency key and a fresh fencing token in the same
+    // statement. No real payout is activated by this.
+    const fencingToken = randomUUID();
     const claim = await prisma.settlement.updateMany({
       where: { id: settlementId, status: 'pending' },
-      data: { status: 'processing' },
+      data: {
+        status: 'processing',
+        payoutIdempotencyKey: probe.payoutIdempotencyKey ?? `settlement:${probe.id}`,
+        payoutSnapshot: {
+          settlementId: probe.id,
+          orderId: probe.orderId,
+          vendorId: probe.vendorId,
+          amount: probe.amount.toString(),
+          currency: probe.currency,
+          frozenAt: new Date().toISOString(),
+        },
+        payoutAttempt: { increment: 1 },
+        payoutFencingToken: fencingToken,
+      },
     });
     if (claim.count === 0) {
       throw new ValidationError('Settlement is not in pending status');
@@ -258,9 +276,14 @@ export class SettlementService {
         select: { notes: true },
       });
       await prisma.settlement.updateMany({
-        where: { id: settlementId, status: 'processing' },
+        // Fencing: only the claim holder may revert, and only because the
+        // post-claim sequence still has zero external side effects. Once a
+        // real transfer may have happened, reverting to pending is forbidden
+        // and the row must go to unknown/reconciliation instead.
+        where: { id: settlementId, status: 'processing', payoutFencingToken: fencingToken },
         data: {
           status: 'pending',
+          payoutFencingToken: null,
           notes: appendNote(
             current?.notes ?? null,
             `claim reverted after failure: ${String(error).slice(0, 200)}`

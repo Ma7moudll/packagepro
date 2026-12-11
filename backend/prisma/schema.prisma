@@ -40,6 +40,9 @@ enum SettlementStatus {
   processing
   completed
   failed
+  failed_retryable
+  failed_final
+  unknown
 }
 
 enum HandshakeStatus {
@@ -1696,6 +1699,13 @@ model Settlement {
   verificationPeriodEndsAt DateTime
   processedAt              DateTime?
   bankTransferId           String?
+  // R19 payout contract v1.0 phase 1: frozen snapshot + fencing. No real
+  // payout is activated by these fields; they guard a future provider call.
+  payoutIdempotencyKey     String?          @unique
+  payoutSnapshot           Json?
+  payoutAttempt            Int              @default(0)
+  payoutFencingToken       String?
+  payoutReference          String?          @unique
   receiptUrl               String? // PDF receipt URL
   notes                    String?          @db.Text
   createdAt                DateTime         @default(now())
