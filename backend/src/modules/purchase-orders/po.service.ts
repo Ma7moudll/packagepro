@@ -26,6 +26,20 @@ import { settleVendorForDeliveredOrder } from '../settlements/settlement.service
 import { poGenerator } from './po-generator';
 import { fileUploadService } from '../../services/file-upload/upload.service';
 import { emailService } from '../../services/email/email.service';
+import {
+  attemptNotification,
+  readNotificationStatus,
+  type DeliveryColumns,
+  type NotificationStatus,
+} from '../notifications/notification-delivery';
+
+const PO_NOTIFICATION_COLS: DeliveryColumns = {
+  state: 'notificationState',
+  failureCode: 'notificationFailureCode',
+  attempts: 'notificationAttempts',
+  lastAttemptAt: 'notificationLastAttemptAt',
+  sentAt: 'notificationSentAt',
+};
 import { vendorRouterService } from '../../services/vendor-router/router.service';
 import { handshakeService } from '../handshakes/handshake.service';
 import { randomUUID } from 'crypto';
@@ -172,14 +186,40 @@ export class POService {
     let handshake = await prisma.handshake.findUnique({
       where: { poId: current.id },
     });
+    let handshakeCreated = false;
     if (!handshake) {
       handshake = await handshakeService.createHandshake(current.id, current.vendorId);
-      await emailService.sendEmail({
-        to: current.vendor.user.email,
-        subject: `Purchase Order ${current.poNumber}`,
-        template: 'po-notification',
-        templateData: { po: current, handshake, vendor: current.vendor },
-      });
+      handshakeCreated = true;
+    }
+
+    // Phase D (DEC-5): the vendor email is a notification, never
+    // part of the commercial commit. Its delivery state persists
+    // on the PO row (approval pattern); failure is recorded and
+    // reported as a typed status, never thrown into the committed
+    // send. Attempt on first send (handshake just created) or when
+    // a previous attempt is recorded failed; a legacy PO whose
+    // handshake predates Phase D is not silently re-emailed — its
+    // persisted state stays visible for administrative resend.
+    let notification: NotificationStatus;
+    if (handshakeCreated || current.notificationState === 'failed') {
+      notification = await attemptNotification(
+        prisma.purchaseOrder,
+        current.id,
+        PO_NOTIFICATION_COLS,
+        () =>
+          emailService.sendEmail({
+            to: current.vendor.user.email,
+            subject: `Purchase Order ${current.poNumber}`,
+            template: 'po-notification',
+            templateData: { po: current, handshake, vendor: current.vendor },
+          }),
+      );
+    } else {
+      notification = await readNotificationStatus(
+        prisma.purchaseOrder,
+        current.id,
+        PO_NOTIFICATION_COLS,
+      );
     }
 
     if (current.status === 'draft' || !current.sentAt) {
@@ -194,7 +234,53 @@ export class POService {
       await this.auditPO(prisma, actorUserId, AuditAction.PO_SENT_TO_VENDOR, current);
     }
 
-    return { ...current, handshake, poDocumentUrl: current.poDocumentUrl };
+    return { ...current, handshake, poDocumentUrl: current.poDocumentUrl, notification };
+  }
+
+  /**
+   * Phase D (DEC-5): administrative resend of the vendor
+   * notification. Admin-only, audited, claim-protected against
+   * concurrent resends; never repeats the business transaction.
+   */
+  async resendPONotification(
+    poId: string,
+    actor: { userId: string; role: UserRole },
+  ): Promise<any> {
+    if (!actor || actor.role !== 'ADMIN') {
+      throw new AuthorizationError('Only admins can resend purchase order notifications');
+    }
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id: poId },
+      include: { vendor: { include: { user: true } }, order: true, handshake: true },
+    });
+    if (!po) {
+      throw new NotFoundError('Purchase Order');
+    }
+    if (!po.handshake) {
+      throw new ConflictError('Purchase order has not been sent yet; there is no notification to resend');
+    }
+    const notification = await attemptNotification(
+      prisma.purchaseOrder,
+      po.id,
+      PO_NOTIFICATION_COLS,
+      () =>
+        emailService.sendEmail({
+          to: po.vendor.user.email,
+          subject: `Purchase Order ${po.poNumber}`,
+          template: 'po-notification',
+          templateData: { po, handshake: po.handshake, vendor: po.vendor },
+        }),
+    );
+    await this.auditPO(prisma, actor.userId, AuditAction.NOTIFICATION_RESENT, po, {
+      notification: 'po_vendor_email',
+      state: notification.state,
+      ...(notification.failureCode ? { failureCode: notification.failureCode } : {}),
+    });
+    const fresh = await prisma.purchaseOrder.findUnique({
+      where: { id: po.id },
+      include: { vendor: { include: { user: true } }, order: true, handshake: true },
+    });
+    return { ...fresh, notification };
   }
 
   /**
@@ -648,13 +734,19 @@ export class POService {
     } else {
       for (const po of candidates) {
         const handshake = await prisma.handshake.findUnique({ where: { poId: po.id } });
-        completed.push({ ...po, handshake, poDocumentUrl: po.poDocumentUrl });
+        const notification = await readNotificationStatus(prisma.purchaseOrder, po.id, PO_NOTIFICATION_COLS);
+        completed.push({ ...po, handshake, poDocumentUrl: po.poDocumentUrl, notification });
       }
     }
     // POs that were already sent-complete are part of the order's
     // live set and are returned alongside, so the response always
     // describes the full live commitment set.
-    const alreadyComplete = liveExisting.filter(isSentComplete);
+    const alreadyComplete = await Promise.all(
+      liveExisting.filter(isSentComplete).map(async (po: any) => ({
+        ...po,
+        notification: await readNotificationStatus(prisma.purchaseOrder, po.id, PO_NOTIFICATION_COLS),
+      })),
+    );
     const all = [...alreadyComplete, ...completed];
 
     // NOTE (SEC-04A): the order deliberately stays `ready_for_routing`

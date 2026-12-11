@@ -179,6 +179,8 @@ enum AuditAction {
   ORDER_PAYMENT_REFUND_RECORDED
   PO_CREATED
   PO_SENT_TO_VENDOR
+  // Phase D (DEC-5): administrative notification resend.
+  NOTIFICATION_RESENT
   PO_CONFIRMED
   PO_REJECTED
   PO_CANCELLED
@@ -882,6 +884,16 @@ model Order {
   quoteId String? @unique
   quote   Quote?  @relation("QuoteOrder", fields: [quoteId], references: [id], onDelete: SetNull)
 
+  // Phase D (DEC-5): order-created notification delivery state
+  // (approval pattern). not_sent | sending | sent | failed.
+  createdNotificationState         String    @default("not_sent")
+  createdNotificationFailureCode   String?
+  createdNotificationAttempts      Int       @default(0)
+  createdNotificationLastAttemptAt DateTime?
+  createdNotificationSentAt        DateTime?
+
+  idempotencyKey OrderIdempotencyKey?
+
   // Relations
   customer        Customer         @relation(fields: [customerId], references: [id])
   items           OrderItem[]
@@ -1110,6 +1122,16 @@ model PurchaseOrder {
   printFileUrl   String?
   dielineFileUrl String?
   specsFileUrl   String?
+
+  // Phase D (DEC-5): vendor notification delivery state, approval
+  // pattern. not_sent | sending | sent | failed. The database is
+  // authoritative; no Redis dependency. A failed state is visible
+  // and admin-resendable; it never rolls back the PO.
+  notificationState         String    @default("not_sent")
+  notificationFailureCode   String?
+  notificationAttempts      Int       @default(0)
+  notificationLastAttemptAt DateTime?
+  notificationSentAt        DateTime?
 
   // Dates
   requestedDeliveryDate DateTime?
@@ -1432,6 +1454,21 @@ model Shipment {
   actualDeliveryDate    DateTime?
   trackingEvents        Json? // Array of tracking events
   podSignature          String? // Proof of delivery
+
+  // Phase D (DEC-5): per-notification delivery state (approval
+  // pattern): vendor label email and customer shipped email are
+  // tracked independently. not_sent | sending | sent | failed.
+  vendorNotificationState         String    @default("not_sent")
+  vendorNotificationFailureCode   String?
+  vendorNotificationAttempts      Int       @default(0)
+  vendorNotificationLastAttemptAt DateTime?
+  vendorNotificationSentAt        DateTime?
+  customerNotificationState         String    @default("not_sent")
+  customerNotificationFailureCode   String?
+  customerNotificationAttempts      Int       @default(0)
+  customerNotificationLastAttemptAt DateTime?
+  customerNotificationSentAt        DateTime?
+
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
@@ -1441,6 +1478,25 @@ model Shipment {
   @@index([dhlTrackingNumber])
   @@index([status])
   @@map("shipments")
+}
+
+// Phase D (DEC-6): POST /orders idempotency. One record per
+// (customer, key), written in the same transaction as the order
+// it protects, mirroring CheckoutAttempt's unique-orderId +
+// intent-hash convention. The fingerprint is a hash of the
+// canonical logical request; replay with a different fingerprint
+// is a deterministic conflict, never a second order.
+model OrderIdempotencyKey {
+  id          String   @id @default(cuid())
+  customerId  String
+  key         String
+  fingerprint String
+  orderId     String   @unique
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([customerId, key])
+  @@map("order_idempotency_keys")
 }
 
 // Batch T81: the admin-controlled VAT setting. A singleton row

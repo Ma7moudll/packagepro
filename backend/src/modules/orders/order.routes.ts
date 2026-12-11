@@ -6,6 +6,11 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
     return orderController.createOrder(request, reply);
   });
 
+  // Phase D (DEC-5): administrative notification resend.
+  fastify.post('/orders/:id/resend-created-notification', async (request, reply) => {
+    return orderController.resendOrderCreatedNotification(request, reply);
+  });
+
   fastify.get('/orders/:id', async (request, reply) => {
     return orderController.getOrder(request, reply);
   });

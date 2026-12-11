@@ -80,15 +80,34 @@ export class OrderController {
       });
     }
 
-    const order = await orderService.createOrder({
-      ...body,
-      customerId: customer.id,
-    });
+    // Phase D (DEC-6): optional Idempotency-Key header. Absent
+    // keeps legacy behaviour; present makes replay safe.
+    const idempotencyKey = request.headers?.['idempotency-key'];
+    const order = await orderService.createOrder(
+      {
+        ...body,
+        customerId: customer.id,
+      },
+      typeof idempotencyKey === 'string' && idempotencyKey.trim()
+        ? { idempotencyKey }
+        : {},
+    );
 
     return reply.status(201).send({
       success: true,
       data: order,
     });
+  }
+
+  /** Phase D (DEC-5): administrative order-created notification resend. */
+  async resendOrderCreatedNotification(request: FastifyRequest, reply: FastifyReply) {
+    const user = await requireAdmin(request, reply);
+    const orderId = (request.params as { id: string }).id;
+    const order = await orderService.resendOrderCreatedNotification(orderId, {
+      userId: user.userId,
+      role: user.role,
+    });
+    return reply.send({ success: true, data: order });
   }
 
   async getOrder(request: FastifyRequest, reply: FastifyReply) {

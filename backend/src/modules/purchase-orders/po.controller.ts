@@ -54,6 +54,17 @@ export class POController {
     });
   }
 
+  /** Phase D (DEC-5): administrative vendor-notification resend. */
+  async resendPONotification(request: FastifyRequest, reply: FastifyReply) {
+    const user = await requireAdmin(request, reply);
+    const poId = (request.params as { id: string }).id;
+    const po = await poService.resendPONotification(poId, {
+      userId: user.userId,
+      role: user.role,
+    });
+    return reply.send({ success: true, data: po });
+  }
+
   /**
    * Mission Stage 4: cancel a PO as a documented admin action
    * (reason required in the body, audited by the service).

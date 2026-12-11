@@ -22,4 +22,9 @@ export const poRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/purchase-orders/:id/cancel', async (request, reply) => {
     return poController.cancelPO(request, reply);
   });
+
+  // Phase D (DEC-5): administrative notification resend.
+  fastify.post('/purchase-orders/:id/resend-notification', async (request, reply) => {
+    return poController.resendPONotification(request, reply);
+  });
 };

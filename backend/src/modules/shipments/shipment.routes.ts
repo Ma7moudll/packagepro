@@ -6,6 +6,11 @@ export const shipmentRoutes: FastifyPluginAsync = async (fastify) => {
     return shipmentController.createShipment(request, reply);
   });
 
+  // Phase D (DEC-5): administrative notification resend.
+  fastify.post('/shipments/:id/resend-notification', async (request, reply) => {
+    return shipmentController.resendShipmentNotification(request, reply);
+  });
+
   fastify.get('/shipments/:id/tracking', async (request, reply) => {
     return shipmentController.getTracking(request, reply);
   });

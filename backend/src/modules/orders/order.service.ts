@@ -16,7 +16,37 @@ import {
   assertAllowedOrderStatusTransition,
   assertShipmentNotBlockedByCancelledPO,
 } from './order-status-transitions';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
+import {
+  attemptNotification,
+  type DeliveryColumns,
+  type NotificationStatus,
+} from '../notifications/notification-delivery';
+import { ERROR_REASONS } from '../../utils/error-reasons';
+import { AuditAction } from '../../types';
+
+const ORDER_NOTIFICATION_COLS: DeliveryColumns = {
+  state: 'createdNotificationState',
+  failureCode: 'createdNotificationFailureCode',
+  attempts: 'createdNotificationAttempts',
+  lastAttemptAt: 'createdNotificationLastAttemptAt',
+  sentAt: 'createdNotificationSentAt',
+};
+
+/** Canonical JSON (sorted keys) so property order never changes the fingerprint. */
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+}
+
+export function orderRequestFingerprint(data: CreateOrderData): string {
+  const { customerId: _customerId, ...logical } = data as CreateOrderData & Record<string, unknown>;
+  return createHash('sha256').update(canonicalJson(logical)).digest('hex');
+}
 import { computeOrderPaymentFigures } from '../payments/order-payment.service';
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
@@ -140,6 +170,22 @@ export function serializeOrder<T extends Record<string, any>>(
     // 4c: per-group shipping split persisted at order creation (metadata).
     shippingBreakdown:
       ((order.metadata as any)?.shippingBreakdown as any) ?? null,
+    // Phase D (DEC-5/D-2): typed notification status beside the
+    // committed result; raw delivery columns stay internal.
+    notification:
+      typeof order.createdNotificationState === 'string'
+        ? {
+            state: order.createdNotificationState,
+            ...(order.createdNotificationState === 'failed'
+              ? { failureCode: order.createdNotificationFailureCode ?? 'DELIVERY_FAILED' }
+              : {}),
+          }
+        : undefined,
+    createdNotificationState: undefined,
+    createdNotificationFailureCode: undefined,
+    createdNotificationAttempts: undefined,
+    createdNotificationLastAttemptAt: undefined,
+    createdNotificationSentAt: undefined,
   };
 }
 
@@ -256,7 +302,129 @@ export class OrderService {
   /**
    * Create a new order
    */
-  async createOrder(data: CreateOrderData, options: {db?: import('@prisma/client').Prisma.TransactionClient; notify?: boolean} = {}): Promise<any> {
+  /**
+   * Phase D (DEC-5 + DEC-6): order creation with notification
+   * delivery safety and optional POST /orders idempotency.
+   * The business transaction commits first; the order-created
+   * notification then attempts under its persisted delivery
+   * state and can never falsely fail the committed order.
+   * With an idempotency key, the key record and the order are
+   * written in one transaction under a unique (customer, key)
+   * constraint: replay returns the original order, a different
+   * logical payload under the same key is a deterministic 409,
+   * and concurrent identical requests create exactly one order.
+   * Without a key, legacy behaviour is preserved.
+   */
+  async createOrder(
+    data: CreateOrderData,
+    options: {
+      db?: import('@prisma/client').Prisma.TransactionClient;
+      notify?: boolean;
+      idempotencyKey?: string;
+    } = {},
+  ): Promise<any> {
+    const key = options.idempotencyKey?.trim();
+    if (key && !options.db) {
+      if (key.length > 200) throw new ValidationError('Idempotency-Key is too long');
+      const fingerprint = orderRequestFingerprint(data);
+      let created: any;
+      try {
+        created = await prisma.$transaction(async (tx) => {
+          const order = await this.createOrderRecord(data, { db: tx });
+          await tx.orderIdempotencyKey.create({
+            data: { customerId: data.customerId, key, fingerprint, orderId: order.id },
+          });
+          return order;
+        });
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'P2002') throw error;
+        const existing = await prisma.orderIdempotencyKey.findUnique({
+          where: { customerId_key: { customerId: data.customerId, key } },
+        });
+        if (!existing) throw error;
+        if (existing.fingerprint !== fingerprint) {
+          throw new ConflictError(
+            'Idempotency-Key was already used with a different order request',
+            ERROR_REASONS.IDEMPOTENCY_KEY_CONFLICT,
+          );
+        }
+        const order = await prisma.order.findUnique({
+          where: { id: existing.orderId },
+          include: { items: true, customer: { include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } } } },
+        });
+        if (!order) throw error;
+        return serializeOrder(order, 'owner');
+      }
+      return this.finishCreateOrder(created, options.notify);
+    }
+    const order = await this.createOrderRecord(data, { db: options.db });
+    if (options.db) {
+      // Caller-owned transaction (checkout): notification is the
+      // caller's post-commit concern, exactly as before Phase D.
+      return serializeOrder(order, 'owner');
+    }
+    return this.finishCreateOrder(order, options.notify);
+  }
+
+  private async finishCreateOrder(order: any, notify?: boolean): Promise<any> {
+    if (notify !== false && order.customer?.user?.id) {
+      const notification = await this.attemptOrderCreatedNotification(order);
+      return { ...serializeOrder(order, 'owner'), notification };
+    }
+    return serializeOrder(order, 'owner');
+  }
+
+  private async attemptOrderCreatedNotification(order: any): Promise<NotificationStatus> {
+    return attemptNotification(prisma.order, order.id, ORDER_NOTIFICATION_COLS, async () => {
+      await notificationService.createIfUnseen(
+        order.customer.user.id,
+        { entityType: 'order', entityId: order.id },
+        {
+          type: 'order_created',
+          title: `Order ${order.orderNumber} created`,
+          message: `Your order ${order.orderNumber} was received and is pending review.`,
+          link: `/orders/${order.id}`,
+        },
+      );
+    });
+  }
+
+  /**
+   * Phase D (DEC-5): administrative resend of the order-created
+   * notification. Admin-only, audited, claim-protected.
+   */
+  async resendOrderCreatedNotification(
+    orderId: string,
+    actor: { userId: string; role: string },
+  ): Promise<any> {
+    if (!actor || actor.role !== 'ADMIN') {
+      throw new AuthorizationError('Only admins can resend order notifications');
+    }
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true, customer: { include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } } } },
+    });
+    if (!order) throw new NotFoundError('Order');
+    const notification = await this.attemptOrderCreatedNotification(order);
+    await prisma.auditLog.create({
+      data: {
+        userId: actor.userId,
+        action: AuditAction.NOTIFICATION_RESENT,
+        resource: `order:${order.id}`,
+        details: { notification: 'order_created', state: notification.state, ...(notification.failureCode ? { failureCode: notification.failureCode } : {}) } as any,
+        ipAddress: 'unknown',
+        userAgent: 'unknown',
+        success: true,
+      },
+    });
+    const fresh = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true, customer: { include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } } } },
+    });
+    return { ...serializeOrder(fresh ?? order, 'admin'), notification };
+  }
+
+  private async createOrderRecord(data: CreateOrderData, options: {db?: import('@prisma/client').Prisma.TransactionClient} = {}): Promise<any> {
     const db = options.db ?? prisma;
     // Validate customer exists
     const customer = await db.customer.findUnique({
@@ -410,19 +578,6 @@ export class OrderService {
       },
     });
 
-    if (options.notify !== false && order.customer.user.id) {
-      await notificationService.createIfUnseen(
-        order.customer.user.id,
-        { entityType: 'order', entityId: order.id },
-        {
-          type: 'order_created',
-          title: `Order ${order.orderNumber} created`,
-          message: `Your order ${order.orderNumber} was received and is pending review.`,
-          link: `/orders/${order.id}`,
-        }
-      );
-    }
-
     // Link design if session ID provided
     if (data.designSessionId) {
       await db.design.updateMany({
@@ -431,7 +586,7 @@ export class OrderService {
       });
     }
 
-    return serializeOrder(order, 'owner');
+    return order;
   }
 
   /**

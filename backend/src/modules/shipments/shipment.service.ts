@@ -4,6 +4,28 @@ import { getShippingProvider } from '../../integrations/shipping/registry';
 import { emailService } from '../../services/email/email.service';
 import { notificationService } from '../notifications/notifications.service';
 import { assertShipmentNotBlockedByCancelledPO } from '../orders/order-status-transitions';
+import {
+  attemptNotification,
+  readNotificationStatus,
+  type DeliveryColumns,
+  type NotificationStatus,
+} from '../notifications/notification-delivery';
+import { AuditAction } from '../../types';
+
+const VENDOR_NOTIFICATION_COLS: DeliveryColumns = {
+  state: 'vendorNotificationState',
+  failureCode: 'vendorNotificationFailureCode',
+  attempts: 'vendorNotificationAttempts',
+  lastAttemptAt: 'vendorNotificationLastAttemptAt',
+  sentAt: 'vendorNotificationSentAt',
+};
+const CUSTOMER_NOTIFICATION_COLS: DeliveryColumns = {
+  state: 'customerNotificationState',
+  failureCode: 'customerNotificationFailureCode',
+  attempts: 'customerNotificationAttempts',
+  lastAttemptAt: 'customerNotificationLastAttemptAt',
+  sentAt: 'customerNotificationSentAt',
+};
 
 export class ShipmentService {
   /**
@@ -152,46 +174,123 @@ export class ShipmentService {
       return finalized;
     });
 
-    // Send label to vendor
-    if (poVendor?.user?.email) {
-      await emailService.sendEmail({
-        to: poVendor.user.email,
-        subject: `Shipping Label for Order ${order.orderNumber}`,
-        template: 'shipping-label',
-        templateData: {
-          order,
-          shipment,
-          labelUrl: dhlResult.labelUrl,
-        },
-      });
-    }
+    // Phase D (DEC-5): notifications run after the shipment/order
+    // transaction commits and can never falsely fail it. Each
+    // delivery state persists on the shipment row; failure is
+    // recorded, reported as a typed status, and admin-resendable.
+    const notifications = await this.attemptShipmentNotifications(shipment, order, poVendor, dhlResult);
 
-    // Notify customer
-    await emailService.sendEmail({
-      to: shipment.order.customer.user.email,
-      subject: `Your Order ${order.orderNumber} Has Shipped`,
-      template: 'order-shipped',
-      templateData: {
-        order,
-        shipment,
-        trackingNumber: dhlResult.trackingNumber,
+    return { ...shipment, notifications };
+  }
+
+  private async attemptShipmentNotifications(
+    shipment: any,
+    order: any,
+    poVendor: any,
+    dhlResult: { labelUrl?: string; trackingNumber?: string },
+  ): Promise<{ vendor: NotificationStatus; customer: NotificationStatus }> {
+    const vendor: NotificationStatus = poVendor?.user?.email
+      ? await attemptNotification(prisma.shipment, shipment.id, VENDOR_NOTIFICATION_COLS, () =>
+          emailService.sendEmail({
+            to: poVendor.user.email,
+            subject: `Shipping Label for Order ${order.orderNumber}`,
+            template: 'shipping-label',
+            templateData: { order, shipment, labelUrl: dhlResult.labelUrl },
+          }),
+        )
+      : await readNotificationStatus(prisma.shipment, shipment.id, VENDOR_NOTIFICATION_COLS);
+
+    const customer: NotificationStatus = await attemptNotification(
+      prisma.shipment,
+      shipment.id,
+      CUSTOMER_NOTIFICATION_COLS,
+      async () => {
+        await emailService.sendEmail({
+          to: shipment.order.customer.user.email,
+          subject: `Your Order ${order.orderNumber} Has Shipped`,
+          template: 'order-shipped',
+          templateData: { order, shipment, trackingNumber: dhlResult.trackingNumber },
+        });
+        if (shipment.order.customer.user.id) {
+          await notificationService.createIfUnseen(
+            shipment.order.customer.user.id,
+            { entityType: 'shipment', entityId: shipment.id },
+            {
+              type: 'shipment_created',
+              title: `Your order ${order.orderNumber} has shipped`,
+              message: `Tracking: ${dhlResult.trackingNumber}`,
+              link: `/orders/${order.id}`,
+            },
+          );
+        }
+      },
+    );
+
+    return { vendor, customer };
+  }
+
+  /**
+   * Phase D (DEC-5): administrative resend of one shipment
+   * notification ('vendor' | 'customer'). Admin-only, audited,
+   * claim-protected; never repeats the shipment transaction.
+   */
+  async resendShipmentNotification(
+    shipmentId: string,
+    which: 'vendor' | 'customer',
+    actor: { userId: string; role: string },
+  ): Promise<any> {
+    if (actor.role !== 'ADMIN') throw new AuthorizationError('Only admins may resend shipment notifications');
+    if (which !== 'vendor' && which !== 'customer') throw new ValidationError("which must be 'vendor' or 'customer'");
+    const shipment = await prisma.shipment.findUnique({
+      where: { id: shipmentId },
+      include: {
+        order: {
+          include: {
+            customer: { include: { user: true } },
+            purchaseOrders: { include: { vendor: { include: { user: true } } } },
+          },
+        },
       },
     });
+    if (!shipment) throw new NotFoundError('Shipment');
+    const order = shipment.order;
+    const poVendor = order.purchaseOrders[0]?.vendor;
+    const dhlResult = { labelUrl: shipment.labelUrl ?? undefined, trackingNumber: shipment.dhlTrackingNumber ?? undefined };
 
-    if (shipment.order.customer.user.id) {
-      await notificationService.createIfUnseen(
-        shipment.order.customer.user.id,
-        { entityType: 'shipment', entityId: shipment.id },
-        {
-          type: 'shipment_created',
-          title: `Your order ${order.orderNumber} has shipped`,
-          message: `Tracking: ${dhlResult.trackingNumber}`,
-          link: `/orders/${order.id}`,
-        }
+    let status: NotificationStatus;
+    if (which === 'vendor') {
+      if (!poVendor?.user?.email) throw new ValidationError('No vendor email on file for this shipment');
+      status = await attemptNotification(prisma.shipment, shipment.id, VENDOR_NOTIFICATION_COLS, () =>
+        emailService.sendEmail({
+          to: poVendor.user.email,
+          subject: `Shipping Label for Order ${order.orderNumber}`,
+          template: 'shipping-label',
+          templateData: { order, shipment, labelUrl: dhlResult.labelUrl },
+        }),
       );
+    } else {
+      const all = await this.attemptShipmentNotifications(shipment, order, null, dhlResult);
+      status = all.customer;
     }
-
-    return shipment;
+    await prisma.auditLog.create({
+      data: {
+        userId: actor.userId,
+        action: AuditAction.NOTIFICATION_RESENT,
+        resource: `shipment:${shipment.id}`,
+        details: { orderId: order.id, notification: `shipment_${which}_email`, state: status.state, ...(status.failureCode ? { failureCode: status.failureCode } : {}) } as any,
+        ipAddress: 'unknown',
+        userAgent: 'unknown',
+        success: true,
+      },
+    });
+    const fresh = await prisma.shipment.findUnique({ where: { id: shipment.id } });
+    return {
+      ...fresh,
+      notifications: {
+        vendor: await readNotificationStatus(prisma.shipment, shipment.id, VENDOR_NOTIFICATION_COLS),
+        customer: await readNotificationStatus(prisma.shipment, shipment.id, CUSTOMER_NOTIFICATION_COLS),
+      },
+    };
   }
 
   /**
