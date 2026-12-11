@@ -231,17 +231,55 @@ export class SettlementService {
       throw new ValidationError('Verification period has not ended yet');
     }
 
+    // R19.10 — frozen-snapshot mismatch refusal. Exact decimal comparison
+    // (Prisma.Decimal, never Number); formatting differences with equal
+    // value pass. The refusal note write is awaited and fail-closed: if it
+    // throws, the claim never proceeds. The claim below also pins amount
+    // and currency in its WHERE, so a concurrent edit between this check
+    // and the claim cannot slip different values through.
+    const frozen = probe.payoutSnapshot as
+      | { amount?: string; currency?: string }
+      | null;
+    if (frozen?.amount !== undefined && frozen?.currency !== undefined) {
+      const amountMatches = new Prisma.Decimal(frozen.amount).equals(probe.amount);
+      const currencyMatches = frozen.currency === probe.currency;
+      if (!amountMatches || !currencyMatches) {
+        const field = !amountMatches ? 'amount' : 'currency';
+        await prisma.settlement.update({
+          where: { id: settlementId },
+          data: {
+            notes: appendNote(
+              probe.notes,
+              `claim refused: ${field} differs from frozen payout snapshot`
+            ),
+          },
+        });
+        throw new ValidationError(
+          `Settlement ${field} differs from the frozen payout snapshot`
+        );
+      }
+    }
+
     // Phase 2 — atomic claim (replaces the read-then-write status check).
     // R19 contract phase 1: the claim freezes the payout snapshot, sets the
     // stable business idempotency key and a fresh fencing token in the same
     // statement. No real payout is activated by this.
     const fencingToken = randomUUID();
     const claim = await prisma.settlement.updateMany({
-      where: { id: settlementId, status: 'pending' },
+      where: {
+        id: settlementId,
+        status: 'pending',
+        ...(frozen?.amount !== undefined && frozen?.currency !== undefined
+          ? { amount: new Prisma.Decimal(frozen.amount), currency: frozen.currency }
+          : {}),
+      },
       data: {
         status: 'processing',
         payoutIdempotencyKey: probe.payoutIdempotencyKey ?? `settlement:${probe.id}`,
-        payoutSnapshot: {
+        // Option C: one fixed payment operation. The snapshot freezes at the
+        // first claim and is never overwritten by later attempts, even if
+        // the settlement row's amount or currency changes afterwards.
+        payoutSnapshot: probe.payoutSnapshot ?? {
           settlementId: probe.id,
           orderId: probe.orderId,
           vendorId: probe.vendorId,

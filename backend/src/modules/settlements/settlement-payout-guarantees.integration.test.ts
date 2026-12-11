@@ -81,4 +81,29 @@ describe.skipIf(!enabled)('settlement payout phase-1 guarantees', () => {
     expect(after.payoutIdempotencyKey).toBe(before.payoutIdempotencyKey);
     expect(after.payoutAttempt).toBe(before.payoutAttempt + 1);
   });
+
+  it('amount mismatch vs frozen snapshot is refused explicitly (R19.10)', async () => {
+    const before = await prisma.settlement.findUniqueOrThrow({ where: { id: settlementId } });
+    await prisma.settlement.update({ where: { id: settlementId }, data: { amount: 999 } });
+    await expect(settlementService.processSettlement(settlementId)).rejects.toThrow(/amount differs/);
+    const after = await prisma.settlement.findUniqueOrThrow({ where: { id: settlementId } });
+    expect(after.payoutSnapshot).toEqual(before.payoutSnapshot);
+    expect((after.payoutSnapshot as Record<string, unknown>).amount).toBe('60');
+    expect(after.status).toBe('pending');
+    expect(after.payoutAttempt).toBe(before.payoutAttempt);
+    expect(after.payoutIdempotencyKey).toBe(before.payoutIdempotencyKey);
+    expect(after.notes).toContain('amount differs from frozen payout snapshot');
+    await prisma.settlement.update({ where: { id: settlementId }, data: { amount: 60 } });
+  });
+
+  it('currency mismatch vs frozen snapshot is refused explicitly (R19.10)', async () => {
+    const before = await prisma.settlement.findUniqueOrThrow({ where: { id: settlementId } });
+    await prisma.settlement.update({ where: { id: settlementId }, data: { currency: 'USD' } });
+    await expect(settlementService.processSettlement(settlementId)).rejects.toThrow(/currency differs/);
+    const after = await prisma.settlement.findUniqueOrThrow({ where: { id: settlementId } });
+    expect(after.status).toBe('pending');
+    expect(after.payoutAttempt).toBe(before.payoutAttempt);
+    expect(after.notes).toContain('currency differs from frozen payout snapshot');
+    await prisma.settlement.update({ where: { id: settlementId }, data: { currency: 'EGP' } });
+  });
 });
