@@ -26,7 +26,7 @@ export default function VendorProductionPage() {
   const [reworkQty, setReworkQty] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    if (!authLoading && (!user || user.role !== "VENDOR")) router.push("/login")
+    if (!authLoading && (!user || user.role !== "MANUFACTURER")) router.push("/login")
   }, [user, authLoading, router])
 
   const load = useCallback(async () => {
@@ -54,7 +54,7 @@ export default function VendorProductionPage() {
   }, [])
 
   useEffect(() => {
-    if (user?.role === "VENDOR") void load()
+    if (user?.role === "MANUFACTURER") void load()
   }, [user, load])
 
   const act = async (key: string, fn: () => Promise<unknown>) => {
