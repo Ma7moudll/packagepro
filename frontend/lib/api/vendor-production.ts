@@ -1,4 +1,16 @@
-import { apiGet, apiPost } from './client'
+import { apiGet as apiGetEnvelope, apiPost as apiPostEnvelope } from './client'
+
+// Backend replies use a { success, data } envelope and the shared
+// helpers return it untouched; unwrap once here so pages receive data.
+async function apiGet<T>(path: string): Promise<T> {
+  const res = await apiGetEnvelope<T>(path)
+  return res.data
+}
+async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  const res = await apiPostEnvelope<T>(path, body)
+  return res.data
+}
+
 
 /** Phase E-3e: vendor production portal over existing routes only.
  *  QA is read-only for vendors; customer approvals arrive as an
