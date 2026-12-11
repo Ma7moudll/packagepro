@@ -2215,3 +2215,46 @@ model DielineAsset {
 
   @@map("dieline_assets")
 }
+
+enum PermissionGrantStatus {
+  requested
+  reviewed
+  approved
+  activated
+  rejected
+  revoked
+}
+
+model PermissionGrantRequest {
+  id             String                @id @default(cuid())
+  permission     String
+  targetUserId   String
+  status         PermissionGrantStatus @default(requested)
+  requestedById  String
+  reviewedById   String?
+  approvedById   String?
+  activatedById  String?
+  reason         String
+  rejectionReason String?
+  expiresAt      DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([targetUserId, permission, status])
+  @@map("permission_grant_requests")
+}
+
+model UserPermission {
+  id             String    @id @default(cuid())
+  userId         String
+  permission     String
+  grantRequestId String    @unique
+  grantedAt      DateTime  @default(now())
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  revokedById    String?
+  revokeReason   String?
+
+  @@index([userId, permission])
+  @@map("user_permissions")
+}
