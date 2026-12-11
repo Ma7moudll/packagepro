@@ -14,6 +14,7 @@ import { groupShippingByProductType } from '../../services/pricing-engine/calcul
 import { notificationService } from '../notifications/notifications.service';
 import {
   assertAllowedOrderStatusTransition,
+  assertShipmentNotBlockedByCancelledPO,
 } from './order-status-transitions';
 import { randomUUID } from 'crypto';
 import { computeOrderPaymentFigures } from '../payments/order-payment.service';
@@ -642,28 +643,42 @@ export class OrderService {
    * Shared guarded transition: conditional write on the observed current
    * status (a 0-row claim means the order moved concurrently → 409),
    * then reload, side-effect timestamps, and status notifications.
+   *
+   * Phase C / F3: the claim runs in a transaction under the order
+   * row lock (house order → PO → production), the same lock
+   * cancelPO takes first, so an administrative walk to
+   * shipped/delivered serialises against PO cancellation instead
+   * of racing it. After the lock, state is re-read and the DEC-4
+   * mirror guard refuses shipped/delivered when every PO on the
+   * order has been cancelled.
    */
   private async applyStatusTransition(
     orderId: string,
     fromStatus: OrderStatus,
     status: OrderStatus
   ): Promise<any> {
-    const claimed = await prisma.order.updateMany({
-      where: { id: orderId, status: fromStatus },
-      data: {
-        status,
-        ...(status === 'awaiting_approval' && { approvedAt: new Date() }),
-        ...(status === 'shipped' && { shippedAt: new Date() }),
-        ...(status === 'delivered' && { deliveredAt: new Date() }),
-        ...(status === 'completed' && { completedAt: new Date() }),
-      },
-    });
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id=${orderId} FOR UPDATE`;
+      if (status === 'shipped' || status === 'delivered') {
+        await assertShipmentNotBlockedByCancelledPO(tx, orderId);
+      }
+      const claimed = await tx.order.updateMany({
+        where: { id: orderId, status: fromStatus },
+        data: {
+          status,
+          ...(status === 'awaiting_approval' && { approvedAt: new Date() }),
+          ...(status === 'shipped' && { shippedAt: new Date() }),
+          ...(status === 'delivered' && { deliveredAt: new Date() }),
+          ...(status === 'completed' && { completedAt: new Date() }),
+        },
+      });
 
-    if (claimed.count === 0) {
-      throw new ConflictError(
-        `Order status changed concurrently: expected '${fromStatus}'`
-      );
-    }
+      if (claimed.count === 0) {
+        throw new ConflictError(
+          `Order status changed concurrently: expected '${fromStatus}'`
+        );
+      }
+    });
 
     const updatedOrder = await prisma.order.findUnique({
       where: { id: orderId },

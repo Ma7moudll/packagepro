@@ -118,6 +118,8 @@ export const REASON_ERROR_MESSAGES: Record<string, { en: string; ar: string }> =
   QUOTE_MATERIAL_INACTIVE: { en: "This material is no longer active. Choose an active material and try again.", ar: "هذه الخامة لم تعد نشطة. اختر خامة نشطة وحاول مرة أخرى." },
   DEPOSIT_NOT_SATISFIED: { en: "The required deposit for this order has not been received yet, so the purchase order cannot be sent to the supplier.", ar: "لم يتم استلام العربون المطلوب لهذا الطلب بعد، لذلك لا يمكن إرسال أمر الشراء إلى المورّد." },
   PO_NOT_SENDABLE: { en: "This purchase order cannot be sent in its current state.", ar: "لا يمكن إرسال أمر الشراء هذا في حالته الحالية." },
+  // Arabic wording supplied by Mahmoud (Phase C / F3, DEC-4).
+  PO_CANCELLATION_BLOCKED: { en: "This purchase order can no longer be cancelled: production has already started, quality work is open, or the order has shipped.", ar: "لا يمكن إلغاء أمر الشراء هذا بعد الآن: فقد بدأ الإنتاج بالفعل، أو توجد فحوصات جودة أو إعادة شغل مفتوحة، أو تم شحن الطلب." },
   PO_REJECTION_REASON_REQUIRED: { en: "A reason is required when rejecting a purchase order.", ar: "يجب ذكر سبب عند رفض أمر الشراء." },
   SPEC_SNAPSHOT_MISSING: { en: "Production can't start yet: no approved specification snapshot is bound to this purchase order. This needs an admin review.", ar: "لا يمكن بدء الإنتاج بعد: لا توجد لقطة مواصفات معتمدة مرتبطة بأمر الشراء هذا. يتطلب ذلك مراجعة إدارية." },
   SPEC_SNAPSHOT_MISMATCH: { en: "Production can't start: the approved specification or design files no longer match what was approved. This needs an admin review.", ar: "لا يمكن بدء الإنتاج: المواصفات المعتمدة أو ملفات التصميم لم تعد مطابقة لما تمت الموافقة عليه. يتطلب ذلك مراجعة إدارية." },

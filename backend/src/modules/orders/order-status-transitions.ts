@@ -64,6 +64,44 @@ export function isAllowedOrderStatusTransition(
   return (ORDER_STATUS_TRANSITIONS[from] ?? []).includes(to);
 }
 
+/**
+ * Phase C / F3 (DEC-4): the mirror image of the cancelPO guard.
+ * cancelPO refuses to cancel under a shipped/delivered order; this
+ * refuses to mark an order shipped/delivered when every PO on it
+ * has been cancelled (a cancelled PO exists and no live PO —
+ * draft/pending/confirmed, the house LIVE set — remains). A
+ * cancelled PO alongside a live replacement PO (reassignment) does
+ * not block shipment. Callers MUST hold the order row lock
+ * (order → PO → production house order) inside the same
+ * transaction as the status write, so the check serialises
+ * against cancelPO instead of racing it.
+ */
+export async function shipmentBlockedByCancelledPO(
+  tx: any,
+  orderId: string
+): Promise<boolean> {
+  const pos = await tx.purchaseOrder.findMany({
+    where: { orderId },
+    select: { status: true },
+  });
+  const hasCancelled = pos.some((po: any) => po.status === 'cancelled');
+  const hasLive = pos.some((po: any) =>
+    ['draft', 'pending', 'confirmed'].includes(po.status)
+  );
+  return hasCancelled && !hasLive;
+}
+
+export async function assertShipmentNotBlockedByCancelledPO(
+  tx: any,
+  orderId: string
+): Promise<void> {
+  if (await shipmentBlockedByCancelledPO(tx, orderId)) {
+    throw new ConflictError(
+      'Order cannot be marked shipped/delivered: its purchase order was cancelled and no live purchase order remains (DEC-4)'
+    );
+  }
+}
+
 /** Throws a 409 ConflictError when the transition is not in the matrix. */
 export function assertAllowedOrderStatusTransition(
   from: OrderStatus,

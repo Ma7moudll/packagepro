@@ -723,6 +723,26 @@ export class POService {
    * confirmed PO; a rejected or already-cancelled PO is refused.
    * The row is never deleted and never edited in place beyond
    * this transition.
+   *
+   * Phase C / F3 (DEC-4, approved 2026-12-11): ordinary
+   * cancellation is allowed only BEFORE production starts.
+   * Once a production run exists (pending or started), while QA
+   * or rework is open, or after shipment/delivery, ordinary
+   * cancellation is refused with PO_CANCELLATION_BLOCKED and
+   * nothing changes. The exceptional post-production admin
+   * workflow DEC-4 envisages is a separate future build; it is
+   * deliberately not created here.
+   *
+   * Concurrency: the guard runs inside the transaction under
+   * the house lock order (order row, then PO row, FOR UPDATE) —
+   * the same locks startProduction, QA, rework and sample
+   * writers take — so cancellation serialises against
+   * production start, QA creation and rework creation instead
+   * of racing them. Whichever side takes the locks first wins:
+   * a winning cancellation leaves the PO cancelled, which the
+   * production-start guard then refuses; a winning start/QA/
+   * rework leaves dependent activity the guard below refuses
+   * to cancel under.
    */
   async cancelPO(
     poId: string,
@@ -735,14 +755,66 @@ export class POService {
     const trimmed = (reason ?? '').trim();
     if (!trimmed) throw new ValidationError('A cancellation requires a reason');
     return prisma.$transaction(async (tx) => {
-      const po = await tx.purchaseOrder.findUnique({ where: { id: poId } });
-      if (!po) {
+      const lookup = await tx.purchaseOrder.findUnique({
+        where: { id: poId },
+        select: { orderId: true },
+      });
+      if (!lookup) {
         throw new NotFoundError('Purchase Order');
       }
+      await tx.$queryRaw`SELECT id FROM orders WHERE id=${lookup.orderId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM purchase_orders WHERE id=${poId} FOR UPDATE`;
+      const po = await tx.purchaseOrder.findUniqueOrThrow({
+        where: { id: poId },
+        include: { order: true, production: true },
+      });
       if (!['draft', 'pending', 'confirmed'].includes(po.status)) {
         throw new ConflictError(
           `Purchase order cannot be cancelled from status '${po.status}'`
         );
+      }
+      const blocked = (detail: string) =>
+        new ConflictError(
+          `Purchase order cannot be cancelled: ${detail}. ` +
+            'Ordinary cancellation is only available before production starts (DEC-4)',
+          ERROR_REASONS.PO_CANCELLATION_BLOCKED,
+        );
+      if (po.production) {
+        throw blocked(
+          po.production.status === 'not_started'
+            ? 'a production run is already recorded for it (pending start)'
+            : `production has already started (run status '${po.production.status}')`,
+        );
+      }
+      const openInspection = await tx.qualityInspection.findFirst({
+        where: {
+          poId,
+          OR: [{ status: 'DRAFT' }, { status: 'SUBMITTED', decision: null }],
+        },
+        select: { id: true },
+      });
+      if (openInspection) {
+        throw blocked('a quality inspection is open for it');
+      }
+      const openRework = await tx.reworkRecord.findFirst({
+        where: { poId, status: { in: ['REQUESTED', 'IN_PROGRESS', 'COMPLETED'] } },
+        select: { id: true, status: true },
+      });
+      if (openRework) {
+        throw blocked(`a rework cycle is still open for it (status '${openRework.status}')`);
+      }
+      const shipment = await tx.shipment.findUnique({
+        where: { orderId: po.orderId },
+        select: { status: true },
+      });
+      if (
+        ['shipped', 'delivered', 'completed'].includes(po.order.status) ||
+        (shipment &&
+          ['picked_up', 'in_transit', 'out_for_delivery', 'delivered'].includes(
+            shipment.status,
+          ))
+      ) {
+        throw blocked('the order has already shipped');
       }
       const updated = await tx.purchaseOrder.update({
         where: { id: poId },

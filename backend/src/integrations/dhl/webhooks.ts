@@ -7,6 +7,7 @@ import {
   settleVendorForDeliveredOrder,
   TERMINAL_ORDER_STATUSES,
 } from '../../modules/settlements/settlement.service';
+import { shipmentBlockedByCancelledPO } from '../../modules/orders/order-status-transitions';
 
 /**
  * SEC-03a — shipment lifecycle rank. Provider-confirmed transitions are
@@ -185,9 +186,20 @@ async function applyVerifiedState(
   verifiedStatus: string,
   reply: FastifyReply
 ): Promise<void> {
+  // Phase C / F3: resolve the order first so locks are taken in the
+  // house order (order row, then shipment row), serialising against
+  // cancelPO which locks the order row first.
+  const owner = await prisma.shipment.findUnique({
+    where: { id: shipmentId },
+    select: { orderId: true },
+  });
+  if (!owner) {
+    throw new Error('Shipment row disappeared before webhook transaction');
+  }
   await prisma.$transaction(async (tx) => {
-    // Row lock FIRST — no catches inside interactive transactions; any
+    // Row locks FIRST — no catches inside interactive transactions; any
     // statement error aborts the whole transaction (atomic event).
+    await tx.$executeRaw`SELECT id FROM "orders" WHERE id = ${owner.orderId} FOR UPDATE`;
     await tx.$executeRaw`SELECT id FROM "shipments" WHERE id = ${shipmentId} FOR UPDATE`;
 
     const fresh = await tx.shipment.findUnique({ where: { id: shipmentId } });
@@ -230,6 +242,13 @@ async function applyVerifiedState(
     });
 
     if (!isDelivered) return;
+
+    // Phase C / F3 (DEC-4): the tracking event above is recorded as
+    // carrier truth, but the order itself is never marked delivered
+    // when every PO on it was cancelled — that combination must not
+    // be committed. Settlements are skipped with it (no live PO
+    // means no confirmed PO to settle).
+    if (await shipmentBlockedByCancelledPO(tx, fresh.orderId)) return;
 
     // Guarded order transition — terminal states are never overwritten.
     await tx.order.updateMany({
