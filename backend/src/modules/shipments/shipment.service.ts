@@ -62,8 +62,25 @@ export class ShipmentService {
       where: { orderId },
     });
 
+    // DEC-SHIP-03: a failed reservation with a documented
+    // reconciliation audit may be reused in place. Any other
+    // existing shipment still blocks creation.
+    let reusableReservationId: string | null = null;
     if (existingShipment) {
-      throw new ValidationError('Shipment already exists for this order');
+      if (existingShipment.status === 'failed') {
+        const audits = await prisma.auditLog.findMany({
+          where: { resource: `shipment:${existingShipment.id}` },
+        });
+        const reconciled = audits.some(
+          (row) =>
+            ((row.details ?? {}) as Record<string, unknown>).decision ===
+            'DEC-SHIP-03',
+        );
+        if (reconciled) reusableReservationId = existingShipment.id;
+      }
+      if (!reusableReservationId) {
+        throw new ValidationError('Shipment already exists for this order');
+      }
     }
 
     // Calculate weight and dimensions from order items (simplified)
@@ -93,6 +110,12 @@ export class ShipmentService {
           throw new ValidationError('Order is not ready to ship');
         }
         await assertShipmentNotBlockedByCancelledPO(tx, orderId);
+        if (reusableReservationId) {
+          return tx.shipment.update({
+            where: { id: reusableReservationId },
+            data: { status: 'created', weight, dimensions, shippingMethod: 'express' },
+          });
+        }
         return tx.shipment.create({ data: { orderId, status: 'created', weight, dimensions, shippingMethod: 'express' } });
       });
     } catch (error) {

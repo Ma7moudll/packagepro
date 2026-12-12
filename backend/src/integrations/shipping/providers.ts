@@ -38,7 +38,7 @@ export class DhlShippingProvider implements ShippingProvider {
  * Replace the throwing bodies with the carrier's API calls once the account
  * and credentials exist; the required env vars are in .env.example.
  */
-export const REQUIRED_ENV: Record<Exclude<ShippingProviderKey, 'dhl'>, string[]> = {
+export const REQUIRED_ENV: Record<Exclude<ShippingProviderKey, 'dhl' | 'test_local_carrier'>, string[]> = {
   bosta: ['BOSTA_API_KEY'],
   aramex: [
     'ARAMEX_USERNAME',
@@ -50,7 +50,7 @@ export const REQUIRED_ENV: Record<Exclude<ShippingProviderKey, 'dhl'>, string[]>
 };
 
 abstract class EgyptianCarrierStub implements ShippingProvider {
-  abstract readonly key: Exclude<ShippingProviderKey, 'dhl'>;
+  abstract readonly key: Exclude<ShippingProviderKey, 'dhl' | 'test_local_carrier'>;
 
   private fail(): never {
     throw new ShippingProviderNotConfiguredError(

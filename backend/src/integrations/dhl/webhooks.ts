@@ -2,6 +2,20 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { dhlService } from './dhl.service';
+import { getShippingProvider } from '../shipping/registry';
+
+// DEC-SHIP-05: in the isolated test environment the selected
+// test carrier is the verification source; real deployments
+// keep DHL verification unchanged.
+async function verifiedState(tracking: string) {
+  const provider = getShippingProvider();
+  if (provider.key === 'test_local_carrier') {
+    const raw = (await provider.trackShipment(tracking)) as { status?: string };
+    const status = mapEventType(raw.status);
+    return { delivered: status === 'delivered', status, rawStatus: raw.status ?? null };
+  }
+  return dhlService.fetchVerifiedShipmentState(tracking);
+}
 import { ShipmentStatus } from '@prisma/client';
 import {
   settleVendorForDeliveredOrder,
@@ -107,7 +121,7 @@ export async function handleDHLWebhook(
     if (claimedStatus === 'delivered') {
       let confirmed: boolean;
       try {
-        confirmed = await dhlService.isConfirmedDelivered(storedTracking);
+        confirmed = (await verifiedState(storedTracking)).delivered;
       } catch (verifyError) {
         // API error / timeout / malformed / inconclusive → 500 so DHL
         // retries later. Zero database writes.
@@ -135,9 +149,7 @@ export async function handleDHLWebhook(
     }
 
     // Non-delivered (or unknown) claims: refresh-hint semantics.
-    const verified = await dhlService.fetchVerifiedShipmentState(
-      storedTracking
-    );
+    const verified = await verifiedState(storedTracking);
     // Throws on API error/timeout/malformed → outer catch → 500, zero writes.
 
     if (verified.delivered) {

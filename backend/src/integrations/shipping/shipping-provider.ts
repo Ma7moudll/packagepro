@@ -12,7 +12,7 @@
  * route next to the DHL one and reuses the same settlement pipeline.
  */
 
-export type ShippingProviderKey = 'dhl' | 'bosta' | 'aramex';
+export type ShippingProviderKey = 'dhl' | 'bosta' | 'aramex' | 'test_local_carrier';
 
 export interface ShipmentAddress {
   name: string;
