@@ -1,4 +1,4 @@
-import { prisma } from '../../lib/prisma';
+import { prisma, type DbClient } from '../../lib/prisma';
 import {
   AuthorizationError,
   ConflictError,
@@ -67,7 +67,7 @@ const iso = (value: Date | string | null | undefined): string | null =>
   value === null || value === undefined ? null : new Date(value).toISOString();
 
 async function audit(
-  tx: typeof prisma,
+  tx: DbClient,
   actorUserId: string,
   action: AuditAction,
   resource: string,
@@ -613,7 +613,7 @@ export function parseSupplierRfqListQuery(query: Record<string, unknown>): {
   page: number;
   limit: number;
   skip: number;
-  status?: string;
+  status?: (typeof SUPPLIER_RFQ_STATUSES)[number];
 } {
   const integer = (value: unknown, defaultValue: number) => {
     if (value === undefined) return defaultValue;
@@ -636,12 +636,12 @@ export function parseSupplierRfqListQuery(query: Record<string, unknown>): {
   ) {
     throw new ValidationError('Invalid page or limit: limit must be 1 to 100 and offset within supported range');
   }
-  let status: string | undefined;
+  let status: (typeof SUPPLIER_RFQ_STATUSES)[number] | undefined;
   if (query.status !== undefined) {
     if (typeof query.status !== 'string' || !(SUPPLIER_RFQ_STATUSES as readonly string[]).includes(query.status)) {
       throw new ValidationError('Unknown list status');
     }
-    status = query.status;
+    status = query.status as (typeof SUPPLIER_RFQ_STATUSES)[number];
   }
   return { page, limit, skip, status };
 }

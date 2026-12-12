@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma";
+import type { QualityDisposition } from "@prisma/client";
 import {
   AuthorizationError,
   ConflictError,
@@ -590,7 +591,7 @@ export class QAService {
           productionId: production.id,
           poId: production.poId,
           orderId: production.purchaseOrder.orderId,
-          disposition: input.disposition,
+          disposition: input.disposition as QualityDisposition,
           decidedById: actor.userId,
           decidedByRole: actor.role,
           reason: input.reason ?? null,
@@ -786,7 +787,7 @@ export class QAService {
         );
       }
       const conditions = Array.isArray(decision.conditions)
-        ? (decision.conditions as QACondition[])
+        ? (decision.conditions as unknown as QACondition[])
         : [];
       const condition = conditions.find((c) => c.id === conditionId);
       if (!condition) throw new NotFoundError("Condition");

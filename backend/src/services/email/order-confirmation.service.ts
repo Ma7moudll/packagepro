@@ -99,7 +99,7 @@ export async function loadOrderEmailData(orderId: string): Promise<OrderEmailDat
     language: emailLanguage((order.metadata as { language?: unknown } | null)?.language),
     orderNumber: order.orderNumber,
     createdAt: order.createdAt,
-    customerName: [user.firstName, user.lastName].filter(Boolean).join(' ') || order.shippingName,
+    customerName: [user.firstName, user.lastName].filter(Boolean).join(' ') || (order.shippingName ?? ''),
     customerEmail: user.email,
     items: order.items.map((i) => ({
       name: itemName(i), quantity: i.quantity, unitPrice: Number(i.unitPrice), totalPrice: Number(i.totalPrice),
@@ -113,7 +113,7 @@ export async function loadOrderEmailData(orderId: string): Promise<OrderEmailDat
     paymentStatus: order.payment?.status ?? 'pending',
     manualPayment: manual ? { reference: meta.providerRef ?? null, instructions: meta.instructions ?? null } : null,
     shippingAddress: {
-      name: order.shippingName, phone: order.shippingPhone,
+      name: order.shippingName ?? '', phone: order.shippingPhone ?? '',
       street: addr.street ?? '', city: addr.city ?? '', country: addr.country ?? '',
     },
     notes: order.notes,

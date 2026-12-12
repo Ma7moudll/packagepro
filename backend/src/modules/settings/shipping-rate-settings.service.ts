@@ -118,9 +118,10 @@ export function validateShippingRateInput(input: {
   if (input.bands.length > MAX_BANDS) {
     throw new ValidationError(`bands may contain at most ${MAX_BANDS} rows`);
   }
-  const bands: ShippingRateBand[] = input.bands.map((raw, index) => {
+  const rawBands: unknown[] = input.bands;
+  const bands: ShippingRateBand[] = rawBands.map((raw, index) => {
     const band = (raw ?? {}) as { maxWeightKg?: unknown; priceEgp?: unknown };
-    const isLast = index === input.bands.length - 1;
+    const isLast = index === rawBands.length - 1;
     const price = band.priceEgp;
     if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
       throw new ValidationError('band priceEgp must be a number (EGP, 0 or more)');

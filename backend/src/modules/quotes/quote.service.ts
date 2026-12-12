@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
-import { prisma } from '../../lib/prisma';
+import { prisma, type DbClient } from '../../lib/prisma';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils/errors';
 import { ERROR_REASONS } from '../../utils/error-reasons';
 import { AuditAction } from '../../types';
@@ -206,7 +206,7 @@ function iso(value: Date | string | null | undefined): string | null {
 }
 
 async function audit(
-  tx: typeof prisma,
+  tx: DbClient,
   actorUserId: string,
   action: AuditAction,
   resource: string,
@@ -231,7 +231,7 @@ export function parseQuoteListQuery(query: Record<string, unknown>): {
   page: number;
   limit: number;
   skip: number;
-  status?: string;
+  status?: (typeof QUOTE_REQUEST_STATUSES)[number];
 } {
   const integer = (value: unknown, defaultValue: number) => {
     if (value === undefined) return defaultValue;
@@ -254,12 +254,12 @@ export function parseQuoteListQuery(query: Record<string, unknown>): {
   ) {
     throw new ValidationError('Invalid page or limit: limit must be 1 to 100 and offset within supported range');
   }
-  let status: string | undefined;
+  let status: (typeof QUOTE_REQUEST_STATUSES)[number] | undefined;
   if (query.status !== undefined) {
     if (typeof query.status !== 'string' || !(QUOTE_REQUEST_STATUSES as readonly string[]).includes(query.status)) {
       throw new ValidationError('Unknown list status');
     }
-    status = query.status;
+    status = query.status as (typeof QUOTE_REQUEST_STATUSES)[number];
   }
   return { page, limit, skip, status };
 }
@@ -1391,7 +1391,7 @@ export async function respondToQuote(
         // No delivery address exists in the quote flow; it is
         // collected later. The columns are nullable for exactly
         // this source (migration 20261207090000).
-        shippingAddress: null,
+        shippingAddress: Prisma.DbNull,
         shippingName: null,
         shippingPhone: null,
         shippingEmail: null,

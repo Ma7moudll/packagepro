@@ -173,7 +173,7 @@ export function derivePOState(facts: POFacts): POQualityState {
   return "in_production";
 }
 
-const ORDER_STATUS_BY_PRIORITY: Array<[POQualityState, string]> = [
+const ORDER_STATUS_BY_PRIORITY: Array<[Exclude<POQualityState, "excluded" | "complete">, string]> = [
   ["quality_rejected", "quality_check"],
   ["rework_required", "quality_check"],
   ["blocked", "quality_check"],
@@ -186,7 +186,7 @@ const ORDER_STATUS_BY_PRIORITY: Array<[POQualityState, string]> = [
 /** The order-level aggregate, or null when every PO is excluded
  * (nothing governs — the caller leaves the order untouched). */
 export function deriveOrderStatus(poStates: POQualityState[]): string | null {
-  const live = poStates.filter((state) => state !== "excluded");
+  const live = poStates.filter((state): state is Exclude<POQualityState, "excluded"> => state !== "excluded");
   if (live.length === 0) return null;
   for (const [state, orderStatus] of ORDER_STATUS_BY_PRIORITY) {
     if (live.includes(state)) return orderStatus;

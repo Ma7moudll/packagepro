@@ -1,4 +1,4 @@
-import { prisma } from '../../lib/prisma';
+import { prisma, type DbClient } from '../../lib/prisma';
 import { NotFoundError, ValidationError } from '../../utils/errors';
 import { AuditAction } from '../../types';
 
@@ -159,7 +159,7 @@ function tierView(row: {
 }
 
 async function audit(
-  tx: typeof prisma,
+  tx: DbClient,
   actorUserId: string,
   action: AuditAction,
   resource: string,

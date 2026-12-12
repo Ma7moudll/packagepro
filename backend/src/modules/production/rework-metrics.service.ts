@@ -128,7 +128,7 @@ export async function computeReworkMetrics(
   const runsByVendor = group(productions, (p: any) => p.vendorId);
   const recordsByVendor = group(
     records,
-    (r: any) => vendorByProduction.get(r.productionId) ?? "unknown",
+    (r: any): string => String(vendorByProduction.get(r.productionId) ?? "unknown"),
   );
   for (const [vendorId, vendorRuns] of runsByVendor) {
     const vendorRecords = recordsByVendor.get(vendorId) ?? [];

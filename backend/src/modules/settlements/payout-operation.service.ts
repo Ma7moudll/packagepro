@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { prisma } from '../../lib/prisma';
 import { permissionService } from '../permissions/permission.service';
+import type { Permission } from '../permissions/permissions';
 import { AuthorizationError, ValidationError } from '../../utils/errors';
 
 // R20-B phases 2-6 (pre-provider): beneficiary lifecycle, operation
@@ -9,7 +10,7 @@ import { AuthorizationError, ValidationError } from '../../utils/errors';
 // here sends money. Raw SQL is used so database constraints stay the final
 // line of defence.
 
-async function require(actorId: string | undefined, permission: string): Promise<string> {
+async function requirePermission(actorId: string | undefined, permission: Permission): Promise<string> {
   if (!actorId || !(await permissionService.hasPermission(actorId, permission))) {
     throw new AuthorizationError(`${permission} is required`);
   }
@@ -27,7 +28,7 @@ async function audit(tx: any, operationId: string | null, actorId: string, event
 export const payoutOperationService = {
   // Phase 2 — beneficiary reference lifecycle
   async registerBeneficiary(actorId: string | undefined, settlementId: string, reference: string) {
-    const actor = await require(actorId, 'settlements.beneficiary_reference.write');
+    const actor = await requirePermission(actorId, 'settlements.beneficiary_reference.write');
     if (!reference?.trim()) throw new ValidationError('beneficiary reference is required');
     const id = randomUUID();
     await prisma.$executeRawUnsafe(
@@ -45,7 +46,7 @@ export const payoutOperationService = {
     decision: 'approved' | 'rejected',
     reason?: string
   ) {
-    const actor = await require(actorId, 'settlements.beneficiary_reference.approve');
+    const actor = await requirePermission(actorId, 'settlements.beneficiary_reference.approve');
     if (decision === 'rejected' && !reason?.trim()) {
       throw new ValidationError('rejection reason is required');
     }
@@ -64,7 +65,7 @@ export const payoutOperationService = {
 
   // Phase 3 — one operation per settlement, frozen content
   async createOperation(actorId: string | undefined, settlementId: string, beneficiaryReferenceId: string) {
-    const actor = await require(actorId, 'settlements.payout.execute');
+    const actor = await requirePermission(actorId, 'settlements.payout.execute');
     const rows = await prisma.$queryRawUnsafe<any[]>(
       `SELECT amount, currency FROM settlements WHERE id=$1`, settlementId
     );
@@ -101,7 +102,7 @@ export const payoutOperationService = {
       `SELECT "initiatingActorId", status FROM settlement_payout_operations WHERE id=$1`, operationId
     );
     if (!ops.length) throw new ValidationError('operation not found');
-    await require(actorId, 'settlements.payout.execute');
+    await requirePermission(actorId, 'settlements.payout.execute');
     if (ops[0].status === 'unknown' || ops[0].status === 'succeeded') {
       throw new ValidationError(`operation is ${ops[0].status}; no new attempt`);
     }
@@ -133,7 +134,7 @@ export const payoutOperationService = {
       `SELECT "initiatingActorId" FROM settlement_payout_operations WHERE id=$1`, operationId
     );
     if (!ops.length) throw new ValidationError('operation not found');
-    await require(ops[0].initiatingActorId, 'settlements.payout.execute');
+    await requirePermission(ops[0].initiatingActorId, 'settlements.payout.execute');
     const token = randomUUID();
     const rows = await prisma.$queryRawUnsafe<any[]>(
       `UPDATE settlement_payout_attempts SET status='reserved', "fencingToken"=$1, "updatedAt"=now()
@@ -200,7 +201,7 @@ export const payoutOperationService = {
     outcome: 'not_executed' | 'executed',
     evidence: string
   ) {
-    const actor = await require(actorId, 'settlements.reconciliation.review');
+    const actor = await requirePermission(actorId, 'settlements.reconciliation.review');
     if (!evidence?.trim()) throw new ValidationError('reconciliation evidence is required');
     const ops = await prisma.$queryRawUnsafe<any[]>(
       `SELECT "initiatingActorId", status, "reconciliationReviewerId" FROM settlement_payout_operations WHERE id=$1`, operationId

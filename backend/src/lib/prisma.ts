@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -15,3 +15,6 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 export default prisma;
+
+/** Accepts the root client or a transaction client. */
+export type DbClient = PrismaClient | Prisma.TransactionClient;

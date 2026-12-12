@@ -394,6 +394,7 @@ export async function resolveRoutingReview(
       throw new ConflictError('routing review is no longer open');
     }
     const row = await tx.supplierRoutingReview.findUnique({ where: { id: review.id } });
+    if (!row) throw new ConflictError('routing review is no longer open');
     await auditReview(tx, actorUserId, AuditAction.ROUTING_REVIEW_RESOLVED, row, {
       stage: 'alternative_selected',
       resolvedVendorId: vendor.id,
@@ -428,6 +429,7 @@ export async function dismissRoutingReview(
       throw new ConflictError('routing review is no longer open');
     }
     const row = await tx.supplierRoutingReview.findUnique({ where: { id: review.id } });
+    if (!row) throw new ConflictError('routing review is no longer open');
     await auditReview(tx, actorUserId, AuditAction.ROUTING_REVIEW_DISMISSED, row, {
       resolutionNote: input.note,
     });
