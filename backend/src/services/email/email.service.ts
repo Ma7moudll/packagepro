@@ -22,6 +22,25 @@ const createTransporter = () => {
     return nodemailer.createTransport({ jsonTransport: true });
   }
 
+  if (provider === 'smtp') {
+    // Generic SMTP (any provider, or a local mail catcher in tests).
+    const host = process.env.EMAIL_SMTP_HOST;
+    const port = Number(process.env.EMAIL_SMTP_PORT);
+    if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error(
+        'EMAIL_PROVIDER=smtp requires EMAIL_SMTP_HOST and a valid EMAIL_SMTP_PORT'
+      );
+    }
+    const user = process.env.EMAIL_SMTP_USER;
+    const pass = process.env.EMAIL_SMTP_PASS;
+    return nodemailer.createTransport({
+      host,
+      port,
+      secure: process.env.EMAIL_SMTP_SECURE === 'true',
+      ...(user ? { auth: { user, pass } } : {}),
+    });
+  }
+
   if (provider === 'sendgrid') {
     // SendGrid via SMTP
     return nodemailer.createTransport({
