@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [mission-phase-b-1-quote-material-authority]
+  pull_request:
+    branches: [mission-phase-b-1-quote-material-authority]
+
+jobs:
+  backend:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: packagepro
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_DB: packagepro_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Backend TypeScript
+        working-directory: backend
+        run: npx tsc --noEmit
+      # Targeted approved tests only. The full backend suite has
+      # 144 known failures (DHL/tax clusters) tracked separately;
+      # this workflow does not claim a green full suite.
+      - name: Targeted shipping tests
+        working-directory: backend
+        run: npx vitest run src/integrations/shipping/test-carrier.test.ts
