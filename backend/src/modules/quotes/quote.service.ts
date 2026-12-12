@@ -1,3 +1,4 @@
+import { resolveProductIdBySlug } from '../catalog/resolve-product';
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma, type DbClient } from '../../lib/prisma';
@@ -1415,7 +1416,7 @@ export async function respondToQuote(
               // from the request configuration or any client
               // input: respondToQuote takes no body at all.
               material: issued.materialCode ?? undefined,
-              productId: fresh.row.productId ?? undefined,
+              productId: fresh.row.productId ?? (fresh.row.productSlug ? await resolveProductIdBySlug(fresh.row.productSlug) : undefined),
               designId: fresh.row.designId ?? undefined,
               config: structuredClone(configuration) as any,
               unitPrice: Number(issued.unitPrice),

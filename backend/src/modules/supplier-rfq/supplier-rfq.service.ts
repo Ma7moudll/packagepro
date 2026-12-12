@@ -490,6 +490,21 @@ export async function createSupplierRfq(
     if (!order) throw new NotFoundError('Order');
   }
 
+  // Resolve productSlug to the catalogue product so the matching
+  // engine receives the product identity (DEC-1: product AND
+  // material). An unknown slug is refused, never silently
+  // downgraded to a material-only request.
+  if (data.productSlug !== null && data.productId === null) {
+    const product = await prisma.product.findUnique({
+      where: { slug: data.productSlug },
+      select: { id: true },
+    });
+    if (!product) {
+      throw new ValidationError(`unknown productSlug: ${data.productSlug}`);
+    }
+    data.productId = product.id;
+  }
+
   // Recipients: the engine's vendor gates are the single
   // eligibility source. A named vendor that fails a gate refuses
   // the whole creation by name; an unnamed list takes every
