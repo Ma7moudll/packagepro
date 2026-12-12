@@ -7,6 +7,22 @@ import {
 import { requireAdmin } from '../../middleware/rbac';
 import { AuthorizationError, ValidationError } from '../../utils/errors';
 
+
+// Strip credential-bearing relations from PO responses. The vendor
+// user record (including its password hash) is never API output.
+export function sanitizePo(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sanitizePo);
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'passwordHash' || k === 'user') continue;
+      out[k] = sanitizePo(v);
+    }
+    return out;
+  }
+  return value;
+}
+
 export class POController {
   /**
    * SEC-04A: ADMIN-only. Previously any authenticated user could trigger
@@ -32,7 +48,7 @@ export class POController {
 
     return reply.status(201).send({
       success: true,
-      data: po,
+      data: sanitizePo(po),
     });
   }
 
@@ -50,7 +66,7 @@ export class POController {
 
     return reply.send({
       success: true,
-      data: po,
+      data: sanitizePo(po),
     });
   }
 
@@ -84,7 +100,7 @@ export class POController {
 
     return reply.send({
       success: true,
-      data: po,
+      data: sanitizePo(po),
     });
   }
 
@@ -95,7 +111,7 @@ export class POController {
 
     return reply.send({
       success: true,
-      data: po,
+      data: sanitizePo(po),
     });
   }
 
@@ -120,7 +136,7 @@ export class POController {
 
     return reply.send({
       success: true,
-      data: po,
+      data: sanitizePo(po),
     });
   }
 }

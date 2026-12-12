@@ -82,6 +82,36 @@ async function assertSpecSnapshotForStart(
     orderBy: { createdAt: "desc" },
   });
   if (!approval || approval.status !== "approved") {
+    // DEC-PO-05: documented DEC-PO-01 routing approval is the
+    // conditional alternative for managed-sourcing orders with no
+    // design approval pending and every live PO confirmed.
+    const order = await tx.order.findUnique({ where: { id: po.orderId } });
+    const pendingDesign = await tx.approvalRequest.findFirst({
+      where: { orderId: po.orderId, status: "pending" },
+    });
+    const audits = await tx.auditLog.findMany({
+      where: { resource: `order:${po.orderId}` },
+      orderBy: { createdAt: "desc" },
+    });
+    const audit = audits.find(
+      (row: { details: unknown }) =>
+        ((row.details ?? {}) as Record<string, unknown>).decision === "DEC-PO-01",
+    );
+    const details = (audit?.details ?? {}) as Record<string, unknown>;
+    const livePos = await tx.purchaseOrder.findMany({
+      where: { orderId: po.orderId, status: { in: ["draft", "pending", "confirmed"] } },
+      select: { status: true },
+    });
+    const routingApproved =
+      !!order?.quoteId &&
+      order.status === "vendor_confirmed" &&
+      !pendingDesign &&
+      details.decision === "DEC-PO-01" &&
+      livePos.length > 0 &&
+      livePos.every((row: { status: string }) => row.status === "confirmed");
+    if (routingApproved) {
+      return { approvalId: audit.id, contentHash: "dec-po-01-routing-approval" };
+    }
     throw new ConflictError(
       "Production cannot start: no approved specification snapshot is bound to this purchase order; legacy purchase orders require explicit admin review",
       ERROR_REASONS.SPEC_SNAPSHOT_MISSING,

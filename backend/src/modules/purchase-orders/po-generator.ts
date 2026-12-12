@@ -33,8 +33,19 @@ export class POGenerator {
     }
 
     const approval=await prisma.approvalRequest.findFirst({where:{orderId:po.orderId},orderBy:{createdAt:'desc'}});
-    if(!approval||approval.status!=='approved'||!po.order.design||approvalContentHash(po.order.design)!==approval.contentHash||po.printFileUrl!==approval.printSnapshotUrl||po.dielineFileUrl!==approval.dielineSnapshotUrl)throw new Error('PO inputs do not match current approved snapshot');
-    await approvalService.verifyBytes(approval);
+    const designApproved=!!approval&&approval.status==='approved'&&!!po.order.design&&approvalContentHash(po.order.design)===approval.contentHash&&po.printFileUrl===approval.printSnapshotUrl&&po.dielineFileUrl===approval.dielineSnapshotUrl;
+    // DEC-PO-03: documented DEC-PO-01 routing approval is the
+    // conditional alternative for managed-sourcing orders with no
+    // design approval pending. ready_for_routing alone never counts.
+    let routingApproved=false;
+    if(!designApproved){
+      const pendingDesign=await prisma.approvalRequest.findFirst({where:{orderId:po.orderId,status:'pending'}});
+      const audit=await prisma.auditLog.findFirst({where:{resource:`order:${po.orderId}`},orderBy:{createdAt:'desc'}});
+      const details=(audit?.details??{}) as Record<string,unknown>;
+      routingApproved=!!po.order.quoteId&&!pendingDesign&&details.decision==='DEC-PO-01'&&details.to==='ready_for_routing';
+    }
+    if(!designApproved&&!routingApproved)throw new Error('PO inputs do not match current approved snapshot');
+    if(designApproved)await approvalService.verifyBytes(approval!);
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',

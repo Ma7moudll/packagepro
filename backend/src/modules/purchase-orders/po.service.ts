@@ -1,6 +1,7 @@
 import {approvalService} from '../orders/approval.service';
 import {approvalContentHash} from '../orders/approval-snapshot';
 import { Prisma } from '@prisma/client';
+import { resolveProductIdBySlug } from '../catalog/resolve-product';
 import { prisma } from '../../lib/prisma';
 import {
   evaluateSupplierCosts,
@@ -425,11 +426,22 @@ export class POService {
     // Production files are shared across the POs of one order (there is a
     // single design at launch; per-group file split is a later piece).
     const approval=await prisma.approvalRequest.findFirst({where:{orderId},orderBy:{createdAt:'desc'}});
-    if(!approval||approval.status!=='approved'||!order.design||order.design.id!==approval.designId||approvalContentHash(order.design)!==approval.contentHash)throw new ConflictError('No current snapshot-bound approval. Legacy orders require explicit admin review');
-    if(order.items.some(i=>i.designId&&i.designId!==approval.designId))throw new ConflictError('Multiple design inputs need separate approvals; routing refused');
-    await approvalService.verifyBytes(approval);
-    const printFile={fileUrl:approval.printSnapshotUrl};
-    const dielineFile=approval.dielineSnapshotUrl?{fileUrl:approval.dielineSnapshotUrl}:null;
+    const designApproved=!!approval&&approval.status==='approved'&&!!order.design&&order.design.id===approval.designId&&approvalContentHash(order.design)===approval.contentHash;
+    // DEC-PO-02: conditional alternative for managed-sourcing orders
+    // with a documented DEC-PO-01 routing approval and no design
+    // approval pending. Any missing condition keeps the refusal.
+    let routingApproved=false;
+    if(!designApproved){
+      const pendingDesign=await prisma.approvalRequest.findFirst({where:{orderId,status:'pending'}});
+      const audit=await prisma.auditLog.findFirst({where:{resource:`order:${orderId}`},orderBy:{createdAt:'desc'}});
+      const details=(audit?.details??{}) as Record<string,unknown>;
+      routingApproved=!!order.quoteId&&order.status==='ready_for_routing'&&!pendingDesign&&details.decision==='DEC-PO-01'&&details.to==='ready_for_routing';
+    }
+    if(!designApproved&&!routingApproved)throw new ConflictError('No current snapshot-bound approval. Legacy orders require explicit admin review');
+    if(designApproved&&order.items.some(i=>i.designId&&i.designId!==approval!.designId))throw new ConflictError('Multiple design inputs need separate approvals; routing refused');
+    if(designApproved)await approvalService.verifyBytes(approval!);
+    const printFile=designApproved?{fileUrl:approval!.printSnapshotUrl}:{fileUrl:null as string|null};
+    const dielineFile=designApproved&&approval!.dielineSnapshotUrl?{fileUrl:approval!.dielineSnapshotUrl}:null;
     if(existing.some(po=>po.printFileUrl!==printFile.fileUrl||po.dielineFileUrl!==(dielineFile?.fileUrl??null)))throw new ConflictError('Existing PO attachments do not match approved snapshot; manual reconciliation required');
 
     // Mission Stage 4: classify the existing POs. LIVE statuses
@@ -521,9 +533,12 @@ export class POService {
         const group = groupsToCreate[i];
         const vendor = groupVendors[i];
         for (const item of group.items) {
+          // Legacy orders: resolve product identity at PO time
+          // only, without modifying historical order data.
+          const resolvedProductId = item.productId ?? (await resolveProductIdBySlug(item.productType));
           const result = await evaluateSupplierCosts({
             vendorId: vendor.id,
-            productId: item.productId ?? null,
+            productId: resolvedProductId,
             materialCode: item.material ?? null,
             quantity: item.quantity,
             currency: order.currency ?? 'EGP',
@@ -560,10 +575,12 @@ export class POService {
               'Order is not ready for routing (status changed concurrently)'
             );
           }
-          await tx.$queryRaw`SELECT id FROM designs WHERE id = ${approval.designId} FOR UPDATE`;
-          const bound=await tx.design.findUniqueOrThrow({where:{id:approval.designId}});
-          const current=await tx.approvalRequest.findUniqueOrThrow({where:{id:approval.id}});
-          if(current.status!=='approved'||approvalContentHash(bound)!==approval.contentHash)throw new ConflictError('Approved design changed before routing');
+          if(designApproved&&approval){
+            await tx.$queryRaw`SELECT id FROM designs WHERE id = ${approval.designId} FOR UPDATE`;
+            const bound=await tx.design.findUniqueOrThrow({where:{id:approval.designId}});
+            const current=await tx.approvalRequest.findUniqueOrThrow({where:{id:approval.id}});
+            if(current.status!=='approved'||approvalContentHash(bound)!==approval.contentHash)throw new ConflictError('Approved design changed before routing');
+          }
           // Mission Stage 4: the duplicate guard is per product
           // group over LIVE POs (the pre-Stage-4 any-PO count
           // would block reassignment after a rejection). The
@@ -604,7 +621,7 @@ export class POService {
               const result = await evaluateSupplierCosts(
                 {
                   vendorId: vendor.id,
-                  productId: item.productId ?? null,
+                  productId: item.productId ?? (await resolveProductIdBySlug(item.productType)),
                   materialCode: item.material ?? null,
                   quantity: item.quantity,
                   currency: order.currency ?? 'EGP',
@@ -725,18 +742,15 @@ export class POService {
     // passes; otherwise every candidate stays exactly as it is
     // (drafts stay draft, legacy rows stay unsent) and the caller
     // sees the gate state in the response.
+    // DEC-PO-03: creation ends at draft. Sending is an explicit,
+    // separate operation; no send, notification or audit side
+    // effect of sending runs here.
     const candidates = [...created, ...sendCandidates];
     const completed: any[] = [];
-    if (figures.depositSatisfied) {
-      for (const po of candidates) {
-        completed.push(await this.sendPOInternal(po, actorUserId));
-      }
-    } else {
-      for (const po of candidates) {
-        const handshake = await prisma.handshake.findUnique({ where: { poId: po.id } });
-        const notification = await readNotificationStatus(prisma.purchaseOrder, po.id, PO_NOTIFICATION_COLS);
-        completed.push({ ...po, handshake, poDocumentUrl: po.poDocumentUrl, notification });
-      }
+    for (const po of candidates) {
+      const handshake = await prisma.handshake.findUnique({ where: { poId: po.id } });
+      const notification = await readNotificationStatus(prisma.purchaseOrder, po.id, PO_NOTIFICATION_COLS);
+      completed.push({ ...po, handshake, poDocumentUrl: po.poDocumentUrl, notification });
     }
     // POs that were already sent-complete are part of the order's
     // live set and are returned alongside, so the response always
@@ -1043,6 +1057,34 @@ export class POService {
         'po-confirmed',
         logger
       );
+
+      // DEC-PO-04: when every live PO of the order is confirmed,
+      // the order moves ready_for_routing -> vendor_confirmed in
+      // this same transaction, with its own audit record. A
+      // cancelled PO never counts as a confirmation and never
+      // blocks completion. Production never starts here.
+      const livePos = await tx.purchaseOrder.findMany({
+        where: { orderId: po.orderId, status: { in: ['draft', 'pending', 'confirmed'] } },
+        select: { status: true },
+      });
+      if (livePos.length > 0 && livePos.every((row) => row.status === 'confirmed')) {
+        const moved = await tx.order.updateMany({
+          where: { id: po.orderId, status: 'ready_for_routing' },
+          data: { status: 'vendor_confirmed' },
+        });
+        if (moved.count === 1 && actor?.userId) {
+          await tx.auditLog.create({
+            data: {
+              userId: actor.userId,
+              action: 'REGISTER',
+              resource: `order:${po.orderId}`,
+              details: { decision: 'DEC-PO-04', from: 'ready_for_routing', to: 'vendor_confirmed' },
+              ipAddress: 'api',
+              userAgent: 'api',
+            },
+          });
+        }
+      }
 
       return updated;
     });
