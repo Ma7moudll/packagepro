@@ -25,9 +25,9 @@ export const settlementRoutes: FastifyPluginAsync = async (fastify) => {
   // provider is integrated, so this currently answers 501 and leaves the
   // settlement pending. The settlement worker shares the same processing.
   fastify.post('/settlements/process/:id', async (request, reply) => {
-    await requireAdmin(request, reply);
+    const user = await requireAdmin(request, reply);
     const settlementId = (request.params as { id: string }).id;
-    const settlement = await settlementService.processSettlement(settlementId);
+    const settlement = await settlementService.processSettlement(settlementId, user.userId);
 
     return reply.send({
       success: true,

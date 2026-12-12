@@ -1,7 +1,7 @@
 import { Worker } from 'bullmq';
 import { getRedisClient, isRedisEnabled } from '../../lib/redis';
 import { logger } from '../../utils/logger';
-import { ValidationError } from '../../utils/errors';
+import { ValidationError, AuthorizationError } from '../../utils/errors';
 import { settlementService } from '../../modules/settlements/settlement.service';
 
 /**
@@ -17,9 +17,13 @@ import { settlementService } from '../../modules/settlements/settlement.service'
  */
 export async function runSettlementJob(settlementId: string): Promise<void> {
   try {
+    // R20-B.7 fail-closed: queue payload identity is never trusted and the
+    // worker holds no financial permission. Until jobs bind to a durable
+    // operation record, every job is refused by the service authorization
+    // check and treated as an expected skip, never retried endlessly.
     await settlementService.processSettlement(settlementId);
   } catch (error) {
-    if (error instanceof ValidationError) {
+    if (error instanceof ValidationError || error instanceof AuthorizationError) {
       logger.info(`Settlement ${settlementId} not claimable — skip`);
       return;
     }

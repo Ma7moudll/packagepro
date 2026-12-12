@@ -1,4 +1,6 @@
 import { randomUUID } from 'crypto';
+import { permissionService } from '../permissions/permission.service';
+import { AuthorizationError } from '../../utils/errors';
 import { prisma } from '../../lib/prisma';
 import {
   NotFoundError,
@@ -219,7 +221,13 @@ export class SettlementService {
    * rollback to pending is FORBIDDEN: recovery must first verify the
    * provider's transfer state (verify-then-resume), never an automatic retry.
    */
-  async processSettlement(settlementId: string): Promise<any> {
+  async processSettlement(settlementId: string, actorId?: string): Promise<any> {
+    // R20-B phase 1: payout authorization inside the service. No actor, no
+    // explicit active grant, no processing — Admin role alone grants nothing,
+    // and refusal happens before any settlement/snapshot/key/attempt change.
+    if (!actorId || !(await permissionService.hasPermission(actorId, 'settlements.payout.execute'))) {
+      throw new AuthorizationError('settlements.payout.execute is required');
+    }
     // Phase 1 — read-only probe.
     const probe = await prisma.settlement.findUnique({
       where: { id: settlementId },
