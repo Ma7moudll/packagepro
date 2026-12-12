@@ -37,7 +37,7 @@ import { ConflictError } from '../../utils/errors';
  * guarded updates and their transitions are all within this matrix.
  */
 export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  pending_review: ['awaiting_approval', 'cancelled'],
+  pending_review: ['awaiting_approval', 'ready_for_routing', 'cancelled'],
   awaiting_approval: ['ready_for_routing', 'cancelled'],
   ready_for_routing: ['vendor_confirmed', 'cancelled'],
   vendor_confirmed: ['in_production', 'cancelled'],

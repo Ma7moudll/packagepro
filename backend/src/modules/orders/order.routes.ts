@@ -38,6 +38,10 @@ export const approvalRoutes: FastifyPluginAsync = async (fastify) => {
     return approvalController.requestApproval(request, reply);
   });
 
+  fastify.post('/admin/orders/:id/approve-routing', async (request, reply) => {
+    return approvalController.approveRouting(request, reply);
+  });
+
   fastify.post('/orders/:id/approve', async (request, reply) => {
     return approvalController.approveOrder(request, reply);
   });

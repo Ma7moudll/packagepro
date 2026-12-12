@@ -19,6 +19,7 @@ import {
 import { fetchStoredFile } from "../../services/file-upload/stored-file-fetch";
 import { fileUploadService } from "../../services/file-upload/upload.service";
 import { approvalContentHash, approvalBytesHash } from "./approval-snapshot";
+import { computeOrderPaymentFigures } from "../payments/order-payment.service";
 
 // Validate once before staging anything, then retain this base across async work.
 export function approvalFrontendBase(value=process.env.FRONTEND_URL,production=process.env.NODE_ENV==='production'):string{
@@ -384,6 +385,53 @@ export class ApprovalService {
         );
     }
   }
+
+  /**
+   * DEC-PO-01: admin routing approval for managed-sourcing orders
+   * that need no design approval. pending_review -> ready_for_routing
+   * only when the linked quote is ACCEPTED and the deposit is
+   * satisfied. One transaction with the order row locked; audit
+   * written in the same transaction. Creates no PO, sends nothing.
+   */
+  async approveRouting(orderId: string, actor: { userId: string }): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { quote: true, design: true },
+      });
+      if (!order) throw new NotFoundError("Order");
+      if (order.status !== "pending_review")
+        throw new ConflictError(`order in status ${order.status} cannot be routing-approved`);
+      if (!order.quoteId || !order.quote)
+        throw new ValidationError("only managed-sourcing orders can be routing-approved");
+      if (order.quote.status !== "ACCEPTED")
+        throw new ValidationError("linked quote is not ACCEPTED");
+      const activeApproval = await tx.approvalRequest.findFirst({
+        where: { orderId, status: "pending" },
+      });
+      if (activeApproval)
+        throw new ValidationError("an active design approval is pending");
+      const figures = await computeOrderPaymentFigures(orderId, tx as never);
+      if (!figures.depositSatisfied)
+        throw new ValidationError("required deposit is not satisfied");
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: "ready_for_routing", approvedAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: actor.userId,
+          action: "REGISTER",
+          resource: `order:${orderId}`,
+          details: { decision: "DEC-PO-01", from: "pending_review", to: "ready_for_routing" },
+          ipAddress: "admin-api",
+          userAgent: "admin-api",
+        },
+      });
+    });
+  }
+
   // Old queue jobs have no request identity. They must never cancel a renewal.
   async autoCancelOrder(_orderId: string): Promise<void> {
     return;

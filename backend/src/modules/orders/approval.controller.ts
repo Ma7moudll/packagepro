@@ -17,6 +17,12 @@ export class ApprovalController {
     return reply.send({success:true,message:'Order reopened for fresh review. No email has been sent.'});
   }
 
+  async approveRouting(request: FastifyRequest, reply: FastifyReply) {
+    const actor = await requireAdmin(request, reply);
+    await approvalService.approveRouting((request.params as { id: string }).id, actor);
+    return reply.send({ success: true, message: 'Order approved for routing' });
+  }
+
   async requestApproval(request: FastifyRequest, reply: FastifyReply) {
     const actor = await requireAdmin(request, reply);
     const orderId = (request.params as { id: string }).id;
