@@ -21,6 +21,21 @@ export const shipmentRoutes: FastifyPluginAsync = async (fastify) => {
 
   // SEC-03a: the DHL webhook is unauthenticated by nature (carrier push).
   // Throttle it hard — forged floods must not drive DB or DHL Track API load.
+  // Bosta carrier events use the same provider-verified,
+  // forward-only handler; the selected shipping provider is
+  // the verification source.
+  fastify.post(
+    '/webhooks/bosta',
+    {
+      config: {
+        rateLimit: { max: 30, timeWindow: '1 minute' },
+      },
+    },
+    async (request, reply) => {
+      return shipmentController.dhlWebhook(request, reply);
+    }
+  );
+
   fastify.post(
     '/webhooks/dhl',
     {

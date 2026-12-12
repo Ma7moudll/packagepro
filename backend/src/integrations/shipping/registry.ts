@@ -4,9 +4,9 @@ import {
 } from './shipping-provider';
 import {
   AramexShippingProvider,
-  BostaShippingProvider,
   DhlShippingProvider,
 } from './providers';
+import { BostaShippingProvider } from './bosta.provider';
 
 // DEC-SHIP-01: local test carrier. Explicit opt-in only, never in
 // production, no external connection.

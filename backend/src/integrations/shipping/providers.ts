@@ -68,10 +68,6 @@ abstract class EgyptianCarrierStub implements ShippingProvider {
   }
 }
 
-export class BostaShippingProvider extends EgyptianCarrierStub {
-  readonly key = 'bosta' as const;
-}
-
 export class AramexShippingProvider extends EgyptianCarrierStub {
   readonly key = 'aramex' as const;
 }
