@@ -19,6 +19,8 @@ let slug: string;
 let seededConfig: Record<string, string> = {};
 let moq: number;
 let originalRow: any = undefined;
+let createdPricingRuleId: string | null = null;
+let createdMaterialId: string | null = null;
 
 async function setSetting(enabled: boolean, taxShipping: boolean) {
   await prisma.taxSetting.upsert({
@@ -51,6 +53,26 @@ beforeAll(async () => {
     if (opt.required && v) seededConfig[opt.key] = v.value;
   }
   originalRow = await prisma.taxSetting.findUnique({ where: { id: 'singleton' } });
+  // Local fixture: labelled test margin rule for product type
+  // "box" when the isolated test database has none. Never
+  // replaces an existing rule; removed in afterAll.
+  const existingRule = await prisma.pricingRule.findFirst({
+    where: { productType: 'box', ruleType: 'margin', isActive: true },
+  });
+  if (!existingRule) {
+    const rule = await prisma.pricingRule.create({
+      data: { productType: 'box', ruleType: 'margin', value: '0.3000' },
+    });
+    createdPricingRuleId = rule.id;
+  }
+  // Local fixture: labelled test material for calculatePrice.
+  const existingMaterial = await prisma.material.findUnique({ where: { code: 'cardboard-kraft' } });
+  if (!existingMaterial) {
+    const material = await prisma.material.create({
+      data: { name: 'Test Cardboard Kraft', code: 'cardboard-kraft', unitPrice: '0.001000' },
+    });
+    createdMaterialId = material.id;
+  }
 });
 
 afterAll(async () => {
@@ -64,6 +86,14 @@ afterAll(async () => {
     });
   }
   clearTaxSettingCache();
+  if (createdPricingRuleId) {
+    await prisma.pricingRule.deleteMany({ where: { id: createdPricingRuleId } });
+    createdPricingRuleId = null;
+  }
+  if (createdMaterialId) {
+    await prisma.material.deleteMany({ where: { id: createdMaterialId } });
+    createdMaterialId = null;
+  }
 });
 
 const quoteReq = () => ({
