@@ -1713,6 +1713,8 @@ model Settlement {
 
   // Relations
   order Order @relation(fields: [orderId], references: [id])
+  beneficiaryReferences BeneficiaryReference[]
+  payoutOperation SettlementPayoutOperation?
 
   @@unique([orderId, vendorId])
   @@index([vendorId, status])
@@ -2257,4 +2259,84 @@ model UserPermission {
 
   @@index([userId, permission])
   @@map("user_permissions")
+}
+
+// R20-B phase 1: payout operation structure only. No service, route or
+// worker reads or writes these tables yet; financial behaviour is unchanged.
+model BeneficiaryReference {
+  id             String   @id @default(cuid())
+  settlementId   String
+  settlement     Settlement @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  reference      String
+  status         String   @default("registered")
+  registeredById String
+  approvedById   String?
+  rejectionReason String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  operations     SettlementPayoutOperation[]
+
+  @@unique([id, settlementId, status])
+  @@map("beneficiary_references")
+}
+
+model SettlementPayoutOperation {
+  id                     String   @id @default(cuid())
+  settlementId           String   @unique
+  settlement             Settlement @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  beneficiaryReferenceId String
+  beneficiaryReference   BeneficiaryReference @relation(fields: [beneficiaryReferenceId], references: [id], onDelete: Restrict)
+  beneficiaryStatus      String   @default("approved")
+  initiatingActorId      String
+  snapshot               Json
+  amount                 Decimal  @db.Decimal(12, 2)
+  currency               String
+  idempotencyKey         String   @unique
+  status                 String   @default("created")
+  reconciliationReviewerId String?
+  reconciliationOutcome  String?
+  reconciliationEvidence String?
+  reconciliationApproverId String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  attempts               SettlementPayoutAttempt[]
+
+  @@map("settlement_payout_operations")
+}
+
+model SettlementPayoutAttempt {
+  id            String   @id @default(cuid())
+  operationId   String
+  operation     SettlementPayoutOperation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  attemptNumber Int
+  status        String   @default("ready")
+  fencingToken  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  outboxEvent   SettlementPayoutOutbox?
+
+  @@unique([operationId, attemptNumber])
+  @@map("settlement_payout_attempts")
+}
+
+model SettlementPayoutOutbox {
+  id        String   @id @default(cuid())
+  attemptId String   @unique
+  attempt   SettlementPayoutAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("settlement_payout_outbox")
+}
+
+model PayoutOperationAudit {
+  id          String   @id @default(cuid())
+  operationId String?
+  actorId     String
+  event       String
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  @@map("payout_operation_audit")
 }
