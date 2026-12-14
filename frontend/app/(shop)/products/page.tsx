@@ -262,6 +262,11 @@ export default function ProductsPage() {
                           <Badge variant="outline" className="gap-1 border-amber-500 text-amber-600">
                             {s("underPreparation")}
                           </Badge>
+                        ) : p.priceFrom == null ? (
+                          <div>
+                            <p className="text-sm font-bold text-amber-600">QUOTE_REQUIRED</p>
+                            <p className="text-xs text-muted-foreground">Request a Quote</p>
+                          </div>
                         ) : (
                           p.priceFrom != null && (
                             <div>
@@ -285,9 +290,10 @@ export default function ProductsPage() {
                       <Button
                         size="sm"
                         variant={quoteRequired ? "outline" : "default"}
+                        disabled={(p as any).previewOnly === true}
                         onClick={() => router.push(`/products/${p.slug}`)}
                       >
-                        {quoteRequired ? s("requestQuote") : s("configure")}
+                        {(p as any).previewOnly ? "PREVIEW" : quoteRequired ? s("requestQuote") : s("configure")}
                         <ArrowRight className="ms-2 h-4 w-4 rtl:-scale-x-100" />
                       </Button>
                     </div>

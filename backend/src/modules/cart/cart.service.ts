@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma';
 import { NotFoundError, ValidationError, AuthorizationError } from '../../utils/errors';
 import { pricingService } from '../../services/pricing-engine/pricing.service';
 import { getEffectiveTaxRate } from '../settings/tax-settings.service';
+import { assertCommerciallyAvailable } from '../catalog/product-lifecycle';
 import { groupShippingByProductType } from '../../services/pricing-engine/calculations';
 
 export interface CartItemInput {
@@ -95,6 +96,7 @@ export class CartService {
           dimensions: item.dimensions as any,
           config: (item.config as Record<string, string>) ?? undefined,
           allowInactiveVariant: true,
+          allowNonPublishedForDisplay: true,
         })
       : await pricingService.calculatePrice({
           productType: item.productType,
@@ -131,7 +133,7 @@ export class CartService {
       // false when the line's variant was archived after it was added. The
       // line stays visible and priced; adding and ordering it are rejected
       // server-side (quoteCatalog), and the cart UI shows it as unavailable.
-      available: (pricing as any).variant?.available !== false,
+      available: (pricing as any).variant?.available !== false && (pricing as any).product?.previewOnly !== true,
     };
   }
 
@@ -194,8 +196,16 @@ export class CartService {
     const designId = design?.id;
     if(design?.productId&&input.productId&&design.productId!==input.productId)throw new ValidationError('Design product does not match cart product', undefined, ERROR_REASONS.CART_DESIGN_MISMATCH);
     if(design?.variantId&&input.variantId&&design.variantId!==input.variantId)throw new ValidationError('Design variant does not match cart variant', undefined, ERROR_REASONS.CART_DESIGN_MISMATCH);
-    const productId = design?.productId ?? input.productId ?? undefined;
     const variantId = design?.variantId ?? input.variantId ?? undefined;
+    let productId = design?.productId ?? input.productId ?? undefined;
+    // A variant-only line still names a catalogue product: resolve its
+    // product server-side so the Published guard in quoteCatalog applies
+    // (and the line is priced by the catalogue engine, not generically).
+    if (!productId && variantId) {
+      const variantRow = await prisma.productVariant.findUnique({ where: { id: variantId }, select: { productId: true } });
+      if (!variantRow) throw new ValidationError('Unknown variant', undefined, ERROR_REASONS.VARIANT_UNAVAILABLE);
+      productId = variantRow.productId;
+    }
     const sku = input.sku ?? design?.sku ?? undefined;
     // Validate the actual catalogue identity before creating any cart rows.
     if(productId)await pricingService.quoteCatalog({productId,variantId,quantity:input.quantity,dimensions:input.dimensions,config:input.config});
@@ -278,6 +288,19 @@ export class CartService {
 
     if (data.quantity !== undefined) {
       data.quantity = Math.floor(data.quantity);
+    }
+
+    // A non-Published product's line cannot be changed in the cart
+    // (removal above stays allowed; checkout/order reject it too).
+    if (existing.productId) {
+      const product = await prisma.product.findUnique({ where: { id: existing.productId } });
+      if (product) assertCommerciallyAvailable(product as any);
+    } else if (existing.variantId) {
+      const variantRow = await prisma.productVariant.findUnique({ where: { id: existing.variantId }, select: { productId: true } });
+      if (variantRow) {
+        const product = await prisma.product.findUnique({ where: { id: variantRow.productId } });
+        if (product) assertCommerciallyAvailable(product as any);
+      }
     }
 
     // An archived catalogue variant cannot be changed in the cart (removal

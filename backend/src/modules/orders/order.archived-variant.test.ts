@@ -11,7 +11,7 @@ const line={productType:'box' as const,quantity:5,dimensions:{length:10,width:10
 beforeEach(()=>{
  vi.clearAllMocks();
  mocks.customer.mockResolvedValue({id:'c'});
- mocks.product.mockResolvedValue({id:'p1',slug:'p1',name:'Synthetic box',isActive:true,moq:1,editorDefaults:{}});
+ mocks.product.mockResolvedValue({id:'p1',slug:'p1',name:'Synthetic box',isActive:true,status:'published',catalogPreview:false,moq:1,editorDefaults:{}});
  mocks.options.mockResolvedValue([]);
  mocks.variant.mockResolvedValue({id:'v-archived',productId:'p1',sku:'SKU-A',isActive:false,dimensions:line.dimensions});
 });

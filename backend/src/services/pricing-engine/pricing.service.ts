@@ -13,6 +13,7 @@ import {
 } from './calculations';
 import { getEffectiveTaxRate, getTaxShippingApplies } from '../../modules/settings/tax-settings.service';
 import { getEffectiveShippingRates } from '../../modules/settings/shipping-rate-settings.service';
+import { assertCommerciallyAvailable } from '../../modules/catalog/product-lifecycle';
 
 export interface PricingRequest {
   productType: 'box' | 'bag' | 'label';
@@ -84,6 +85,14 @@ export interface CatalogQuoteRequest {
    * (cart add, order creation) leaves this unset and is rejected.
    */
   allowInactiveVariant?: boolean;
+  /**
+   * Display-only callers (the cart view re-quotes lines already in the cart)
+   * may price a product that is no longer Published, so the line stays
+   * visible and removable. Every commercial path (catalogue quote, editor
+   * configuration, cart add/update, order creation, checkout via order)
+   * leaves this unset and is rejected for non-Published products.
+   */
+  allowNonPublishedForDisplay?: boolean;
 }
 
 export interface ResolvedCatalogOption {
@@ -407,6 +416,11 @@ export class PricingService {
     if (!product.isActive) {
       throw new ValidationError(`Product "${product.name}" is not available`, undefined, ERROR_REASONS.PRODUCT_UNAVAILABLE);
     }
+    // Phase 1B: only Published products may be configured/priced/bought.
+    // Status is read from the product row here, never from the client.
+    if (!request.allowNonPublishedForDisplay) {
+      assertCommerciallyAvailable(product);
+    }
     if(product.editorDefaults?.readiness?.pricing==='quote_required')throw new ValidationError('QUOTE_REQUIRED: No product-specific rates exist for this product', undefined, ERROR_REASONS.QUOTE_REQUIRED);
     if (request.quantity < product.moq) {
       throw new ValidationError(
@@ -680,7 +694,10 @@ export class PricingService {
         customisation: product.customisation,
         moq: product.moq,
         thumbnail: product.thumbnail,
-      },
+        status: product.status ?? 'draft',
+        catalogPreview: product.catalogPreview ?? false,
+        previewOnly: (product.status ?? 'draft') !== 'published',
+      } as any,
       variant: {
         id: variant?.id ?? null,
         sku,

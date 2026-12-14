@@ -552,10 +552,18 @@ export class OrderService {
           assertSpecificationPriced(design.designData);
         }
         // Same rule as the cart (T72): a catalogue productId is priced by the catalogue engine, with or without a variantId.
-        const isCatalog = Boolean(item.productId);
+        // A variant-only line resolves its product server-side so the
+        // Published guard in quoteCatalog cannot be bypassed.
+        let orderProductId = item.productId;
+        if (!orderProductId && item.variantId) {
+          const variantRow = await db.productVariant.findUnique({ where: { id: item.variantId }, select: { productId: true } });
+          if (!variantRow) throw new ValidationError('Unknown variant', undefined, ERROR_REASONS.VARIANT_UNAVAILABLE);
+          orderProductId = variantRow.productId;
+        }
+        const isCatalog = Boolean(orderProductId);
         const pricing = isCatalog
           ? await pricingService.quoteCatalog({
-              productId: item.productId!,
+              productId: orderProductId!,
               variantId: item.variantId!,
               quantity: item.quantity,
               dimensions: item.dimensions,
@@ -585,7 +593,7 @@ export class OrderService {
           shippingEstimate: pricing.breakdown.shippingEstimate,
           pricing,
           // M7/M7-E: Catalog + design traceability passthrough
-          productId: item.productId,
+          productId: orderProductId,
           variantId: item.variantId,
           sku: item.sku,
           config: item.config,

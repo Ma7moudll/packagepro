@@ -242,6 +242,13 @@ enum AuditAction {
 }
 
 // Catalog / product-catalog enums (Packhelp-style domain)
+enum ProductStatus {
+  draft
+  ready_for_review
+  published
+  archived
+}
+
 enum ProductCustomisation {
   custom
   plain
@@ -1904,6 +1911,8 @@ model Product {
   filters         Json? // industry / use-case / size / colour tags for catalog filtering
   editorDefaults  Json? // { faces, material, color, print, finish, glueType } used by editor
   isActive        Boolean   @default(true)
+  status          ProductStatus @default(draft)
+  catalogPreview  Boolean   @default(false)
   isBestseller    Boolean   @default(false)
   isNew           Boolean   @default(false)
   createdAt       DateTime  @default(now())

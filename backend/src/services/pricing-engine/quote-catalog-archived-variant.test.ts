@@ -4,7 +4,7 @@ const mocks=vi.hoisted(()=>({product:vi.fn(),variant:vi.fn(),options:vi.fn()}));
 vi.mock('../../lib/prisma',()=>({prisma:{product:{findUnique:mocks.product},productVariant:{findUnique:mocks.variant},productOption:{findMany:mocks.options}}}));
 import {pricingService} from './pricing.service';
 
-const product={id:'p1',slug:'p1',name:'Synthetic box',isActive:true,moq:1,editorDefaults:{}};
+const product={id:'p1',slug:'p1',name:'Synthetic box',isActive:true,status:'published',catalogPreview:false,moq:1,editorDefaults:{}};
 const variant=(isActive:boolean)=>({id:'v1',productId:'p1',sku:'SKU-1',isActive,dimensions:{length:10,width:10,height:10,unit:'mm'}});
 const req={productId:'p1',variantId:'v1',quantity:5};
 beforeEach(()=>{vi.clearAllMocks();mocks.product.mockResolvedValue(product);mocks.options.mockResolvedValue([]);});

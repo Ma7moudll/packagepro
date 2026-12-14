@@ -1,4 +1,5 @@
 import { resolveProductIdBySlug } from '../catalog/resolve-product';
+import { assertCommerciallyAvailable } from '../catalog/product-lifecycle';
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma, type DbClient } from '../../lib/prisma';
@@ -503,9 +504,12 @@ export async function createQuoteRequest(
   input: unknown,
 ): Promise<QuoteRequestCustomerView> {
   const data = validateCreateQuoteRequestInput(input);
-  if (data.productId !== null) {
-    const product = await prisma.product.findUnique({ where: { id: data.productId } });
-    if (!product) throw new ValidationError(`unknown productId: ${data.productId}`);
+  if (data.productId !== null || data.productSlug !== null) {
+    const product = data.productId !== null
+      ? await prisma.product.findUnique({ where: { id: data.productId } })
+      : await prisma.product.findUnique({ where: { slug: data.productSlug as string } });
+    if (!product) throw new ValidationError(data.productId !== null ? `unknown productId: ${data.productId}` : `unknown product slug: ${data.productSlug}`);
+    assertCommerciallyAvailable(product as any);
   }
   if (data.designId !== null) {
     const design = await prisma.design.findUnique({ where: { id: data.designId } });
@@ -523,6 +527,11 @@ export async function createQuoteRequest(
         ? designOwner === userId
         : designSession !== null && designSession === data.sessionId);
     if (!held) throw new NotFoundError('Design');
+    const designProductId = (design as { productId?: string | null }).productId ?? null;
+    if (designProductId !== null && data.productId === null && data.productSlug === null) {
+      const product = await prisma.product.findUnique({ where: { id: designProductId } });
+      if (product) assertCommerciallyAvailable(product as any);
+    }
   }
   const customer = await prisma.customer.findUnique({ where: { userId } });
   let created: QuoteRequestRow;

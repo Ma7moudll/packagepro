@@ -87,6 +87,7 @@ export default function ProductDetailPage() {
   // Unified catalogue: products without product-specific rates are visible
   // and classifiable but not sold at an invented price.
   const quoteRequired = product?.readiness?.pricing === "quote_required"
+  const previewOnly = (product as any)?.previewOnly === true
 
   const unit: Unit = (product?.sizeUnit as Unit) ?? "cm"
   const minD = (product?.minDimensions ?? { length: 0, width: 0, height: 0 }) as Dimensions
@@ -104,7 +105,7 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     if (!product) return
-    const base = product.minDimensions as Dimensions
+    const base = (product.minDimensions ?? { length: 0, width: 0, height: 0 }) as Dimensions
     setQuantity(Math.max(product.moq ?? 30, 30))
     setSizeIndex(0)
     setCustomDims({
@@ -163,7 +164,7 @@ export default function ProductDetailPage() {
     queryKey: ["catalog-quote", slug, debounced ? JSON.stringify(debounced) : "pending"],
     queryFn: () =>
       catalogApi.quote(slug, debounced as CatalogQuoteRequest).then((res) => res.data),
-    enabled: Boolean(debounced && product && !quoteRequired),
+    enabled: Boolean(debounced && product && !quoteRequired && !previewOnly),
     retry: false,
   })
   const quote = quoteQuery.data as CatalogQuote | undefined
@@ -351,7 +352,12 @@ export default function ProductDetailPage() {
                 </div>
               </div>
 
-              {sizeMode === "preset" && product.baseSizes.length > 0 ? (
+              {!product.minDimensions && !product.defaultDimensions && product.baseSizes.length === 0 && (
+              <p className="rounded-md border border-amber-500 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+                {language === "ar" ? "الأبعاد غير مهيأة لهذا المنتج" : "Dimensions are not configured for this product"}
+              </p>
+            )}
+            {sizeMode === "preset" && product.baseSizes.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
                   {product.baseSizes.map((s, i) => (
                     <button
@@ -443,7 +449,8 @@ export default function ProductDetailPage() {
             <Separator />
 
             {/* Quote */}
-            {quoteRequired && (
+            {previewOnly && (<div className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4"><p className="text-sm font-bold text-amber-700">PREVIEW</p><p className="text-sm text-muted-foreground">{language === "ar" ? "هذا المنتج متاح للمعاينة فقط وغير متاح للطلب حاليًا." : "This product is available for preview only and is not available to order yet."}</p></div>)}
+            {!previewOnly && quoteRequired && (
               <div className="space-y-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4">
                 <p className="text-sm font-medium text-amber-700">
                   {s("quoteRequiredTitle")}
@@ -463,20 +470,20 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {!quoteRequired && (quoteQuery.isLoading || !debounced) && (
+            {!previewOnly && !quoteRequired && (quoteQuery.isLoading || !debounced) && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {s("calculating")}
               </div>
             )}
 
-            {quoteError && (
+            {!previewOnly && quoteError && (
               <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                 {quoteError instanceof ApiClientError ? quoteError.message : s("priceErrorFallback")}
               </div>
             )}
 
-            {quote && (
+            {!previewOnly && quote && (
               <div className="space-y-3">
                 <div className="rounded-xl border bg-muted/40 p-4">
                   <div className="flex items-baseline justify-between">
@@ -494,7 +501,7 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {!quoteRequired && (
+            {!previewOnly && !quoteRequired && (
               <Button
                 className="w-full"
                 size="lg"
@@ -505,7 +512,7 @@ export default function ProductDetailPage() {
                 {s("addToCart")} · {quote ? formatMoney(quote.totalPrice, moneyCurrency) : "…"}
               </Button>
             )}
-            <Button
+            {!previewOnly && (<Button
               variant="outline"
               className="w-full"
               onClick={() =>
@@ -515,7 +522,7 @@ export default function ProductDetailPage() {
               <Icons.edit className="mr-2 h-4 w-4" />
               {s("designInEditor")}
               <ArrowRight className="ml-auto h-4 w-4 rtl:-scale-x-100" />
-            </Button>
+            </Button>)}
           </div>
         </div>
       </div>

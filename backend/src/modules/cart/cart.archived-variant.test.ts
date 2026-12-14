@@ -10,7 +10,7 @@ import {cartService} from './cart.service';
 const input={productType:'box' as const,quantity:5,productId:'p1',variantId:'v-archived',dimensions:{length:10,width:10,height:10,unit:'mm' as const}};
 beforeEach(()=>{
  vi.clearAllMocks();
- mocks.product.mockResolvedValue({id:'p1',slug:'p1',name:'Synthetic box',isActive:true,moq:1,editorDefaults:{}});
+ mocks.product.mockResolvedValue({id:'p1',slug:'p1',name:'Synthetic box',isActive:true,status:'published',catalogPreview:false,moq:1,editorDefaults:{}});
  mocks.options.mockResolvedValue([]);
  mocks.variant.mockResolvedValue({id:'v-archived',productId:'p1',sku:'SKU-A',isActive:false,dimensions:input.dimensions});
  mocks.findCart.mockResolvedValue({id:'cart',currency:'EGP',items:[]});

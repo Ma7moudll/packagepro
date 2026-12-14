@@ -5,6 +5,7 @@ import {ziplockPreviewStockColour} from './ziplock-preview';
 import { prisma } from '../../lib/prisma';
 import { NotFoundError } from '../../utils/errors';
 import { pricingService, CatalogQuoteRequest, CatalogQuoteResult } from '../../services/pricing-engine/pricing.service';
+import { assertCommerciallyAvailable } from './product-lifecycle';
 
 /** Material hex color lookup — seeded materials store hex in metadata. */
 const MATERIAL_HEX: Record<string, string> = {
@@ -51,6 +52,9 @@ function toSummary(p: any) {
     // API serves is EGP by construction. Storefronts must format with this
     // field, never assume another currency or convert rates.
     currency: 'EGP',
+    status: p.status ?? 'draft',
+    catalogPreview: p.catalogPreview ?? false,
+    previewOnly: (p.status ?? 'draft') !== 'published',
   };
 }
 
@@ -67,7 +71,7 @@ export class CatalogService {
           where: { isActive: true },
           include: {
             products: {
-              where: { isActive: true },
+              where: { OR: [{ status: 'published' }, { catalogPreview: true }, { isActive: true }] },
               orderBy: { createdAt: 'asc' },
             },
           },
@@ -217,6 +221,7 @@ export class CatalogService {
       throw new NotFoundError(`Product with slug "${slug}"`);
     }
 
+    assertCommerciallyAvailable(product as any);
     const quantity=requestedQuantity??product.moq;
     const variant = product.variants[0];
     if (!variant) {
