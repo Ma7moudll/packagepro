@@ -32,7 +32,7 @@ export const shipmentRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      return shipmentController.dhlWebhook(request, reply);
+      return shipmentController.dhlWebhook(request, reply, 'bosta');
     }
   );
 

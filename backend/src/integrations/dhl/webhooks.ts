@@ -7,9 +7,12 @@ import { getShippingProvider } from '../shipping/registry';
 // DEC-SHIP-05: in the isolated test environment the selected
 // test carrier is the verification source; real deployments
 // keep DHL verification unchanged.
-async function verifiedState(tracking: string) {
+async function verifiedState(tracking: string, routeProvider: string = 'dhl') {
   const provider = getShippingProvider();
-  if (provider.key === 'test_local_carrier') {
+  if (routeProvider === 'bosta' && provider.key !== 'bosta' && provider.key !== 'test_local_carrier') {
+    throw new Error('Bosta webhook received but Bosta is not the selected provider');
+  }
+  if (provider.key === 'test_local_carrier' || routeProvider === 'bosta') {
     const raw = (await provider.trackShipment(tracking)) as { status?: string };
     const status = mapEventType(raw.status);
     return { delivered: status === 'delivered', status, rawStatus: raw.status ?? null };
@@ -79,7 +82,8 @@ function mapEventType(eventType: string | undefined): ShipmentStatus | null {
  */
 export async function handleDHLWebhook(
   request: FastifyRequest,
-  reply: FastifyReply
+  reply: FastifyReply,
+  routeProvider: string = 'dhl'
 ): Promise<void> {
   const event = request.body as any;
   const trackingNumber = event?.trackingNumber || event?.shipmentTrackingNumber;
@@ -121,7 +125,7 @@ export async function handleDHLWebhook(
     if (claimedStatus === 'delivered') {
       let confirmed: boolean;
       try {
-        confirmed = (await verifiedState(storedTracking)).delivered;
+        confirmed = (await verifiedState(storedTracking, routeProvider)).delivered;
       } catch (verifyError) {
         // API error / timeout / malformed / inconclusive → 500 so DHL
         // retries later. Zero database writes.
@@ -145,17 +149,17 @@ export async function handleDHLWebhook(
         return reply.status(200).send({ received: true });
       }
 
-      return await applyVerifiedState(shipment.id, 'delivered', reply);
+      return await applyVerifiedState(shipment.id, 'delivered', reply, routeProvider);
     }
 
     // Non-delivered (or unknown) claims: refresh-hint semantics.
-    const verified = await verifiedState(storedTracking);
+    const verified = await verifiedState(storedTracking, routeProvider);
     // Throws on API error/timeout/malformed → outer catch → 500, zero writes.
 
     if (verified.delivered) {
       // Provider source of truth: a delivered state settles regardless of
       // which event triggered the refresh.
-      return await applyVerifiedState(shipment.id, 'delivered', reply);
+      return await applyVerifiedState(shipment.id, 'delivered', reply, routeProvider);
     }
 
     if (
@@ -164,7 +168,7 @@ export async function handleDHLWebhook(
         (SHIPMENT_STATUS_RANK[shipment.status] ?? -1)
     ) {
       // Provider-confirmed, forward-only transition.
-      return await applyVerifiedState(shipment.id, verified.status, reply);
+      return await applyVerifiedState(shipment.id, verified.status, reply, routeProvider);
     }
 
     // Nothing verifiable to apply (inconclusive carrier status, or a state
@@ -196,7 +200,8 @@ export async function handleDHLWebhook(
 async function applyVerifiedState(
   shipmentId: string,
   verifiedStatus: string,
-  reply: FastifyReply
+  reply: FastifyReply,
+  routeProvider: string = 'dhl'
 ): Promise<void> {
   // Phase C / F3: resolve the order first so locks are taken in the
   // house order (order row, then shipment row), serialising against
@@ -232,7 +237,7 @@ async function applyVerifiedState(
       timestamp: new Date().toISOString(),
       status: verifiedStatus,
       verified: true,
-      source: 'dhl-track-api',
+      source: routeProvider === 'bosta' ? 'bosta-track-api' : 'dhl-track-api',
     });
     // Ring buffer: keep the newest 100 entries.
     const appended = events.slice(-100);
@@ -283,7 +288,7 @@ async function applyVerifiedState(
         tx,
         fresh.orderId,
         vendorId,
-        'dhl-webhook-delivered',
+        routeProvider === 'bosta' ? 'bosta-webhook-delivered' : 'dhl-webhook-delivered',
         logger
       );
     }

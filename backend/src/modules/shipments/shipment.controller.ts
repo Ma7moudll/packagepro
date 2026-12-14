@@ -51,8 +51,8 @@ export class ShipmentController {
     });
   }
 
-  async dhlWebhook(request: FastifyRequest, reply: FastifyReply) {
-    return handleDHLWebhook(request, reply);
+  async dhlWebhook(request: FastifyRequest, reply: FastifyReply, routeProvider: string = 'dhl') {
+    return handleDHLWebhook(request, reply, routeProvider);
   }
 }
 
