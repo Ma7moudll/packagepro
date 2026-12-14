@@ -987,6 +987,7 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
         {pricing.status === "error" && <Button variant="outline" size="sm" onClick={pricing.retry}>{language === "ar" ? "إعادة حساب السعر" : "Retry price"}</Button>}
         <Button onClick={onContinue} disabled={customQuote} className="w-full bg-slate-900 hover:bg-slate-800 text-white h-10">
           {customQuote?(language === "ar" ? "يتطلب عرض سعر" : "Quote required"):(language === "ar" ? "متابعة الطلب" : "Continue")}
+          {customQuote && (<span className="block text-xs font-normal mt-1">{language === "ar" ? "اطلب عرض سعر للمتابعة" : "Request a quote to continue"}</span>)}
         </Button>
       </div>
     </aside>

@@ -107,7 +107,18 @@ export default function CartPage() {
   }
 
   if (!user) {
-    return null
+    return (
+      <div className="min-h-screen bg-slate-50 py-12">
+        <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+          <p className="text-slate-600">
+            {authLoading
+              ? "Checking your session…"
+              : "Sign in to view your cart. You will return here after signing in."}
+          </p>
+        </div>
+      </div>
+    )
   }
 
   if (error) {

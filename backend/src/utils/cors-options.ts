@@ -2,8 +2,8 @@ import type { FastifyCorsOptions } from "@fastify/cors";
 function allowedOriginList(): string[] {
   const isProduction = process.env.NODE_ENV === "production";
   return [
-    process.env.FRONTEND_URL,
-    ...(isProduction ? [] : ["http://localhost:3001"]),
+    ...(process.env.FRONTEND_URL ?? "").split(",").map((o) => o.trim()),
+    ...(isProduction ? [] : ["http://localhost:3001", "http://localhost:3003"]),
   ].filter((origin): origin is string => Boolean(origin));
 }
 
@@ -27,8 +27,8 @@ export function sseCorsHeaders(origin: string | undefined): Record<string, strin
 export function corsOptions(): FastifyCorsOptions {
   const isProduction = process.env.NODE_ENV === "production";
   const allowedOrigins = [
-    process.env.FRONTEND_URL,
-    ...(isProduction ? [] : ["http://localhost:3001"]),
+    ...(process.env.FRONTEND_URL ?? "").split(",").map((o) => o.trim()),
+    ...(isProduction ? [] : ["http://localhost:3001", "http://localhost:3003"]),
   ].filter((origin): origin is string => Boolean(origin));
 
   if (isProduction && !process.env.FRONTEND_URL) {

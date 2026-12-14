@@ -220,7 +220,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Stats Section */}
+      {/* Stats Section: hidden entirely when real counts are unavailable */}
+      {(statsLoading || !homeStatsUnavailable(statCounts)) && (
       <section className="py-16 bg-white">
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
@@ -242,13 +243,9 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-          {!statsLoading && homeStatsUnavailable(statCounts) && (
-            <p className="text-center text-sm text-slate-500 mt-6">
-              {language === "ar" ? "الأعداد غير متاحة الآن." : "Counts are unavailable right now."}
-            </p>
-          )}
         </div>
       </section>
+      )}
 
       {/* Main Categories */}
       <section className="py-20 bg-slate-50">
