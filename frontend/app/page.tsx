@@ -152,10 +152,7 @@ export default function HomePage() {
 
             <h1 className="text-3xl lg:text-4xl font-bold leading-tight mb-4">
               {language === "ar" ? (
-                <>
-                  اكتشف حلول
-                  <span className="text-emerald-400"> التعبئة والتغليف</span>
-                </>
+                <>تغليف مخصص لأعمالك في مصر، بإدارة متكاملة من PackagePro.</>
               ) : (
                 <>
                   Discover
@@ -166,8 +163,8 @@ export default function HomePage() {
 
             <p className="text-base text-slate-200 leading-relaxed max-w-2xl mx-auto mb-6">
               {language === "ar"
-                ? "منصة تربط المصانع بالتجار لطلب منتجات التعبئة والتغليف المخصصة، من التصميم إلى الشحن"
-                : "A platform connecting factories with traders for custom packaging orders, from design to shipping"}
+                ? "نساعدك على اختيار مواصفات التغليف المناسبة، وتجهيز التصميم، وطلب عرض السعر، ومتابعة تنفيذ طلبك من خلال PackagePro."
+                : "Managed custom packaging in Egypt — we review your specs, source production, and deliver one clear quote"}
             </p>
 
             {/* Smart Search Bar */}

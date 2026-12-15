@@ -169,6 +169,7 @@ export default function ProductDetailPage() {
   })
   const quote = quoteQuery.data as CatalogQuote | undefined
   const quoteError = quoteQuery.isError ? quoteQuery.error : null
+  const priceOnRequest = quoteRequired || (quoteError instanceof ApiClientError && (quoteError.code === "QUOTE_REQUIRED" || quoteError.reason === "QUOTE_REQUIRED"))
   // Verified currency: quote material rate card first, then the product
   // summary's engine-enforced currency.
   const moneyCurrency = quote?.material?.currency ?? product?.currency ?? "EGP"
@@ -450,7 +451,7 @@ export default function ProductDetailPage() {
 
             {/* Quote */}
             {previewOnly && (<div className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4"><p className="text-sm font-bold text-amber-700">PREVIEW</p><p className="text-sm text-muted-foreground">{language === "ar" ? "هذا المنتج متاح للمعاينة فقط وغير متاح للطلب حاليًا." : "This product is available for preview only and is not available to order yet."}</p></div>)}
-            {!previewOnly && quoteRequired && (
+            {!previewOnly && priceOnRequest && (
               <div className="space-y-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4">
                 <p className="text-sm font-medium text-amber-700">
                   {s("quoteRequiredTitle")}
@@ -470,14 +471,14 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {!previewOnly && !quoteRequired && (quoteQuery.isLoading || !debounced) && (
+            {!previewOnly && !priceOnRequest && (quoteQuery.isLoading || !debounced) && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {s("calculating")}
               </div>
             )}
 
-            {!previewOnly && quoteError && (
+            {!previewOnly && quoteError && !priceOnRequest && (
               <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                 {quoteError instanceof ApiClientError ? quoteError.message : s("priceErrorFallback")}
               </div>
@@ -501,7 +502,7 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {!previewOnly && !quoteRequired && (
+            {!previewOnly && !priceOnRequest && (
               <Button
                 className="w-full"
                 size="lg"
@@ -512,6 +513,13 @@ export default function ProductDetailPage() {
                 {s("addToCart")} · {quote ? formatMoney(quote.totalPrice, moneyCurrency) : "…"}
               </Button>
             )}
+            {!previewOnly && !priceOnRequest && (<Button
+              variant="outline"
+              className="w-full"
+              onClick={() => router.push(`/contact?product=${product.slug}&qty=${effectiveQty}`)}
+            >
+              {s("requestAQuote")}
+            </Button>)}
             {!previewOnly && (<Button
               variant="outline"
               className="w-full"

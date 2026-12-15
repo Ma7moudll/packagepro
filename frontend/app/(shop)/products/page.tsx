@@ -264,7 +264,7 @@ export default function ProductsPage() {
                           </Badge>
                         ) : p.priceFrom == null ? (
                           <div>
-                            <p className="text-sm font-bold text-amber-600">QUOTE_REQUIRED</p>
+                            <p className="text-sm font-bold text-amber-600">Price on request</p>
                             <p className="text-xs text-muted-foreground">Request a Quote</p>
                           </div>
                         ) : (

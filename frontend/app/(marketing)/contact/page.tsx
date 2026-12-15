@@ -7,9 +7,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Phone, Mail, MapPin, MessageSquare } from "lucide-react"
 import { IntakeForm } from "@/components/forms/intake-form"
 
-export default function ContactPage() {
+export default async function ContactPage({ searchParams }: { searchParams?: Promise<{ product?: string; qty?: string }> }) {
+  const params = (await searchParams) ?? {}
+  const productSlug = typeof params.product === "string" ? params.product.slice(0, 120) : ""
+  const qty = typeof params.qty === "string" ? params.qty.slice(0, 20) : ""
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div dir="ltr" className="container mx-auto px-4 py-8">
       {/* Header */}
       <div className="text-center mb-12">
         <h1 className="text-3xl lg:text-4xl font-bold text-slate-900 mb-4">Get in Touch</h1>
@@ -29,6 +32,13 @@ export default function ContactPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <IntakeForm source="contact" className="space-y-4">
+              {productSlug && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                  Quote request for: <strong>{productSlug}</strong>{qty ? ` · Quantity: ${qty}` : ""}
+                  <input type="hidden" name="product" value={productSlug} />
+                  {qty && <input type="hidden" name="quantity" value={qty} />}
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="firstName">First Name *</Label>
