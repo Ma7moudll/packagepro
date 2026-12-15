@@ -59,7 +59,7 @@ export default function ManufacturerQuotesPage() {
 
   useEffect(() => {
     if (authLoading) return // wait for the stored session to be restored before deciding
-    if (!user || (user.role !== "MANUFACTURER" && user.role !== "ADMIN")) {
+    if (!user || (user.role !== "VENDOR" && user.role !== "ADMIN")) {
       router.push("/login")
       return
     }
@@ -113,7 +113,7 @@ export default function ManufacturerQuotesPage() {
     }
   }
 
-  if (!user || (user.role !== "MANUFACTURER" && user.role !== "ADMIN")) {
+  if (!user || (user.role !== "VENDOR" && user.role !== "ADMIN")) {
     return null
   }
 

@@ -82,7 +82,7 @@ export default function VendorSamplesPage() {
   }, [])
 
   useEffect(() => {
-    if (!authLoading && (!user || (user.role !== "MANUFACTURER" && user.role !== "ADMIN"))) {
+    if (!authLoading && (!user || (user.role !== "VENDOR" && user.role !== "ADMIN"))) {
       router.push("/login")
       return
     }
@@ -90,7 +90,7 @@ export default function VendorSamplesPage() {
     return () => { loadSeq.current++ }
   }, [user, authLoading, router, load])
 
-  if (!user || (user.role !== "MANUFACTURER" && user.role !== "ADMIN")) return null
+  if (!user || (user.role !== "VENDOR" && user.role !== "ADMIN")) return null
 
   const withProduction = pos.filter((po) => po.production)
 
