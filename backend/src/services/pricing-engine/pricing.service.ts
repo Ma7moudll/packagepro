@@ -574,6 +574,13 @@ export class PricingService {
     const material = materialCode
       ? await this.getMaterial(materialCode)
       : (await this.getMaterials())[0];
+    if (!material) {
+      throw new ValidationError(
+        'QUOTE_REQUIRED: No active material rate exists for this product',
+        undefined,
+        ERROR_REASONS.QUOTE_REQUIRED
+      );
+    }
 
     // 6. Print / finish for SKU synthesis
     const printMode = config.printColors ?? variant?.printMode ?? 'none';
