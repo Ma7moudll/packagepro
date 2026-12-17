@@ -81,7 +81,7 @@ type Handler = (request: {
 
 const route = (await import(
   "../app/api/validate-production/route.ts"
-)) as { GET: Handler }
+)) as unknown as { GET: Handler }
 
 const FIXTURE_KEY = "fixture-key-t189m-0123456789abcdef"
 const WRONG_KEY_SAME_LENGTH = "fixture-key-t189m-0123456789abcde0"

@@ -52,11 +52,11 @@ register(
 
 type Handler = () => Promise<{ body: Record<string, unknown>; status: number }>
 
-const health = (await import("../app/api/health/route.ts")) as Record<
+const health = (await import("../app/api/health/route.ts")) as unknown as Record<
   string,
   Handler
 >
-const dbStatus = (await import("../app/api/db-status/route.ts")) as Record<
+const dbStatus = (await import("../app/api/db-status/route.ts")) as unknown as Record<
   string,
   Handler
 >
