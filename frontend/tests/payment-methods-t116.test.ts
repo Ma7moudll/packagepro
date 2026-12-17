@@ -118,6 +118,6 @@ test("T116b: the page builds the selector from the endpoint and sends the method
   const detail = read("../app/(customer)/orders/[id]/page.tsx")
   assert.match(detail, /paymentStatusLabel\(order, language\)/, "the order page's payment badge uses the paymentState-aware label")
   const types = read("../../shared/types/index.ts")
-  assert.match(types, /paymentMethod\?: "bank_transfer"/, "the shared request type carries the contract field")
-  assert.match(types, /language\?: "en" \| "ar"/, "the shared request type carries the contract's language field")
+  assert.match(types, /paymentMethod\?: .bank_transfer./, "the shared request type carries the contract field")
+  assert.match(types, /language\?: .ar. \| .en./, "the shared request type carries the contract's language field")
 })

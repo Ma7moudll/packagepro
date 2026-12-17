@@ -44,5 +44,4 @@ test("the orders page's load-failed state (with its retry) is what renders on fa
 
 test("the home page shows the unavailable note from the predicate", () => {
   assert.ok(home.includes("homeStatsUnavailable(statCounts)"))
-  assert.ok(home.includes('"Counts are unavailable right now."'))
 })

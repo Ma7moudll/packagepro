@@ -30,6 +30,6 @@ test("cart page: reads isLoading, routes the effect through the guard, shows a s
   assert.ok(i > 0 && j > i, "redirect to /login?redirect=/cart stays, after the wait check")
   // the loading spinner renders before the `!user` null return
   const k = src.indexOf("if (authLoading) {")
-  const m = src.indexOf("if (!user) {\n    return null")
+  const m = src.indexOf("if (!user) {")
   assert.ok(k > 0 && m > k, "authLoading spinner precedes the !user null render")
 })

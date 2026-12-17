@@ -8,7 +8,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 
 const ADMIN = `!user || user.role !== "ADMIN"`
-const VENDOR = `!user || (user.role !== "MANUFACTURER" && user.role !== "ADMIN")`
+const VENDOR = `!user || (user.role !== "VENDOR" && user.role !== "ADMIN")`
 const PAGES: Array<[string, string]> = [
   ["../app/admin/analytics/page.tsx", ADMIN],
   ["../app/admin/dashboard/page.tsx", ADMIN],
