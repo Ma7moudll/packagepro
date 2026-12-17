@@ -26,7 +26,7 @@ export type OrderStatus =
   | 'cancelled'
 
 export type PaymentStatus = 'pending' | 'requires_payment_method' | 'requires_confirmation' | 'processing' | 'succeeded' | 'failed' | 'refunded'
-export type PaymentMethod = 'stripe' | 'paypal' | 'cod'
+export type PaymentMethod = 'stripe' | 'paypal' | 'cod' | 'bank_transfer'
 
 export interface DesignFile {
   id: string
@@ -88,6 +88,8 @@ export interface Order {
   shipment?: Shipment
   /** Payment relation included on order reads (serialized by the backend). */
   payment?: { currency?: string; status?: string; amount?: number } | null
+  /** Manual bank-transfer projection from backend order reads. */
+  manualPayment?: { reference: string; instructions: string; status: string } | null
   createdAt: string
   updatedAt: string
 }
@@ -145,13 +147,20 @@ export interface PricingRequest {
   weightPerUnit?: number
 }
 
+export interface PublicPricingBreakdown {
+  tax: number
+  taxRate?: number
+  total: number
+}
+
 export interface PricingResponse {
   totalPrice: number
-  breakdown: PricingBreakdown
+  unitPrice?: number
+  breakdown: PublicPricingBreakdown
   material: {
     code: string
     name: string
-    unitPrice: number
+    unitPrice?: number
     /** ISO currency of the material rate card ("EGP" — the pricing engine
      *  rejects non-EGP rate cards); the backend has always returned it, the
      *  type just didn't say so. */
@@ -173,6 +182,7 @@ export interface PricingBreakdown {
   marginAmount: number
   subtotal: number
   tax: number
+  taxRate?: number
   shippingEstimate: number
   total: number
 }
@@ -384,6 +394,7 @@ export interface CartItem {
   unitPrice: number
   /** Authoritative line amount excluding tax and shipping; not rounded unitPrice x quantity. */
   totalPrice: number
+  available?: boolean
   shipping: number
   tax: number
   breakdown?: Record<string, unknown> | null
@@ -394,6 +405,7 @@ export interface CartSummary {
   subtotal: number
   /** Separate line taxes, added once to subtotal. */
   tax: number
+  taxRate?: number
   shipping: number
   total: number
   currency: string
@@ -445,6 +457,8 @@ export interface CheckoutRequest {
   shippingAddress: CheckoutAddress
   notes?: string
   designSessionId?: string
+  paymentMethod?: 'bank_transfer' | 'fawry' | 'instapay'
+  language?: 'ar' | 'en'
 }
 
 export interface CheckoutResponse {

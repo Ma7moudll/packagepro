@@ -38,15 +38,12 @@ const BACKEND_SCHEMA_ALIGNED = [
 // where result is the pricing-engine's PricingResponse. The public breakdown is
 // totals, tax and shipping only: cost and margin internals never leave the server.
 const serverBreakdown: PublicPricingBreakdown = {
-  subtotal: 6.0,
   tax: 0.9,
-  shippingEstimate: 2.0,
   total: 8.9,
 }
 
 const serverResponse: PricingResponse = {
   totalPrice: 8.9,
-  unitPrice: 8.9 / 3,
   breakdown: serverBreakdown,
   material: { code: "KRAFT_BROWN", name: "Kraft Brown" },
   productType: "box",
