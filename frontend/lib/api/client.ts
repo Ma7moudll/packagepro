@@ -103,7 +103,6 @@ export const REASON_ERROR_MESSAGES: Record<string, { en: string; ar: string }> =
   PAYMENT_METHOD_UNAVAILABLE: BANK_TRANSFER_UNAVAILABLE_MESSAGE,
   PAYMENT_NOT_CAPTURABLE: { en: "This payment can't be completed in its current state.", ar: "لا يمكن إتمام هذه العملية في حالتها الحالية." },
   PAYMENT_AMOUNT_MISMATCH: { en: "The payment amount doesn't match the order total.", ar: "مبلغ الدفع لا يطابق إجمالي الطلب." },
-  PAYMENT_METHOD_UNAVAILABLE: BANK_TRANSFER_UNAVAILABLE_MESSAGE,
   QUANTITY_MIN: { en: "Quantity must be at least 1.", ar: "يجب أن تكون الكمية 1 على الأقل." },
   MOQ_NOT_MET: { en: "This product has a minimum order quantity. Increase the quantity and try again.", ar: "لهذا المنتج حد أدنى لكمية الطلب. زِد الكمية وحاول مرة أخرى." },
   QUOTE_REQUIRED: { en: "This product is priced on request. Contact us for a quote.", ar: "هذا المنتج يُسعَّر عند الطلب. تواصل معنا لطلب عرض سعر." },
