@@ -88,7 +88,7 @@ export default function AdminQuotesPage() {
     },
     {
       header: t("Requested", "تاريخ الطلب"),
-      cell: (row) => formatDate(row.createdAt),
+      cell: (row) => formatDate(row.createdAt, language),
     },
     {
       header: "",

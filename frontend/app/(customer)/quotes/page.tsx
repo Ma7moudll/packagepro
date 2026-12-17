@@ -96,7 +96,7 @@ export default function QuoteRequestsPage() {
                       {request.productSlug ?? t("Custom configuration", "مواصفات مخصصة")}
                     </p>
                     <p className="text-sm text-slate-500">
-                      {t("Quantity", "الكمية")}: {request.quantity} · {formatDate(request.createdAt)}
+                      {t("Quantity", "الكمية")}: {request.quantity} · {formatDate(request.createdAt, language)}
                     </p>
                   </div>
                   {request.quote && (

@@ -119,7 +119,7 @@ export default function QuoteRequestDetailPage() {
             <dt className="text-slate-500">{t("Quantity", "الكمية")}</dt>
             <dd>{request.quantity}</dd>
             <dt className="text-slate-500">{t("Requested", "تاريخ الطلب")}</dt>
-            <dd>{formatDate(request.createdAt)}</dd>
+            <dd>{formatDate(request.createdAt, language)}</dd>
             {request.note && (
               <>
                 <dt className="text-slate-500">{t("Your note", "ملاحظتك")}</dt>
@@ -149,7 +149,7 @@ export default function QuoteRequestDetailPage() {
             </div>
             <div className="flex items-baseline justify-between text-sm">
               <span className="text-slate-500">{t("Valid until", "صالح حتى")}</span>
-              <span>{formatDate(quote.validUntil)}</span>
+              <span>{formatDate(quote.validUntil, language)}</span>
             </div>
             {quote.paymentTerms && (
               <>
