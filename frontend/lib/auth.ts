@@ -5,8 +5,8 @@ const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
 
 // Map backend roles to frontend role model
 const ROLE_MAP: Record<string, string> = {
-  CUSTOMER: "TRADER",
-  VENDOR: "MANUFACTURER",
+  CUSTOMER: "CUSTOMER",
+  VENDOR: "VENDOR",
   ADMIN: "ADMIN",
 }
 
@@ -14,7 +14,7 @@ export interface User {
   id: number | string
   email: string
   name: string
-  role: "TRADER" | "MANUFACTURER" | "ADMIN"
+  role: "CUSTOMER" | "VENDOR" | "ADMIN"
   companyName?: string
   phone?: string
   isVerified: boolean
@@ -61,7 +61,7 @@ export class AuthService {
         id: u.userId || u.id,
         email,
         name,
-        role: (ROLE_MAP[u.role] as User["role"]) || (u.role as User["role"]) || "TRADER",
+        role: (ROLE_MAP[u.role] as User["role"]) || (u.role as User["role"]) || "CUSTOMER",
         companyName: u.companyName,
         phone: u.phone,
         isVerified: true,

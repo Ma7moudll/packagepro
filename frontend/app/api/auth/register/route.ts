@@ -30,7 +30,7 @@ export const POST = withRateLimit(
           name: data.name,
           email: data.email,
           password: data.password,
-          role: data.role as "TRADER" | "MANUFACTURER",
+          role: data.role as "CUSTOMER" | "VENDOR",
           companyName: data.company,
           phone: data.phone,
         }

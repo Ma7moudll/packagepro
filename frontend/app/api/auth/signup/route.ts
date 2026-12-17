@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const backendRole = role === "MANUFACTURER" || role === "VENDOR" ? "VENDOR" : "CUSTOMER"
+    const backendRole = role === "VENDOR" || role === "VENDOR" ? "VENDOR" : "CUSTOMER"
 
     // Proxy the request to the backend API
     const backendResponse = await fetch(`${BACKEND_URL}/api/auth/register`, {
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
           id: userData.userId || userData.id,
           email: userData.email,
           name: name || userData.email.split('@')[0],
-          role: backendRole === "VENDOR" ? "MANUFACTURER" : "TRADER",
+          role: backendRole === "VENDOR" ? "VENDOR" : "CUSTOMER",
         },
         tokens: userData.tokens,
       },

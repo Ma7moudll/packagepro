@@ -7,7 +7,7 @@ interface User {
   id: string
   email: string
   name: string
-  role: "TRADER" | "MANUFACTURER" | "ADMIN"
+  role: "CUSTOMER" | "VENDOR" | "ADMIN"
   company?: string
 }
 
@@ -23,7 +23,7 @@ interface RegisterData {
   email: string
   password: string
   name: string
-  role: "TRADER" | "MANUFACTURER"
+  role: "CUSTOMER" | "VENDOR"
   company?: string
 }
 
@@ -117,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: String(payload.user?.id || ""),
         email: payload.user?.email || email,
         name: displayName,
-        role: payload.user?.role || "TRADER",
+        role: payload.user?.role || "CUSTOMER",
         company: payload.user?.company,
       }
 
@@ -140,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           password: userData.password,
           name: userData.name,
           // Backend whitelist: CUSTOMER or VENDOR
-          role: userData.role === "MANUFACTURER" ? "VENDOR" : "CUSTOMER",
+          role: userData.role === "VENDOR" ? "VENDOR" : "CUSTOMER",
         }),
       })
       const data = await res.json()

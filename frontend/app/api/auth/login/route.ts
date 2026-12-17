@@ -9,8 +9,8 @@ interface LoginRequest {
 
 // Map backend roles to frontend role model
 const ROLE_MAP: Record<string, string> = {
-  CUSTOMER: "TRADER",
-  VENDOR: "MANUFACTURER",
+  CUSTOMER: "CUSTOMER",
+  VENDOR: "VENDOR",
   ADMIN: "ADMIN",
 }
 
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
           id: data.data.user.id,
           email: data.data.user.email,
           name: `${data.data.user.firstName || ''} ${data.data.user.lastName || ''}`.trim(),
-          role: ROLE_MAP[data.data.user.role] || data.data.user.role || "TRADER",
+          role: ROLE_MAP[data.data.user.role] || data.data.user.role || "CUSTOMER",
           phone: data.data.user.phone || undefined,
         },
         token: data.data.tokens.accessToken,

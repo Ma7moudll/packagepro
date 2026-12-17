@@ -257,7 +257,7 @@ export function Navbar() {
                       </DropdownMenuItem>
                     </>
                   )}
-                  {user.role === "MANUFACTURER" && (
+                  {user.role === "VENDOR" && (
                     <>
                       <DropdownMenuItem asChild>
                         <Link href="/manufacturer">

@@ -10,7 +10,7 @@ export const userRegistrationSchema = z.object({
   email: z.string().email("البريد الإلكتروني غير صحيح"),
   password: z.string().min(1, "كلمة المرور مطلوبة"), // Changed from 8 to 1 for demo
   name: z.string().min(2, "الاسم يجب أن يكون حرفين على الأقل"),
-  role: z.enum(["TRADER", "MANUFACTURER"]),
+  role: z.enum(["CUSTOMER", "VENDOR"]),
   company: z.string().optional(),
 })
 
