@@ -128,7 +128,7 @@ export function OrderPaymentsPanel({
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm">
-            Terms belong to this order's agreement and freeze once a payment is recorded against it.
+            Terms belong to this order&apos;s agreement and freeze once a payment is recorded against it.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>

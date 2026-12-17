@@ -67,7 +67,7 @@ export default function FAQPage() {
             <MessageSquare className="mx-auto h-12 w-12 text-emerald-600 mb-4" />
             <h2 className="text-2xl font-bold text-slate-900 mb-4">Still Have Questions?</h2>
             <p className="text-slate-600 mb-6 max-w-2xl mx-auto">
-              Can't find the answer you're looking for? Our customer support team is here to help you with any questions
+              Can&apos;t find the answer you&apos;re looking for? Our customer support team is here to help you with any questions
               about our packaging solutions.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
