@@ -169,7 +169,7 @@ export default function AdminSamplesPage() {
             <Button
               size="sm"
               variant="outline"
-              className="text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+              className="text-[#055E4D] border-[#D8C5A5] hover:bg-[#DDF1E9]"
               disabled={acting === s.id}
               onClick={() => review(s, "approve")}
             >
@@ -183,7 +183,7 @@ export default function AdminSamplesPage() {
             <Button
               size="sm"
               variant="outline"
-              className="text-rose-700 border-rose-200 hover:bg-rose-50"
+              className="text-red-600 border-red-200 hover:bg-red-50"
               disabled={acting === s.id}
               onClick={() => review(s, "reject")}
             >

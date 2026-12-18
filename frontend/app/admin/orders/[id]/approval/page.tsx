@@ -25,7 +25,7 @@ export default function AdminApprovalPage(){
   <Card><CardHeader><CardTitle>Current request and delivery</CardTitle></CardHeader><CardContent className="space-y-2 break-words">
    <p>Order state: {order?.status||'Loading'}</p><p>Request: {request?.id||'No snapshot-bound request. Legacy links are not accepted.'}</p>
    {request&&<><p>Status: {request.status}. Saved content: {request.current?'matches':'CHANGED'}.</p><p data-testid="approval-delivery-state">Delivery: {request.deliveryState}</p><p>Expires: {request.expiresAt}</p></>}
-   <p className="text-sm text-amber-800">Sending or uncertain may mean the customer received the email. Never retry blindly. An explicit renewal invalidates the old link. Not sent means no provider send was recorded. A crash can require a new request.</p>
+   <p className="text-sm text-amber-700">Sending or uncertain may mean the customer received the email. Never retry blindly. An explicit renewal invalidates the old link. Not sent means no provider send was recorded. A crash can require a new request.</p>
   </CardContent></Card>
   {order&&['ready_for_routing','awaiting_approval'].includes(order.status)&&<Card><CardHeader><CardTitle>Reopen for fresh review</CardTitle></CardHeader><CardContent className="space-y-4">
    <p>Admin only. Reopening invalidates old approval links and returns the order to pending review. No email is sent. Any existing purchase order, even incomplete, blocks this action.</p>
@@ -39,7 +39,7 @@ export default function AdminApprovalPage(){
    <label className="block">Dieline<select aria-label="Dieline" className="mt-1 block w-full min-h-11 rounded border p-2" value={dieline} onChange={e=>setDieline(e.target.value)}><option value="">Choose a dieline or explicitly none</option><option value="none">No dieline will be sent to the vendor</option>{order?.design?.files?.filter(f=>f.fileType==='dieline').map(f=><option key={f.id} value={f.id}>{f.fileName} ({f.id})</option>)}</select></label>
    <label className="flex gap-2 items-start"><input type="checkbox" checked={renew} onChange={e=>setRenew(e.target.checked)}/><span>Explicit renewal. Replace the previous request, including after reopening, and send a new request. This may send another email.</span></label>
    <label className="flex gap-2 items-start"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/><span>I checked the saved content, selected files and delivery state. Send this review request to the order&apos;s customer.</span></label>
-   {!eligible&&<p className="text-amber-800">This order cannot be requested or renewed in its current state. Use explicit admin reopening before any purchase order. Reopening is refused after a purchase order exists.</p>}
+   {!eligible&&<p className="text-amber-700">This order cannot be requested or renewed in its current state. Use explicit admin reopening before any purchase order. Reopening is refused after a purchase order exists.</p>}
    <Button className="min-h-11" disabled={!eligible||!print||!dieline||!ack||busy} onClick={submit}>{busy?'Preparing request...':renew?'Renew approval request':'Request approval'}</Button>
    {message&&<p role="status" className="break-words">{message}</p>}
   </CardContent></Card>

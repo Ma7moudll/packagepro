@@ -26,7 +26,7 @@ import {
 } from "@/lib/admin/provider-readiness"
 
 const TONE_CLASSES: Record<string, string> = {
-  ready: "border-emerald-300 bg-emerald-50 text-emerald-700",
+  ready: "border-[#087F68] bg-[#DDF1E9] text-[#055E4D]",
   missing: "border-amber-300 bg-amber-50 text-amber-700",
   absent: "border-slate-300 bg-slate-50 text-slate-500",
 }

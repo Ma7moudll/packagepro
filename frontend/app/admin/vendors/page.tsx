@@ -121,7 +121,7 @@ export default function AdminVendorsPage() {
       header: "Rating",
       cell: (v) => (
         <span className="flex items-center gap-1 text-sm">
-          <Star className="h-3.5 w-3.5 text-amber-500" />
+          <Star className="h-3.5 w-3.5 text-amber-700" />
           {v.qualityRating?.toFixed(1) ?? "—"}
         </span>
       ),
@@ -217,7 +217,7 @@ export default function AdminVendorsPage() {
         </CardHeader>
         <CardContent>
           {error && (
-            <div role="alert" className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
               {language === "ar" ? "تعذر تحميل المصانع. حاول مرة أخرى." : error}
             </div>
           )}

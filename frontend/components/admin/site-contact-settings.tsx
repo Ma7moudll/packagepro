@@ -142,7 +142,7 @@ export function SiteContactSettings() {
               <Button onClick={save} disabled={!draftCheck.ok || saving}>
                 {saving ? t("Saving...", "جارٍ الحفظ...") : t("Save", "حفظ")}
               </Button>
-              {savedNote && <span className="text-sm text-emerald-600">{t("Saved.", "تم الحفظ.")}</span>}
+              {savedNote && <span className="text-sm text-[#087F68]">{t("Saved.", "تم الحفظ.")}</span>}
             </div>
           </div>
         )}

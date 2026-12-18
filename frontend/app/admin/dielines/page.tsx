@@ -177,7 +177,7 @@ export default function AdminDielinesPage() {
                     className={`flex items-center justify-between rounded-md border p-3 text-start text-sm ${selected === d.productType ? "border-slate-900 bg-white" : "border-slate-200 bg-white hover:border-slate-400"}`}
                   >
                     <span className="font-medium">{d.productType}</span>
-                    <span className={d.status === "READY" ? "text-emerald-600" : "text-amber-600"} data-testid={`status-${d.productType}`}>{statusLabel(d, lang)}</span>
+                    <span className={d.status === "READY" ? "text-[#087F68]" : "text-amber-700"} data-testid={`status-${d.productType}`}>{statusLabel(d, lang)}</span>
                   </button>
                 ))}
               </div>
@@ -186,7 +186,7 @@ export default function AdminDielinesPage() {
         )}
 
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {note && <p className="text-sm text-emerald-600">{note}</p>}
+        {note && <p className="text-sm text-[#087F68]">{note}</p>}
 
         {current && (
           <>

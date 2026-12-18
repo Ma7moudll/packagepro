@@ -79,7 +79,7 @@ export default function AdminDashboard() {
     return null
   }
 
-  const COLORS = ["#059669", "#10b981", "#34d399", "#6ee7b7", "#a7f3d0"]
+  const COLORS = ["#087F68", "#055E4D", "#142D3B", "#D8C5A5", "#4A5A62"]
 
   const StatCard = ({
     icon: Icon,
@@ -100,8 +100,8 @@ export default function AdminDashboard() {
             <p className="text-2xl font-bold text-gray-900">{value}</p>
             {hint && <p className="text-xs text-gray-500 mt-2">{hint}</p>}
           </div>
-          <div className="p-3 rounded-lg bg-green-100">
-            <Icon className="w-6 h-6 text-green-600" />
+          <div className="p-3 rounded-lg bg-green-700">
+            <Icon className="w-6 h-6 text-[#087F68]" />
           </div>
         </div>
       </CardContent>
@@ -131,16 +131,16 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className={`min-h-screen bg-gray-50 p-8 ${isRTL ? "font-cairo" : ""}`}>
+      <div className={`min-h-screen bg-gray-50 p-8 ${isRTL ? "font-display" : ""}`}>
         <div className="flex items-center justify-center py-32">
-          <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+          <Loader2 className="h-8 w-8 animate-spin text-[#087F68]" />
         </div>
       </div>
     )
   }
 
   return (
-    <div className={`min-h-screen bg-gray-50 p-8 ${isRTL ? "font-cairo" : ""}`}>
+    <div className={`min-h-screen bg-gray-50 p-8 ${isRTL ? "font-display" : ""}`}>
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">
           {language === "ar" ? "لوحة تحكم الإدارة" : "Admin Dashboard"}
@@ -247,7 +247,7 @@ export default function AdminDashboard() {
                     <XAxis dataKey="name" />
                     <YAxis />
                     <Tooltip />
-                    <Bar dataKey="count" name={language === "ar" ? "العدد" : "Count"} fill="#059669" />
+                    <Bar dataKey="count" name={language === "ar" ? "العدد" : "Count"} fill="#087F68" />
                   </BarChart>
                 </ResponsiveContainer>
               )}

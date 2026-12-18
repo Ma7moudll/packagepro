@@ -176,3 +176,40 @@ export interface AdminSample {
     vendor?: { id: string; companyName: string } | null
   }
 }
+
+// Phase 1 product publishing + Rate Cards (backend 72a5ad1).
+// No admin product list/create/edit endpoint exists yet; products are
+// read from the public catalog and publish/unpublish are admin-gated.
+export interface AdminCatalogProduct {
+  id: string; slug: string; name: string; status: string;
+  catalogPreview: boolean; previewOnly: boolean; moq: number;
+  priceFrom: number | null; currency: string; customisation?: string;
+  isActive?: boolean;
+}
+export interface RateCard {
+  id: string; productId: string; materialCode: string;
+  unitPrice: string | number; currency: string;
+  minQuantity: number | null; maxQuantity: number | null;
+  variantId: string | null; sizeCode: string | null;
+  validFrom: string | null; validUntil: string | null;
+  status: string; createdById: string;
+  approvedById: string | null; approvedAt: string | null;
+  rejectReason: string | null; rejectedById: string | null; rejectedAt: string | null;
+  createdAt: string;
+}
+export const adminProductsApi = {
+  listCatalogProducts: async (): Promise<AdminCatalogProduct[]> => {
+    const res = await apiGet<any[]>('/catalog')
+    const out: AdminCatalogProduct[] = []
+    for (const c of res.data ?? []) for (const s of c.subcategories ?? []) for (const p of s.products ?? []) out.push(p)
+    return out
+  },
+  publish: (id: string) => apiPost<any>(`/admin/products/${id}/publish`, {}),
+  unpublish: (id: string) => apiPost<any>(`/admin/products/${id}/unpublish`, {}),
+  listRateCards: (productId?: string) => apiGet<RateCard[]>('/admin/rate-cards', productId ? { productId } : undefined),
+  createRateCard: (data: Record<string, unknown>) => apiPost<RateCard>('/admin/rate-cards', data),
+  submitRateCard: (id: string) => apiPost<RateCard>(`/admin/rate-cards/${id}/submit`, {}),
+  approveRateCard: (id: string) => apiPost<RateCard>(`/admin/rate-cards/${id}/approve`, {}),
+  rejectRateCard: (id: string, reason: string) => apiPost<RateCard>(`/admin/rate-cards/${id}/reject`, { reason }),
+  quote: (slug: string, body: Record<string, unknown>) => apiPost<any>(`/catalog/${slug}/quote`, body),
+}

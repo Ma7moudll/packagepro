@@ -263,7 +263,7 @@ export default function AdminOrdersPage() {
         </CardHeader>
         <CardContent>
           {error && (
-            <div role="alert" className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
               {language === "ar" ? "تعذر تحميل الطلبات. حاول مرة أخرى." : error}
             </div>
           )}

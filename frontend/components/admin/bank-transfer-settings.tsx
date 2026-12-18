@@ -154,7 +154,7 @@ export function BankTransferSettings() {
                 {t("Save", "حفظ")}
               </Button>
               {savedNote && (
-                <span className="text-sm text-emerald-600">{t("Saved.", "تم الحفظ.")}</span>
+                <span className="text-sm text-[#087F68]">{t("Saved.", "تم الحفظ.")}</span>
               )}
             </div>
           </div>

@@ -238,7 +238,7 @@ export function VendorSupplierEditor({
             <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
           </div>
         ) : loadError ? (
-          <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
             {loadError}
           </div>
         ) : view ? (
@@ -293,7 +293,7 @@ export function VendorSupplierEditor({
                 </Button>
               </div>
               {profileError && (
-                <p role="alert" className="mt-2 text-sm text-rose-600">{profileError}</p>
+                <p role="alert" className="mt-2 text-sm text-red-600">{profileError}</p>
               )}
             </section>
 
@@ -365,7 +365,7 @@ export function VendorSupplierEditor({
                 </Button>
               </div>
               {capsError && (
-                <p role="alert" className="mt-2 text-sm text-rose-600">{capsError}</p>
+                <p role="alert" className="mt-2 text-sm text-red-600">{capsError}</p>
               )}
             </section>
 
@@ -469,7 +469,7 @@ export function VendorSupplierEditor({
                   )}
                 </div>
                 {tierError && (
-                  <p role="alert" className="mt-2 text-sm text-rose-600">{tierError}</p>
+                  <p role="alert" className="mt-2 text-sm text-red-600">{tierError}</p>
                 )}
               </div>
             </section>

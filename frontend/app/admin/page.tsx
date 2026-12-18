@@ -86,7 +86,7 @@ export default function AdminDashboard() {
       value: stats ? <MoneySummary groups={stats.revenueByCurrency} unclassifiedCount={stats.unclassifiedOrderCount} /> : "—",
       change: stats && stats.revenueChange > 0 ? `+${stats.revenueChange}%` : undefined,
       icon: Banknote,
-      color: "text-green-600",
+      color: "text-[#087F68]",
     },
     {
       title: "Orders",

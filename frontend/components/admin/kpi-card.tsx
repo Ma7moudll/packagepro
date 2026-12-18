@@ -16,9 +16,9 @@ interface KPICardProps {
 
 const TONE_CLASSES: Record<NonNullable<KPICardProps["tone"]>, string> = {
   default: "text-slate-600 bg-slate-100",
-  positive: "text-emerald-600 bg-emerald-50",
-  warning: "text-amber-600 bg-amber-50",
-  negative: "text-rose-600 bg-rose-50",
+  positive: "text-[#087F68] bg-[#DDF1E9]",
+  warning: "text-amber-700 bg-amber-50",
+  negative: "text-red-600 bg-red-50",
 }
 
 export function KPICard({ title, value, icon: Icon, hint, tone = "default", loading }: KPICardProps) {
