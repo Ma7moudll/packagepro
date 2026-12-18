@@ -1,0 +1,3 @@
+CREATE TYPE "RateCardStatus" AS ENUM ('draft','pending_approval','approved','rejected','archived');
+CREATE TABLE "rate_cards" ("id" TEXT NOT NULL,"productId" TEXT NOT NULL,"materialCode" TEXT NOT NULL,"unitPrice" DECIMAL(12,2) NOT NULL,"currency" TEXT NOT NULL DEFAULT 'EGP',"status" "RateCardStatus" NOT NULL DEFAULT 'draft',"validFrom" TIMESTAMP(3),"validUntil" TIMESTAMP(3),"createdById" TEXT NOT NULL,"approvedById" TEXT,"approvedAt" TIMESTAMP(3),"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL,CONSTRAINT "rate_cards_pkey" PRIMARY KEY ("id"));
+CREATE INDEX "rate_cards_productId_materialCode_status_idx" ON "rate_cards"("productId","materialCode","status");

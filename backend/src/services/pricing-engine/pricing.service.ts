@@ -14,6 +14,7 @@ import {
 import { getEffectiveTaxRate, getTaxShippingApplies } from '../../modules/settings/tax-settings.service';
 import { getEffectiveShippingRates } from '../../modules/settings/shipping-rate-settings.service';
 import { assertCommerciallyAvailable } from '../../modules/catalog/product-lifecycle';
+import { resolveRateCardPricing } from '../../modules/catalog/rate-card';
 
 export interface PricingRequest {
   productType: 'box' | 'bag' | 'label';
@@ -257,11 +258,26 @@ export class PricingService {
     // Get material (default to first active material if not specified)
     let material: MaterialCost;
     if (request.materialCode) {
-      material = await this.getMaterial(request.materialCode);
+      try {
+        material = await this.getMaterial(request.materialCode);
+      } catch (err) {
+        if (err instanceof NotFoundError) {
+          throw new ValidationError(
+            'QUOTE_REQUIRED: No approved material rate exists for this request',
+            undefined,
+            ERROR_REASONS.QUOTE_REQUIRED
+          );
+        }
+        throw err;
+      }
     } else {
       const materials = await this.getMaterials();
       if (materials.length === 0) {
-        throw new NotFoundError('No active materials found');
+        throw new ValidationError(
+          'QUOTE_REQUIRED: No active material rate exists',
+          undefined,
+          ERROR_REASONS.QUOTE_REQUIRED
+        );
       }
       material = materials[0];
     }
@@ -571,9 +587,124 @@ export class PricingService {
       variant?.materialCode ??
       (product.editorDefaults as any)?.defaultMaterial ??
       undefined;
-    const material = materialCode
-      ? await this.getMaterial(materialCode)
-      : (await this.getMaterials())[0];
+
+    // 5a. Approved Rate Card pricing. When rate cards govern this
+    // product+material, only a single approved exact match (product,
+    // material, variant/size specification, quantity range, validity)
+    // may produce a price; anything else is QUOTE_REQUIRED with no
+    // fallback. With no governing card the legacy material path below
+    // runs unchanged. The card unit price is the customer price: no
+    // supplier cost or margin is computed or exposed here.
+    if (materialCode) {
+      const cards = await prisma.rateCard.findMany({ where: { productId: product.id, materialCode } });
+      const resolution = resolveRateCardPricing(cards, {
+        productId: product.id,
+        materialCode,
+        quantity: request.quantity,
+        variantId: variant?.id ?? null,
+        sizeCode: sizeCode ?? null,
+      });
+      const hasPricedOptions = resolved.some(
+        (o) => o.priceDelta != null && o.priceDelta !== 0
+      );
+      if (resolution.kind === 'quote_required' || (resolution.kind === 'priced' && hasPricedOptions)) {
+        throw new ValidationError(
+          'QUOTE_REQUIRED: No approved rate card matches this product, material, specification and quantity',
+          undefined,
+          ERROR_REASONS.QUOTE_REQUIRED
+        );
+      }
+      if (resolution.kind === 'priced') {
+        const card = resolution.card;
+        if ((card.currency ?? 'EGP') !== 'EGP') {
+          throw new ValidationError(
+            'QUOTE_REQUIRED: Approved rate card is not EGP',
+            undefined,
+            ERROR_REASONS.QUOTE_REQUIRED
+          );
+        }
+        const unitPrice = Number(card.unitPrice);
+        const quantity = request.quantity;
+        const subtotal = Math.round(unitPrice * quantity * 100) / 100;
+        const shippingEstimate = estimateShippingCostWithRates(
+          dimensions,
+          quantity,
+          product.boxType === 'label' || product.boxType === 'poly-mailer' ? 0.03 : undefined,
+          await getEffectiveShippingRates()
+        );
+        const taxRate = request.taxRate ?? (await getEffectiveTaxRate());
+        const tax = calculateTax(
+          (await getTaxShippingApplies()) ? subtotal + shippingEstimate : subtotal,
+          taxRate
+        );
+        const total = Math.round((subtotal + tax + shippingEstimate) * 100) / 100;
+        const printMode = config.printColors ?? variant?.printMode ?? 'none';
+        const finish = config.finish ?? variant?.finish ?? 'none';
+        const sku = [
+          product.productType,
+          product.boxType ?? product.productType,
+          sizeCode ?? 'custom',
+          materialCode,
+          `print-${printMode}`,
+          `finish-${finish}`,
+        ].join('--');
+        return {
+          product: {
+            id: product.id,
+            slug: product.slug,
+            name: product.name,
+            productType: product.productType,
+            boxType: product.boxType,
+            customisation: product.customisation,
+            moq: product.moq,
+            thumbnail: product.thumbnail,
+            status: product.status ?? 'draft',
+            catalogPreview: product.catalogPreview ?? false,
+            previewOnly: (product.status ?? 'draft') !== 'published',
+          } as any,
+          variant: {
+            id: variant?.id ?? null,
+            sku,
+            sizeCode,
+            dimensions,
+            custom,
+            available: variant ? variant.isActive !== false : true,
+          },
+          quantity,
+          moq: product.moq,
+          config: resolved,
+          material: { code: materialCode, name: materialCode, currency: 'EGP' },
+          breakdown: {
+            subtotal,
+            tax: Math.round(tax * 100) / 100,
+            taxRate,
+            shippingEstimate: Math.round(shippingEstimate * 100) / 100,
+            total,
+          },
+          totalPrice: total,
+          unitPrice: Math.round(unitPrice * 100) / 100,
+          tiers: await this.getCatalogTiers(product.id),
+        };
+      }
+    }
+
+    let material: MaterialCost | undefined;
+    if (materialCode) {
+      try {
+        material = await this.getMaterial(materialCode);
+      } catch (err) {
+        if (err instanceof NotFoundError) {
+          throw new ValidationError(
+            'QUOTE_REQUIRED: No approved material rate exists for this product',
+            undefined,
+            ERROR_REASONS.QUOTE_REQUIRED
+          );
+        }
+        throw err;
+      }
+    } else {
+      material = (await this.getMaterials())[0];
+    }
     if (!material) {
       throw new ValidationError(
         'QUOTE_REQUIRED: No active material rate exists for this product',

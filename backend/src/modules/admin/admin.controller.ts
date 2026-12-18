@@ -13,6 +13,7 @@ import {
   updateVendorSupplierProfile,
 } from './vendor-supplier.service';
 import { z } from 'zod';
+import type { RateCardStatus } from '@prisma/client';
 
 const updateVendorSchema = z.object({
   isActive: z.boolean().optional(),
@@ -340,6 +341,132 @@ export class AdminController {
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });
   }
+  // Publish / isActive semantics (documented 2026-12-18, Phase 1 remediation):
+  // - `status` is the lifecycle/commercial gate: only 'published' may be
+  //   configured, priced, quoted or bought (assertCommerciallyAvailable).
+  // - `isActive` is the older availability/visibility switch (default true):
+  //   catalog list/detail and quoteCatalog reject isActive=false outright,
+  //   while product-lifecycle treats isActive=true as customer-visible
+  //   preview even for drafts. The two fields therefore overlap and can
+  //   conflict: published + isActive=false is commercially dead despite
+  //   being published; draft + isActive=true is visible preview-only.
+  // - Publish deliberately does NOT flip isActive until the intended meaning
+  //   of each field is decided; instead it surfaces a warning when the
+  //   product would stay unavailable. Proposed minimal safe fix (needs a
+  //   product decision): make isActive a pure kill-switch checked after
+  //   status, and drop it from the customer-visibility OR.
+  async publishProduct(request: FastifyRequest, reply: FastifyReply) {
+    const { id } = request.params as { id: string };
+    const product = await prisma.product.findUnique({ where: { id } });
+    if (!product) throw new NotFoundError('Product not found');
+    const { validatePublish } = await import('../catalog/product-publish-validation');
+    const result = validatePublish({ name: product.name, subcategoryId: product.subcategoryId, moq: product.moq, customisable: product.customisation === 'custom', minDimensions: product.minDimensions as any, maxDimensions: product.maxDimensions as any });
+    if (!result.ok) return reply.code(400).send({ success: false, errors: result.errors });
+    const updated = await prisma.product.update({ where: { id }, data: { status: 'published' } });
+    const warnings = updated.isActive ? [] : ['product_inactive: published but isActive=false, so it stays unavailable in catalog and pricing'];
+    return reply.send({ success: true, data: updated, warnings });
+  }
+  async unpublishProduct(request: FastifyRequest, reply: FastifyReply) {
+    const { id } = request.params as { id: string };
+    const product = await prisma.product.findUnique({ where: { id } });
+    if (!product) return reply.code(404).send({ success: false, error: 'Product not found' });
+    const updated = await prisma.product.update({ where: { id }, data: { status: 'draft' } });
+    return reply.send({ success: true, data: updated });
+  }
+  async createRateCard(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
+    const body = request.body as any;
+    if (body.minQuantity != null && body.maxQuantity != null && body.minQuantity > body.maxQuantity) {
+      return reply.code(400).send({ success: false, error: 'minQuantity must not exceed maxQuantity' });
+    }
+    const unitPrice = typeof body.unitPrice === 'string' ? Number(body.unitPrice) : body.unitPrice;
+    if (typeof unitPrice !== 'number' || !Number.isFinite(unitPrice) || unitPrice <= 0) {
+      return reply.code(400).send({ success: false, error: 'unitPrice must be a positive number' });
+    }
+    if (!body.productId || typeof body.productId !== 'string') {
+      return reply.code(400).send({ success: false, error: 'productId is required' });
+    }
+    if (!body.materialCode || typeof body.materialCode !== 'string') {
+      return reply.code(400).send({ success: false, error: 'materialCode is required' });
+    }
+    const product = await prisma.product.findUnique({ where: { id: body.productId } });
+    if (!product) return reply.code(404).send({ success: false, error: 'Product not found' });
+    const card = await prisma.rateCard.create({
+      data: {
+        productId: body.productId,
+        materialCode: body.materialCode,
+        unitPrice,
+        currency: 'EGP',
+        minQuantity: body.minQuantity ?? null,
+        maxQuantity: body.maxQuantity ?? null,
+        variantId: body.variantId ?? null,
+        sizeCode: body.sizeCode ?? null,
+        validFrom: body.validFrom ? new Date(body.validFrom) : null,
+        validUntil: body.validUntil ? new Date(body.validUntil) : null,
+        createdById: user.userId,
+      },
+    });
+    return reply.code(201).send({ success: true, data: card });
+  }
+  async getRateCard(request: FastifyRequest, reply: FastifyReply) {
+    const { id } = request.params as { id: string };
+    const card = await prisma.rateCard.findUnique({ where: { id } });
+    if (!card) return reply.code(404).send({ success: false, error: 'Rate card not found' });
+    return reply.send({ success: true, data: card });
+  }
+  async listRateCards(request: FastifyRequest, reply: FastifyReply) {
+    const query = request.query as { productId?: string; status?: string };
+    const cards = await prisma.rateCard.findMany({
+      where: {
+        ...(query.productId ? { productId: query.productId } : {}),
+        ...(query.status ? { status: query.status as RateCardStatus } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return reply.send({ success: true, data: cards });
+  }
+  async submitRateCard(request: FastifyRequest, reply: FastifyReply) {
+    const { id } = request.params as { id: string };
+    const card = await prisma.rateCard.findUnique({ where: { id } });
+    if (!card) return reply.code(404).send({ success: false, error: 'Rate card not found' });
+    const { canSubmit } = await import('../catalog/rate-card');
+    if (!canSubmit(card)) {
+      return reply.code(409).send({ success: false, error: 'RATE_CARD_NOT_SUBMITTABLE', status: card.status });
+    }
+    const updated = await prisma.rateCard.update({ where: { id }, data: { status: 'pending_approval' } });
+    return reply.send({ success: true, data: updated });
+  }
+  async approveRateCard(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
+    const { id } = request.params as { id: string };
+    const card = await prisma.rateCard.findUnique({ where: { id } });
+    if (!card) return reply.code(404).send({ success: false, error: 'Rate card not found' });
+    if (card.status !== 'pending_approval') {
+      return reply.code(409).send({ success: false, error: 'RATE_CARD_NOT_PENDING', status: card.status });
+    }
+    if (card.createdById === user.userId) return reply.code(403).send({ success: false, error: 'Creator cannot approve own rate card' });
+    const updated = await prisma.rateCard.update({ where: { id }, data: { status: 'approved', approvedById: user.userId, approvedAt: new Date() } });
+    return reply.send({ success: true, data: updated });
+  }
+  async rejectRateCard(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
+    const { id } = request.params as { id: string };
+    const reason = (request.body as any)?.reason;
+    if (typeof reason !== 'string' || reason.trim().length === 0) {
+      return reply.code(400).send({ success: false, error: 'Reject reason is required' });
+    }
+    const card = await prisma.rateCard.findUnique({ where: { id } });
+    if (!card) return reply.code(404).send({ success: false, error: 'Rate card not found' });
+    if (card.status !== 'pending_approval') {
+      return reply.code(409).send({ success: false, error: 'RATE_CARD_NOT_PENDING', status: card.status });
+    }
+    const updated = await prisma.rateCard.update({
+      where: { id },
+      data: { status: 'rejected', rejectReason: reason.trim(), rejectedById: user.userId, rejectedAt: new Date() },
+    });
+    return reply.send({ success: true, data: updated });
+  }
+
 }
 
 export const adminController = new AdminController();

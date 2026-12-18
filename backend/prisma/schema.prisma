@@ -2350,3 +2350,40 @@ model PayoutOperationAudit {
 
   @@map("payout_operation_audit")
 }
+
+enum RateCardStatus {
+  draft
+  pending_approval
+  approved
+  rejected
+  archived
+}
+
+model RateCard {
+  id           String         @id @default(cuid())
+  productId    String
+  materialCode String
+  unitPrice    Decimal        @db.Decimal(12, 2)
+  currency     String         @default("EGP")
+  status       RateCardStatus @default(draft)
+  // Exact-match pricing scope: quantity range (null = unbounded) and the
+  // variant/size the price was approved for (null = approved without one,
+  // so it only matches requests that also have none).
+  minQuantity  Int?
+  maxQuantity  Int?
+  variantId    String?
+  sizeCode     String?
+  validFrom    DateTime?
+  validUntil   DateTime?
+  createdById  String
+  approvedById String?
+  approvedAt   DateTime?
+  rejectReason String?
+  rejectedById String?
+  rejectedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([productId, materialCode, status])
+  @@map("rate_cards")
+}
