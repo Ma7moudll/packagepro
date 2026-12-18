@@ -115,9 +115,8 @@ jobs:
           docker build -f frontend/Dockerfile -t packagepro-frontend:ci \
             --build-arg NEXT_PUBLIC_API_URL=https://api.example.test \
             --build-arg NEXT_PUBLIC_APP_URL=https://example.test .
-      # Report-only for now: findings are visible in the job log without
-      # blocking on base-image advisories we cannot patch here. Tighten
-      # exit-code to 1 once the baseline is clean.
+      # Enforced: baseline is clean (zero HIGH/CRITICAL), so any new
+      # HIGH/CRITICAL finding fails CI.
       - name: Scan backend image (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -125,7 +124,7 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: '0'
+          exit-code: '1'
       - name: Scan frontend image (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -133,4 +132,4 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: '0'
+          exit-code: '1'
