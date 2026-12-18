@@ -391,10 +391,13 @@ export interface CartItem {
   name?: string | null
   thumbnail?: string | null
   /** Display unit price after pricing adjustments, excluding tax and shipping. */
-  unitPrice: number
-  /** Authoritative line amount excluding tax and shipping; not rounded unitPrice x quantity. */
-  totalPrice: number
+  /** Null when no approved Rate Card prices this line (quoteRequired). */
+  unitPrice: number | null
+  /** Authoritative line amount excluding tax and shipping; null when unpriced. */
+  totalPrice: number | null
   available?: boolean
+  /** True when the line has no approved price and needs a quote request. */
+  quoteRequired?: boolean
   shipping: number
   tax: number
   breakdown?: Record<string, unknown> | null

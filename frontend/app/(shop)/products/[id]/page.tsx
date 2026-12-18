@@ -147,7 +147,9 @@ export default function ProductDetailPage() {
       variantId: sizeVariant?.id,
       quantity: effectiveQty,
       dimensions,
-      config,
+      // Preset sizes name their size code so an approved card can match
+      // exactly; custom dimensions carry no size code and are quote-only.
+      config: sizeMode === "preset" && selectedPreset ? { ...config, size: selectedPreset.code } : config,
       complexity: "simple",
     }
   }, [product, quantity, sizeVariant, dimensions, config])

@@ -248,7 +248,7 @@ export default function CartPage() {
                           </div>
 
                           <div className="flex items-center gap-4">
-                            <p className="font-semibold">{formatMoney(item.totalPrice, currency)}</p>
+                            <p className="font-semibold">{item.quoteRequired || item.totalPrice == null ? (language === "ar" ? "السعر عند الطلب" : "Price on request") : formatMoney(item.totalPrice, currency)}</p>
                             <Button
                               variant="ghost"
                               size="icon"

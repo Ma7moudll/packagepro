@@ -9,7 +9,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { useAuth } from "@/providers/auth-provider"
 import { useCustomerGuard } from "@/hooks/use-customer-guard"
-import { useCart } from "@/providers/cart-provider"
 import { useToast } from "@/hooks/use-toast"
 import { useLanguage } from "@/providers/language-provider"
 import { formatMoney } from "@/lib/money"
@@ -27,7 +26,6 @@ interface WishlistItem {
 export default function WishlistPage() {
   const { user } = useAuth()
   const guard = useCustomerGuard()
-  const { addItem } = useCart()
   const { toast } = useToast()
   const { language } = useLanguage()
   const [wishlistItems, setWishlistItems] = useState<WishlistItem[]>([])
@@ -45,30 +43,13 @@ export default function WishlistPage() {
     })
   }
 
-  const addToCart = async (item: WishlistItem) => {
-    try {
-      await addItem({
-        productType: "box",
-        name: item.name,
-        quantity: 1,
-        dimensions: { length: 100, width: 100, height: 50, unit: "mm" },
-        materialCode: "kraft",
-        image: item.image,
-      })
-    } catch {
-      toast({
-        title: language === "ar" ? "تسجيل الدخول مطلوب" : "Sign in required",
-        description: language === "ar" ? "يرجى تسجيل الدخول لإضافة المنتجات إلى السلة" : "Please sign in to add items to your cart.",
-        variant: "destructive",
-      })
-      return
-    }
+  const addToCart = async () => {
+    // No catalogue identity or approved price exists for this entry, so
+    // it cannot enter the purchase cart; direct the customer to a
+    // quote request instead of inventing dimensions/material.
     toast({
-      title: language === "ar" ? "تم الإضافة" : "Added to cart",
-      description:
-        language === "ar"
-          ? `تم إضافة ${item.name} إلى السلة`
-          : `${item.name} has been added to your cart.`,
+      title: "Price on request",
+      description: "This item needs a quote request before it can be ordered.",
     })
   }
 
@@ -152,7 +133,7 @@ export default function WishlistPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Button className="w-full" onClick={() => addToCart(item)} disabled={!item.inStock}>
+                  <Button className="w-full" onClick={() => addToCart()} disabled={!item.inStock}>
                     <ShoppingCart className="mr-2 h-4 w-4" />
                     {item.inStock ? wishlistText("addToCart", language) : wishlistText("outOfStock", language)}
                   </Button>

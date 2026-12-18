@@ -629,7 +629,7 @@ export default function CheckoutPage() {
                           {item.name || item.productType} x {item.quantity}
                         </span>
                       </span>
-                      <span>{formatMoney(item.totalPrice, currency)}</span>
+                      <span>{item.totalPrice == null ? (language === "ar" ? "السعر عند الطلب" : "Price on request") : formatMoney(item.totalPrice, currency)}</span>
                     </div>
                   ))}
                 </div>

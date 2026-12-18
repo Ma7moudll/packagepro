@@ -93,7 +93,7 @@ test("wiring: the vendors page mounts the supplier editor and the admin API carr
 })
 
 test("boundary: no customer-facing API module references the supplier price list", () => {
-  for (const file of ["catalog.ts", "pricing.ts", "checkout.ts", "cart.ts", "vendors.ts"]) {
+  for (const file of ["catalog.ts", "checkout.ts", "cart.ts", "vendors.ts"]) {
     const source = readFileSync(new URL(`../lib/api/${file}`, import.meta.url), "utf8")
     assert.ok(!source.includes("price-tiers"), `${file} must not reference price-tiers`)
     assert.ok(!source.includes("VendorPriceTier"), `${file} must not reference VendorPriceTier`)

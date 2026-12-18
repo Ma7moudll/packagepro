@@ -19,11 +19,11 @@
  */
 export const CATALOG_STRINGS = {
   // Products list — hero
-  heroBadge: { en: "Unified catalogue · estimated pricing", ar: "كتالوج موحّد · أسعار تقديرية" },
+  heroBadge: { en: "Unified catalogue · approved pricing", ar: "كتالوج موحّد · أسعار معتمدة" },
   heroTitle: { en: "Custom Packaging for Your Brand", ar: "تغليف مخصص لعلامتك التجارية" },
   heroText: {
-    en: "Choose a product, configure material, printing and finishing options, and get prices estimated from our configured rate cards across quantity tiers. Products still under preparation are priced on request.",
-    ar: "اختر منتجًا وحدّد الخامة والطباعة والتشطيب، واحصل على أسعار تقديرية من بطاقات الأسعار المعتمدة لدينا عبر شرائح الكميات. المنتجات التي ما تزال قيد التجهيز تُسعَّر عند الطلب.",
+    en: "Choose a product and configure material, printing and finishing options. A price is shown only where an approved rate card matches your specification; otherwise the price is on request.",
+    ar: "اختر منتجًا وحدّد الخامة والطباعة والتشطيب. يظهر السعر فقط عند وجود بطاقة سعر معتمدة مطابقة لمواصفاتك، وغير ذلك يكون السعر عند الطلب.",
   },
   // Products list — filters
   searchLabel: { en: "Search packaging", ar: "ابحث في التغليف" },
@@ -42,7 +42,7 @@ export const CATALOG_STRINGS = {
   // Products list — card
   underPreparation: { en: "Under preparation", ar: "قيد التجهيز" },
   priceFromSuffix: { en: " from", ar: " فأكثر" },
-  estimatedFromRates: { en: "Estimated from configured rates", ar: "تقديري من الأسعار المعتمدة" },
+  estimatedFromRates: { en: "Approved rate card pricing", ar: "تسعير ببطاقة معتمدة" },
   dielineInPreparation: { en: "Dieline in preparation", ar: "قالب القص قيد التجهيز" },
   requestQuote: { en: "Request quote", ar: "اطلب عرض سعر" },
   configure: { en: "Configure", ar: "خصّص" },
@@ -57,16 +57,16 @@ export const CATALOG_STRINGS = {
   // Product detail — stat tiles and badges
   statMoq: { en: "MOQ", ar: "الحد الأدنى للطلب" },
   onRequest: { en: "On request", ar: "عند الطلب" },
-  statEstFrom: { en: "Est. from / unit", ar: "السعر التقديري / للوحدة" },
+  statEstFrom: { en: "Price / unit", ar: "السعر / للوحدة" },
   statSizeUnit: { en: "Size unit", ar: "وحدة القياس" },
   shippingPerOrder: { en: "Shipping calculated per order", ar: "الشحن يُحسب لكل طلب" },
   madeToOrder: { en: "Made to order", ar: "يُصنع عند الطلب" },
   // Product detail — configure panel
   configurePrice: { en: "Configure & price", ar: "التخصيص والسعر" },
-  estimatedPricingTitle: { en: "Estimated pricing", ar: "أسعار تقديرية" },
+  estimatedPricingTitle: { en: "Approved pricing", ar: "أسعار معتمدة" },
   estimatedPricingText: {
-    en: "Prices are estimated from our configured rate cards and are pending supplier confirmation.",
-    ar: "الأسعار تقديرية من بطاقات الأسعار المعتمدة لدينا وبانتظار تأكيد المورّد.",
+    en: "A price is shown only when an approved rate card matches the exact specification and quantity. Otherwise, request a quote.",
+    ar: "يظهر السعر فقط عند مطابقة بطاقة سعر معتمدة للمواصفات والكمية بالضبط. وغير ذلك، اطلب عرض سعر.",
   },
   dielineDeferredSuffix: {
     en: " Dieline and prepress support for this product is still in preparation.",
@@ -92,7 +92,7 @@ export const CATALOG_STRINGS = {
   },
   requestAQuote: { en: "Request a quote", ar: "اطلب عرض سعر" },
   // Product detail — quote panel
-  calculating: { en: "Calculating estimated price…", ar: "جارٍ حساب السعر التقديري…" },
+  calculating: { en: "Checking approved price…", ar: "جارٍ التحقق من السعر المعتمد…" },
   priceErrorFallback: { en: "Could not price this configuration.", ar: "تعذّر تسعير هذه المواصفات." },
   unitPrice: { en: "Unit price", ar: "سعر الوحدة" },
   skuLabel: { en: "SKU:", ar: "SKU:" },

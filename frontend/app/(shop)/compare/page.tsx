@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge"
 import { X, ShoppingCart, Plus, Check, Minus } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useCart } from "@/providers/cart-provider"
 import { formatMoney } from "@/lib/money"
 import { useToast } from "@/hooks/use-toast"
 
@@ -27,7 +26,6 @@ interface Product {
 }
 
 export default function ComparePage() {
-  const { addItem } = useCart()
   const { toast } = useToast()
   const [compareProducts, setCompareProducts] = useState<Product[]>([])
 
@@ -35,27 +33,13 @@ export default function ComparePage() {
     setCompareProducts((products) => products.filter((p) => p.id !== productId))
   }
 
-  const addToCart = async (product: Product) => {
-    try {
-      await addItem({
-        productType: "box",
-        name: product.name,
-        quantity: product.minQuantity,
-        dimensions: { length: 100, width: 100, height: 50, unit: "mm" },
-        materialCode: "kraft",
-        image: product.image,
-      })
-    } catch {
-      toast({
-        title: "Sign in required",
-        description: "Please sign in to add items to your cart.",
-        variant: "destructive",
-      })
-      return
-    }
+  const addToCart = async () => {
+    // No catalogue identity or approved price exists for this entry, so
+    // it cannot enter the purchase cart; direct the customer to a
+    // quote request instead of inventing dimensions/material.
     toast({
-      title: "Added to cart",
-      description: `${product.name} has been added to your cart.`,
+      title: "Price on request",
+      description: "This item needs a quote request before it can be ordered.",
     })
   }
 
@@ -115,7 +99,7 @@ export default function ComparePage() {
                   <Badge variant="secondary">{product.category}</Badge>
                 </CardHeader>
                 <CardContent>
-                  <Button className="w-full mb-2" onClick={() => addToCart(product)}>
+                  <Button className="w-full mb-2" onClick={() => addToCart()}>
                     <ShoppingCart className="mr-2 h-4 w-4" />
                     Add to Cart
                   </Button>

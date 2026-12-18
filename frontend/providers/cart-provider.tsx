@@ -12,8 +12,8 @@ interface CartItemDisplay {
   templateId?: string
   name: string
   quantity: number
-  unitPrice: number
-  totalPrice: number
+  unitPrice: number | null
+  totalPrice: number | null
   image?: string
 }
 
