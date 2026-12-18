@@ -48,8 +48,12 @@ COPY --from=builder --chown=nodejs:nodejs /app/backend/package*.json ./
 COPY --from=builder --chown=nodejs:nodejs /app/backend/prisma ./prisma
 COPY --from=builder --chown=nodejs:nodejs /app/shared /app/shared
 
-# Generate Prisma Client for production
-RUN npx prisma generate
+# Generate Prisma Client for production (node directly: npm/npx are
+# removed below, their bundled dependencies carry HIGH/CRITICAL
+# advisories; runtime and the migrate profile call node directly too)
+RUN node node_modules/prisma/build/index.js generate \
+ && apk add --no-cache --upgrade busybox \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # Local upload root (<cwd>/.data: uploads/ + private-artwork-reviews/).
 # Created here owned by the runtime user so the named volume mounted over

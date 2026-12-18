@@ -60,6 +60,11 @@ RUN npm run build
 FROM base AS runner
 WORKDIR /app/frontend
 
+# Runtime needs only node: drop npm (its bundled dependencies carry
+# HIGH/CRITICAL advisories Trivy reports) and patch busybox.
+RUN apk add --no-cache --upgrade busybox \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 ENV NODE_ENV=production
 
 RUN addgroup --system --gid 1001 nodejs
