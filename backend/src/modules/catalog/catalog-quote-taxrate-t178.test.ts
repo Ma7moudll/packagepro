@@ -37,9 +37,11 @@ vi.mock('../../lib/prisma', () => {
     boxType: 'mailer',
     customisation: 'none',
     moq: 50,
+    status: 'published',
+    catalogPreview: false,
     isActive: true,
     editorDefaults: {},
-    baseSizes: null,
+    baseSizes: [{ code: 'M', length: 30, width: 20, height: 10 }],
     minDimensions: {},
     maxDimensions: {},
     sizeUnit: 'cm',
@@ -55,12 +57,20 @@ vi.mock('../../lib/prisma', () => {
   return {
     prisma: {
       taxSetting: { findUnique: vi.fn(async () => db.taxSettingRow) },
+      shippingRateSetting: { findUnique: vi.fn(async () => null) },
       product: {
         findUnique: vi.fn(async ({ where }: any) =>
           where.slug === product.slug || where.id === product.id ? product : null,
         ),
       },
       productOption: { findMany: vi.fn(async () => []) },
+      // Approved exact-match card: unit 165.88 x 100 = SUBTOTAL below.
+      rateCard: { findMany: vi.fn(async () => [{
+        id: 'rc-fixture', productId: 'prod-fixture', materialCode: 'fixture-mat',
+        unitPrice: 165.88, currency: 'EGP', status: 'approved',
+        minQuantity: null, maxQuantity: null, variantId: null, sizeCode: 'M',
+        validFrom: null, validUntil: null, createdById: 'admin-a',
+      }]) },
       productVariant: { findUnique: vi.fn(async () => null) },
       material: {
         findMany: vi.fn(async () => [material]),
@@ -87,7 +97,7 @@ import { clearTaxSettingCache } from '../settings/tax-settings.service';
 
 const BASE_BODY = {
   quantity: 100,
-  dimensions: { length: 30, width: 20, height: 10, unit: 'cm' },
+  config: { material: 'fixture-mat', size: 'M' },
 };
 
 async function quote(body: Record<string, unknown>) {

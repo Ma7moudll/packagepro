@@ -80,24 +80,21 @@ describe('cart/quote parity for variant-less catalogue lines (T72)', () => {
     { name: 'bag, cm dimensions, qty 100', productId: () => bagId, productType: 'bag' as const, quantity: 100, dimensions: { length: 40, width: 30, height: 10, unit: 'cm' as const } },
   ];
 
-  it.each(cases)('cart line equals the quote: $name', async (c) => {
+  it.each(cases)('custom-dimension line is quote-only in quote and cart: $name', async (c) => {
     const productId = c.productId();
     const config = { material: materialCode, printSides: 'outside_only', finish: 'none' };
-    const quote = await pricingService.quoteCatalog({
+    // P1A-1: custom dimensions have no approved specification key, so
+    // neither the quote nor the cart may produce a number, whatever
+    // legacy scoped rules exist.
+    const err: any = await pricingService.quoteCatalog({
       productId, quantity: c.quantity, dimensions: c.dimensions, config,
-    });
+    }).then(() => null, (e) => e);
+    expect(err?.reason).toBe('QUOTE_REQUIRED');
     await prisma.cart.deleteMany({ where: { customerId } });
-    await cartService.addItem(customerId, {
+    const addErr: any = await cartService.addItem(customerId, {
       productType: c.productType, productId, quantity: c.quantity,
       dimensions: c.dimensions, materialCode, config,
-    });
-    const cart = await cartService.getCart(customerId);
-    expect(cart.items).toHaveLength(1);
-    const round2 = (n: number) => Math.round(n * 100) / 100;
-    expect(cart.items[0].totalPrice).toBe(round2(quote.breakdown.subtotal));
-    // The grand total may differ by at most the quote's own
-    // unrounded totalPrice rounding (pricing.service returns
-    // totalPrice unrounded; the cart rounds per component).
-    expect(Math.abs(cart.summary.total - quote.totalPrice)).toBeLessThanOrEqual(0.02);
+    }).then(() => null, (e) => e);
+    expect(addErr?.reason).toBe('QUOTE_REQUIRED');
   });
 });

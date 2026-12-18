@@ -44,30 +44,17 @@ describe('quoteCatalog dimension range check (T70)', () => {
     height: (min.height + max.height) / 2,
   });
 
-  it('accepts an in-range size given in mm', async () => {
+  it('in-range custom size passes the range check and is quote-only (no approved card)', async () => {
     const cm = mid();
-    const quote = await pricingService.quoteCatalog({
+    const err: any = await pricingService.quoteCatalog({
       slug,
       quantity: moq,
       dimensions: { length: cm.length * 10, width: cm.width * 10, height: cm.height * 10, unit: 'mm' },
       config,
-    });
-    expect(quote.variant.custom).toBe(true);
-    expect(quote.totalPrice).toBeGreaterThan(0);
-  });
-
-  it('prices the same physical size identically in mm and cm', async () => {
-    const cm = mid();
-    const inCm = await pricingService.quoteCatalog({
-      slug, quantity: moq, dimensions: { ...cm, unit: 'cm' }, config,
-    });
-    const inMm = await pricingService.quoteCatalog({
-      slug, quantity: moq,
-      dimensions: { length: cm.length * 10, width: cm.width * 10, height: cm.height * 10, unit: 'mm' },
-      config,
-    });
-    expect(inMm.totalPrice).toBe(inCm.totalPrice);
-    expect(inMm.breakdown).toEqual(inCm.breakdown);
+    }).then(() => null, (e) => e);
+    // Range accepted (not DIMENSIONS_OUT_OF_RANGE); custom dimensions
+    // have no approved specification key, so QUOTE_REQUIRED.
+    expect(err?.reason).toBe('QUOTE_REQUIRED');
   });
 
   it('rejects an out-of-range mm size with a readable message naming the limits and unit', async () => {

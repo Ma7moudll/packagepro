@@ -535,9 +535,10 @@ export class OrderService {
       throw new NotFoundError('Customer');
     }
 
-    // Calculate pricing for each item. Catalog lines (productId + variantId)
-    // follow the authoritative quoteCatalog path exactly like the cart; bare
-    // productType lines fall back to the legacy heuristic.
+    // Calculate pricing for each item through the authoritative
+    // quoteCatalog Rate Card path exactly like the cart. Bare
+    // productType lines have no approved price and are rejected:
+    // their path is a separate RFQ, never an order.
     const orderItems = await Promise.all(
       data.items.map(async (item) => {
         // Check every design reference, including the order-level session.
@@ -547,9 +548,14 @@ export class OrderService {
           ...Array.from(new Set([item.sessionId, data.designSessionId].filter(Boolean))).map(sessionId => ({sessionId})),
         ];
         for (const where of references) {
-          const design = await db.design.findUnique({where, select: {designData: true}});
+          const design = await db.design.findUnique({where, select: {designData: true, productId: true, variantId: true}});
           if (!design) throw new NotFoundError('Design');
           assertSpecificationPriced(design.designData);
+          // Resolve catalogue identity from the design server-side so a
+          // design-backed line is priced (and guarded) as a catalogue
+          // line, not rejected or estimated as a bare line.
+          if (!item.productId && design.productId) item = { ...item, productId: design.productId };
+          if (!item.variantId && design.variantId) item = { ...item, variantId: design.variantId };
         }
         // Same rule as the cart (T72): a catalogue productId is priced by the catalogue engine, with or without a variantId.
         // A variant-only line resolves its product server-side so the
@@ -560,21 +566,20 @@ export class OrderService {
           if (!variantRow) throw new ValidationError('Unknown variant', undefined, ERROR_REASONS.VARIANT_UNAVAILABLE);
           orderProductId = variantRow.productId;
         }
-        const isCatalog = Boolean(orderProductId);
-        const pricing = isCatalog
-          ? await pricingService.quoteCatalog({
-              productId: orderProductId!,
-              variantId: item.variantId!,
-              quantity: item.quantity,
-              dimensions: item.dimensions,
-              config: (item.config as Record<string, string>) ?? undefined,
-            })
-          : await pricingService.calculatePrice({
-              productType: item.productType,
-              quantity: item.quantity,
-              dimensions: item.dimensions,
-              materialCode: item.materialCode,
-            });
+        if (!orderProductId) {
+          throw new ValidationError(
+            'QUOTE_REQUIRED: This specification requires a quote request',
+            undefined,
+            ERROR_REASONS.QUOTE_REQUIRED
+          );
+        }
+        const pricing = await pricingService.quoteCatalog({
+          productId: orderProductId,
+          variantId: item.variantId!,
+          quantity: item.quantity,
+          dimensions: item.dimensions,
+          config: (item.config as Record<string, string>) ?? undefined,
+        });
 
         // New-order line amounts exclude tax and shipping, like the cart.
         // The quote subtotal already includes its discounts and adjustments.

@@ -433,6 +433,13 @@ describe('admin product list/detail + confidentiality', () => {
     expect(JSON.stringify(view)).not.toMatch(/unitCost|supplierCost|margin/);
   });
 
+  it('admin detail keeps the stored editorDefaults verbatim (public scrubbing is customer-only)', async () => {
+    const editorDefaults = { structure: { type: 'box', supplierCost: 12345 } };
+    mocks.productFindUnique.mockResolvedValue(productRow({ editorDefaults }));
+    const view = await getAdminProduct('p1');
+    expect(view.editorDefaults).toEqual(editorDefaults);
+  });
+
   it('detail of a nonexistent product is a 404 error', async () => {
     mocks.productFindUnique.mockResolvedValue(null);
     await expect(getAdminProduct('nope')).rejects.toThrow(/Product not found/);

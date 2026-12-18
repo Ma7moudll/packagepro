@@ -4,7 +4,6 @@ const mocks = vi.hoisted(() => ({
   categoryFindMany: vi.fn(),
   productFindUnique: vi.fn(),
   materialFindFirst: vi.fn(),
-  getCatalogTiers: vi.fn(),
   quoteCatalog: vi.fn(),
 }));
 vi.mock('../../lib/prisma', () => ({
@@ -16,7 +15,6 @@ vi.mock('../../lib/prisma', () => ({
 }));
 vi.mock('../../services/pricing-engine/pricing.service', () => ({
   pricingService: {
-    getCatalogTiers: mocks.getCatalogTiers,
     quoteCatalog: mocks.quoteCatalog,
   },
 }));
@@ -45,7 +43,7 @@ function productRow(over: Record<string, unknown> = {}) {
     baseSizes: [],
     minDimensions: null,
     maxDimensions: null,
-    priceFrom: null,
+    priceFrom: 99,
     thumbnail: null,
     gallery: [],
     ecoFlags: null,
@@ -74,7 +72,6 @@ function productRow(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.getCatalogTiers.mockResolvedValue([]);
   mocks.materialFindFirst.mockResolvedValue(null);
   mocks.quoteCatalog.mockResolvedValue({
     unitPrice: 10,
@@ -100,6 +97,9 @@ describe('catalog visibility (P0: status + catalogPreview only, isActive ignored
     const detail = await catalogService.getProductBySlug('mailer-box');
     expect(detail.slug).toBe('mailer-box');
     expect(detail.previewOnly).toBe(true);
+    // Stored anchor is not an approved price (P1A-1).
+    expect(detail.priceFrom).toBeNull();
+    expect(detail.quantityTiers).toEqual([]);
     expect(detail.catalogPreview).toBe(true);
   });
 
@@ -134,7 +134,7 @@ describe('catalog visibility (P0: status + catalogPreview only, isActive ignored
     );
     const config = await catalogService.getEditorConfig('mailer-box');
     expect(config.product.previewOnly).toBe(false);
-    expect(config.pricing.status).toBe('estimated');
+    expect(config.pricing.status).toBe('priced');
     expect(config.pricing.unitPrice).toBe(10);
     expect(mocks.quoteCatalog).toHaveBeenCalledTimes(1);
   });

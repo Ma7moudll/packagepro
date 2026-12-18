@@ -6,6 +6,7 @@ import { prisma } from '../../lib/prisma';
 import { NotFoundError } from '../../utils/errors';
 import { pricingService, CatalogQuoteRequest, CatalogQuoteResult } from '../../services/pricing-engine/pricing.service';
 import { isCustomerVisible, isPreviewOnly } from './product-lifecycle';
+import { sanitizePublicEditorData } from './public-editor-data';
 
 /** Material hex color lookup — seeded materials store hex in metadata. */
 const MATERIAL_HEX: Record<string, string> = {
@@ -36,15 +37,26 @@ function toSummary(p: any) {
     customisation: p.customisation,
     customisable: p.customisation === 'custom',
     moq: p.moq,
-    priceFrom: p.priceFrom !== null ? Number(p.priceFrom) : null,
+    // P1A-1: a stored anchor is not an approved price. Without a
+    // specification/quantity context no exact-match card can be proven
+    // here, so the summary never carries a number.
+    priceFrom: null,
     thumbnail: p.thumbnail,
     gallery: p.gallery,
     ecoFlags: p.ecoFlags,
-    editorDefaults: p.editorDefaults,
+    // Allowlisted projection only: the raw blob is admin-editable JSON
+    // and must never carry cost/margin-shaped values to customers.
+    editorDefaults: editorDefaults ? sanitizePublicEditorData({
+      editorType: editorDefaults.editorType,
+      readiness: editorDefaults.readiness,
+      support: editorDefaults.support,
+      supportReason: editorDefaults.supportReason,
+      candidateMaterials: editorDefaults.candidateMaterials,
+    }) : undefined,
     // Unified-catalogue readiness passthrough (additive; undefined on rows
     // seeded before the unification).
     editorType: editorDefaults?.editorType,
-    readiness: editorDefaults?.readiness,
+    readiness: sanitizePublicEditorData(editorDefaults?.readiness),
     support: editorDefaults?.support,
     supportReason: editorDefaults?.supportReason,
     // Grounded currency: the pricing engine rejects any material rate card
@@ -138,7 +150,6 @@ export class CatalogService {
       throw new NotFoundError(`Product with slug "${slug}"`);
     }
 
-    const tiers = await pricingService.getCatalogTiers(product.id);
 
     const baseSizes = (product.baseSizes as any[]) ?? [];
     const defaultSize = baseSizes[0];
@@ -148,11 +159,12 @@ export class CatalogService {
       ...toSummary(product),
       description: product.description,
       sizeUnit: product.sizeUnit,
-      baseSizes,
-      minDimensions: product.minDimensions,
-      maxDimensions: product.maxDimensions,
-      defaultDimensions:
+      baseSizes: sanitizePublicEditorData(baseSizes),
+      minDimensions: sanitizePublicEditorData(product.minDimensions),
+      maxDimensions: sanitizePublicEditorData(product.maxDimensions),
+      defaultDimensions: sanitizePublicEditorData(
         defaultSize ?? defaultVariant?.dimensions ?? product.minDimensions,
+      ),
       variants: product.variants.map((v) => ({
         id: v.id,
         sku: v.sku,
@@ -162,7 +174,7 @@ export class CatalogService {
         printMode: v.printMode,
         printSides: v.printSides,
         finish: v.finish,
-        dimensions: v.dimensions,
+        dimensions: sanitizePublicEditorData(v.dimensions),
         isDefault: v.isDefault,
       })),
       options: product.options.map((o) => ({
@@ -173,13 +185,14 @@ export class CatalogService {
         values: o.values.map((v) => ({
           label: v.label,
           value: v.value,
-          priceDelta: v.priceDelta !== null ? Number(v.priceDelta) : null,
+          // Option deltas are not approved prices; never expose them.
+          priceDelta: null,
           priceType: v.priceType,
-          appliesTo: v.appliesTo,
+          appliesTo: sanitizePublicEditorData(v.appliesTo),
           isDefault: v.isDefault,
         })),
       })),
-      quantityTiers: tiers,
+      quantityTiers: [],
       category: {
         id: product.subcategory.category.id,
         slug: product.subcategory.category.slug,
@@ -238,22 +251,33 @@ export class CatalogService {
       : null;
 
     const quoteRequired=(product.editorDefaults as any)?.readiness?.pricing==='quote_required';
-    const quote = (quoteRequired || previewOnly)?null:await pricingService.quoteCatalog({
-      productId: product.id,
-      variantId: variant.id,
-      quantity,
-      dimensions: variant.dimensions as any,
-      complexity: 'simple',
-      config: {
-        material: variant.materialCode ?? 'cardboard-kraft',
-        printColors: String(variant.printMode),
-        printSides: String(variant.printSides),
-        finish: variant.finish ?? 'none',
-      },
-    });
+    // Editor is a display surface: an unpriced published product opens
+    // with quote_required and no number instead of throwing or showing
+    // an estimate. No material is invented for pricing.
+    let quote: Awaited<ReturnType<typeof pricingService.quoteCatalog>> | null = null;
+    if (!quoteRequired && !previewOnly) {
+      try {
+        quote = await pricingService.quoteCatalog({
+          productId: product.id,
+          variantId: variant.id,
+          quantity,
+          dimensions: variant.dimensions as any,
+          complexity: 'simple',
+          config: {
+            ...(variant.materialCode ? { material: variant.materialCode } : {}),
+            printColors: String(variant.printMode),
+            printSides: String(variant.printSides),
+            finish: variant.finish ?? 'none',
+          },
+        });
+      } catch (err: any) {
+        if (err?.reason !== 'QUOTE_REQUIRED') throw err;
+        quote = null;
+      }
+    }
 
     const dims = variant.dimensions as any;
-    const materialCode = variant.materialCode ?? 'cardboard-kraft';
+    const materialCode = variant.materialCode ?? 'none';
     const materialHex = menuPreviewStockColour(product.boxType ?? '',materialCode) ?? loyaltyPreviewStockColour(product.boxType ?? '',materialCode) ?? thankYouPreviewStockColour(product.boxType ?? '', materialCode) ?? ziplockPreviewStockColour(product.boxType ?? '', materialCode) ?? (materialRecord?.metadata
       ? ((materialRecord.metadata as any).hex ?? MATERIAL_HEX[materialCode] ?? '#b8936a')
       : MATERIAL_HEX[materialCode] ?? '#b8936a');
@@ -288,17 +312,17 @@ export class CatalogService {
         name: product.name,
         type: product.productType,
         boxType: product.boxType ?? undefined,
-        structure: structure ?? undefined,
+        structure: sanitizePublicEditorData(structure) ?? undefined,
         schemaVersion: isDeferred ? undefined : (editorDefaults?.schemaVersion ?? undefined),
         unit: isDeferred ? undefined : (editorDefaults?.unit ?? undefined),
-        dieline: isDeferred ? undefined : (editorDefaults?.dieline ?? undefined),
-        prepress: isDeferred ? undefined : (editorDefaults?.prepress ?? undefined),
+        dieline: isDeferred ? undefined : sanitizePublicEditorData(editorDefaults?.dieline ?? undefined),
+        prepress: isDeferred ? undefined : sanitizePublicEditorData(editorDefaults?.prepress ?? undefined),
         support: editorDefaults?.support ?? undefined,
         supportReason: isDeferred ? (editorDefaults?.supportReason ?? undefined) : undefined,
         // Unified-catalogue join fields (additive).
         editorType: editorDefaults?.editorType ?? undefined,
-        readiness: editorDefaults?.readiness ?? undefined,
-        candidateMaterials: editorDefaults?.candidateMaterials ?? [],
+        readiness: sanitizePublicEditorData(editorDefaults?.readiness ?? undefined),
+        candidateMaterials: sanitizePublicEditorData(editorDefaults?.candidateMaterials ?? []),
         status: product.status,
         catalogPreview: product.catalogPreview,
         previewOnly,
@@ -329,7 +353,7 @@ export class CatalogService {
         currency: quote?.material?.currency ?? 'EGP',
         // Quote-only and preview-only products never receive an unrelated
         // generic estimate: no numeric price without published status.
-        status: previewOnly ? 'preview_only' : quoteRequired ? 'quote_required' : 'estimated',
+        status: previewOnly ? 'preview_only' : quote ? 'priced' : 'quote_required',
       },
     };
   }

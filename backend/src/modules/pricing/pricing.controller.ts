@@ -38,41 +38,12 @@ export function parseQuantityList(raw: unknown, max = 12): number[] {
 }
 
 export class PricingController {
-  async calculatePrice(request: FastifyRequest, reply: FastifyReply) {
+  async calculatePrice(request: FastifyRequest, _reply: FastifyReply) {
     const body = calculatePriceSchema.parse(request.body);
-    const result = await pricingService.calculatePrice(body);
-
-    // Simple-quote trim (T182b addition): the public simple quote shows
-    // the total, the unit price and the VAT line only. Subtotal and
-    // shipping stay hidden, and internal cost and margin fields stay out
-    // of the public response. The trim lives HERE, at the response
-    // construction. Note the service method in this tree already returns
-    // its public breakdown (subtotal/tax/shipping/totals, no cost or
-    // margin internals); this trim narrows the route further to total,
-    // unit price and VAT. The full internal chain exists only in the
-    // pure engine function (services/pricing-engine/calculations). The VAT line keeps its existing
-    // composition (amount + the applied rate). Unit price is
-    // totalPrice / quantity at 2dp, the catalog quote's rounding.
-    return reply.send({
-      success: true,
-      data: {
-        totalPrice: result.totalPrice,
-        unitPrice: Math.round((result.totalPrice / result.quantity) * 100) / 100,
-        breakdown: {
-          tax: result.breakdown.tax,
-          taxRate: result.breakdown.taxRate,
-          total: result.breakdown.total,
-        },
-        material: {
-          code: result.material.code,
-          name: result.material.name,
-          currency: result.material.currency,
-        },
-        productType: result.productType,
-        quantity: result.quantity,
-        dimensions: result.dimensions,
-      },
-    });
+    // P1A-1: endpoint kept for compatibility; without a catalogue
+    // product identity no approved Rate Card can match, so the service
+    // always answers QUOTE_REQUIRED with no number.
+    return pricingService.calculatePrice(body);
   }
 
   async getMaterials(_request: FastifyRequest, reply: FastifyReply) {
@@ -85,23 +56,11 @@ export class PricingController {
     });
   }
 
-  async getQuantityPricing(request: FastifyRequest, reply: FastifyReply) {
+  async getQuantityPricing(request: FastifyRequest, _reply: FastifyReply) {
     const body = calculatePriceSchema.omit({ quantity: true }).parse(request.body);
     const quantities = request.query as { quantities?: string };
-
     const qtyArray = quantities?.quantities === undefined ? undefined : parseQuantityList(quantities.quantities);
-
-    const result = await pricingService.getQuantityPricing(body, qtyArray);
-
-    // Simple-quote trim (T182b addition): this response already carries
-    // exactly the trimmed fields per row — quantity, total, unitPrice —
-    // with no subtotal, shipping or internal field, so nothing is
-    // removed here; the shape is pinned by
-    // pricing-simple-quote-trim-t182b.test.ts so it cannot leak later.
-    return reply.send({
-      success: true,
-      data: result,
-    });
+    return pricingService.getQuantityPricing(body, qtyArray);
   }
 }
 

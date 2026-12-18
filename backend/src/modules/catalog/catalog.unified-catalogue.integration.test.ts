@@ -60,7 +60,7 @@ describe('unified catalogue — 55 products, honest readiness', () => {
     }
   });
 
-  it('keeps the original 8 products priced with their rates intact', async () => {
+  it('original 8 keep legacy rows inert; no summary price without approved card', async () => {
     const estimated = CATALOGUE_PRODUCTS.filter((p) => p.readiness.pricing === 'estimated');
     expect(estimated.length).toBe(8);
     for (const entry of estimated) {
@@ -88,11 +88,13 @@ describe('unified catalogue — 55 products, honest readiness', () => {
     expect(cfg.pricing.unitPrice).toBeNull();
     expect(cfg.pricing.totalPrice).toBeNull();
 
-    // estimated: original products keep their pricing status
+    // formerly estimated: without an approved Rate Card the editor is
+    // quote_required with no number (P1A-1 legacy shutdown)
     const supported = CATALOGUE_PRODUCTS.find((p) => p.readiness.dieline === 'supported')!;
     const cfg2 = await catalogService.getEditorConfig(supported.slug, 100);
     expect(cfg2.product.readiness).toEqual(supported.readiness);
-    expect((cfg2.pricing as any).status).toBe('estimated');
+    expect((cfg2.pricing as any).status).toBe('quote_required');
+    expect(cfg2.pricing.unitPrice).toBeNull();
   });
 
   it('all 47 quote-only products have own candidates and cannot be quoted generically',async()=>{
@@ -136,6 +138,7 @@ describe('unified catalogue — 55 products, honest readiness', () => {
     for (const p of listed) {
       expect((p as any).readiness, p.slug).toBeTruthy();
       expect((p as any).editorType, p.slug).toBeTruthy();
+      expect(p.priceFrom, p.slug).toBeNull();
     }
   });
   it('loyalty card has two full preview faces and own stock while manufacturing and quote stay deferred',async()=>{

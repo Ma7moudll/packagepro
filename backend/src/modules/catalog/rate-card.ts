@@ -24,6 +24,9 @@ export interface RateCardPricingKey {
   quantity: number;
   variantId?: string | null;
   sizeCode?: string | null;
+  /** Custom dimensions have no approved specification key yet: a card
+   *  approved without a size (null sizeCode) must never price them. */
+  customDimensions?: boolean;
   now?: Date;
 }
 
@@ -43,6 +46,7 @@ export function canReject(card: Pick<RateCardLike, 'status'>, actorRole: string)
 
 function isExactMatch(card: RateCardLike, key: RateCardPricingKey): boolean {
   const now = key.now ?? new Date();
+  if (key.customDimensions) return false;
   return (
     card.productId === key.productId &&
     card.materialCode === key.materialCode &&
@@ -59,34 +63,20 @@ function isExactMatch(card: RateCardLike, key: RateCardPricingKey): boolean {
 /**
  * Resolve how rate cards govern pricing for one product+material:
  * - 'priced': exactly one approved card matches every pricing key.
- * - 'quote_required': cards exist for this product+material but none is an
- *   approved exact match (draft/pending/rejected/archived, wrong quantity
- *   range or specification, expired, or ambiguous). Never fall back to a
- *   nearest/lowest/guessed price.
- * - 'none': no rate card governs this product+material, so the pre-existing
- *   material pricing path may run unchanged.
+ * - 'quote_required': no approved exact match exists (no card at all,
+ *   draft/pending/rejected/archived, wrong quantity range or
+ *   specification, expired, or ambiguous). Never fall back to a
+ *   nearest/lowest/guessed or legacy-estimated price: a commercial
+ *   price exists only with one approved exact-match card.
  */
 export function resolveRateCardPricing<T extends RateCardLike>(
   cards: T[],
   key: RateCardPricingKey
-): { kind: 'priced'; card: T } | { kind: 'quote_required' } | { kind: 'none' } {
+): { kind: 'priced'; card: T } | { kind: 'quote_required' } {
   const governing = cards.filter(
     (c) => c.productId === key.productId && c.materialCode === key.materialCode
   );
-  if (governing.length === 0) return { kind: 'none' };
   const matches = governing.filter((c) => isExactMatch(c, key));
   if (matches.length === 1) return { kind: 'priced', card: matches[0] };
   return { kind: 'quote_required' };
-}
-
-export function approvedPrice(
-  cards: RateCardLike[],
-  productId: string,
-  materialCode: string,
-  now = new Date()
-) {
-  const matches = cards.filter((c) =>
-    isExactMatch(c, { productId, materialCode, quantity: c.minQuantity ?? 1, now })
-  );
-  return matches.length === 1 ? matches[0] : null;
 }

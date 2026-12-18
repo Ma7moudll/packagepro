@@ -88,22 +88,58 @@ export class CartService {
     // the quoted price for the same configuration. addItem's
     // validation fork below already keys on productId alone.
     const isCatalog = Boolean(item.productId);
-    const pricing = isCatalog
-      ? await pricingService.quoteCatalog({
-          productId: item.productId!,
-          variantId: item.variantId!,
-          quantity: item.quantity,
-          dimensions: item.dimensions as any,
-          config: (item.config as Record<string, string>) ?? undefined,
-          allowInactiveVariant: true,
-          allowNonPublishedForDisplay: true,
-        })
-      : await pricingService.calculatePrice({
-          productType: item.productType,
-          quantity: item.quantity,
-          dimensions: item.dimensions as any,
-          materialCode: item.materialCode || undefined,
-        });
+    let pricing: any;
+    try {
+      if (!isCatalog) {
+        // Bare line: no catalogue identity, so no approved Rate Card can
+        // match. Never estimate; the line is quote-required (RFQ path).
+        throw new ValidationError(
+          'QUOTE_REQUIRED: This specification requires a quote request',
+          undefined,
+          ERROR_REASONS.QUOTE_REQUIRED
+        );
+      }
+      pricing = await pricingService.quoteCatalog({
+        productId: item.productId!,
+        variantId: item.variantId!,
+        quantity: item.quantity,
+        dimensions: item.dimensions as any,
+        config: (item.config as Record<string, string>) ?? undefined,
+        allowInactiveVariant: true,
+        allowNonPublishedForDisplay: true,
+      });
+    } catch (err: any) {
+      if (err?.reason !== ERROR_REASONS.QUOTE_REQUIRED) throw err;
+      // Pre-existing unpriced line: stays visible and removable, carries
+      // no number, is excluded from totals, and blocks checkout via
+      // available=false. New unpriced lines cannot be added (addItem).
+      return {
+        id: item.id,
+        productType: item.productType,
+        productId: item.productId ?? product?.id ?? null,
+        variantId: item.variantId ?? null,
+        sku: item.sku ?? null,
+        config: item.config ?? null,
+        designId: item.designId ?? null,
+        quantity: item.quantity,
+        dimensions: item.dimensions,
+        materialCode: item.materialCode,
+        color: item.color,
+        finish: item.finish,
+        templateId: item.templateId,
+        sessionId: item.sessionId,
+        name: (item.config as Record<string, string> | null)?.designName || product?.name || template?.name || item.productType,
+        thumbnail: product?.thumbnail || template?.thumbnail || undefined,
+        unitPrice: null,
+        totalPrice: null,
+        shipping: 0,
+        tax: 0,
+        material: null,
+        breakdown: null,
+        available: false,
+        quoteRequired: true,
+      };
+    }
 
     const itemSubtotal = round2(pricing.breakdown.subtotal);
 
@@ -134,6 +170,7 @@ export class CartService {
       // line stays visible and priced; adding and ordering it are rejected
       // server-side (quoteCatalog), and the cart UI shows it as unavailable.
       available: (pricing as any).variant?.available !== false && (pricing as any).product?.previewOnly !== true,
+      quoteRequired: false,
     };
   }
 
@@ -207,11 +244,43 @@ export class CartService {
       productId = variantRow.productId;
     }
     const sku = input.sku ?? design?.sku ?? undefined;
-    // Validate the actual catalogue identity before creating any cart rows.
-    if(productId)await pricingService.quoteCatalog({productId,variantId,quantity:input.quantity,dimensions:input.dimensions,config:input.config});
-    else await pricingService.calculatePrice({productType:input.productType,quantity:input.quantity,dimensions:input.dimensions,materialCode:input.materialCode});
-    const cart = await this.getOrCreateCart(customerId);
     const config = input.config ?? (design?.designConfig as Record<string, string> | undefined) ?? undefined;
+    // P1A-1: an unpriced specification cannot enter the purchase cart.
+    // Bare lines have no approved Rate Card match by construction; the
+    // customer path is a separate Request a Quote, never the cart.
+    if (!productId) {
+      throw new ValidationError(
+        'QUOTE_REQUIRED: This specification requires a quote request',
+        undefined,
+        ERROR_REASONS.QUOTE_REQUIRED
+      );
+    }
+    // Validate the merged quantity (existing identical line + input)
+    // before creating or updating any cart rows, so a merge that leaves
+    // the approved quantity range is rejected without a write.
+    const existingCart = await prisma.cart.findUnique({
+      where: { customerId },
+      include: { items: true },
+    });
+    const mergeTarget = existingCart?.items.find(
+      (item) =>
+        item.productType === input.productType &&
+        jsonStable(item.dimensions) === jsonStable(input.dimensions) &&
+        (item.variantId || undefined) === variantId &&
+        (item.sku || undefined) === sku &&
+        jsonStable(item.config ?? null) === jsonStable(config ?? null) &&
+        (item.materialCode || undefined) === input.materialCode &&
+        (item.templateId || undefined) === input.templateId &&
+        (item.sessionId || undefined) === input.sessionId
+    );
+    await pricingService.quoteCatalog({
+      productId,
+      variantId,
+      quantity: (mergeTarget?.quantity ?? 0) + input.quantity,
+      dimensions: input.dimensions,
+      config,
+    });
+    const cart = await this.getOrCreateCart(customerId);
 
     const existing = cart.items.find(
       (item) =>
@@ -320,11 +389,30 @@ export class CartService {
       finish: data.finish !== undefined ? data.finish : existing.finish,
     };
 
-    await pricingService.calculatePrice({
-      productType: existing.productType as any,
+    // Validate the next state through the catalogue Rate Card path
+    // BEFORE writing, so a change leaving the approved specification or
+    // quantity range is rejected with the row unchanged.
+    let updateProductId = existing.productId ?? undefined;
+    if (!updateProductId && existing.variantId) {
+      const variantRow = await prisma.productVariant.findUnique({ where: { id: existing.variantId }, select: { productId: true } });
+      updateProductId = variantRow?.productId;
+    }
+    if (!updateProductId) {
+      throw new ValidationError(
+        'QUOTE_REQUIRED: This specification requires a quote request',
+        undefined,
+        ERROR_REASONS.QUOTE_REQUIRED
+      );
+    }
+    await pricingService.quoteCatalog({
+      productId: updateProductId,
+      variantId: existing.variantId ?? undefined,
       quantity: next.quantity,
       dimensions: next.dimensions as any,
-      materialCode: next.materialCode || undefined,
+      config: {
+        ...((existing.config as Record<string, string>) ?? {}),
+        ...(next.materialCode ? { material: next.materialCode } : {}),
+      },
     });
 
     await prisma.cartItem.update({ where: { id: itemId }, data: next as any });
@@ -351,7 +439,7 @@ export class CartService {
   }
 
   private toCartResponse(cartId: string, currency: string, items: any[], taxRate = 0) {
-    const subtotal = round2(items.reduce((sum, item) => sum + item.totalPrice, 0));
+    const subtotal = round2(items.reduce((sum, item) => sum + (item.totalPrice ?? 0), 0));
     const tax = round2(items.reduce((sum, item) => sum + item.tax, 0));
     const shipping = round2(items.reduce((sum, item) => sum + item.shipping, 0));
     const total = round2(subtotal + tax + shipping);

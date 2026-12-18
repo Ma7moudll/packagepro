@@ -151,16 +151,11 @@ describe('pricing calculate quantity schema (T183)', () => {
     await expectSchemaReject(() => calculateRaw({ ...CALC_BASE }));
   });
 
-  it('accepts quantity = 1 with unitPrice === totalPrice (division boundary)', async () => {
-    const data = await calculateRaw({ ...CALC_BASE, quantity: 1 });
-    expect(data.quantity).toBe(1);
-    expect(data.unitPrice).toBe(data.totalPrice);
-  });
-
-  it('accepts a large quantity (5000)', async () => {
-    const data = await calculateRaw({ ...CALC_BASE, quantity: 5000 });
-    expect(data.quantity).toBe(5000);
-    expect(data.totalPrice).toBeGreaterThan(0);
+  it('valid quantity reaches the service and returns QUOTE_REQUIRED (no approved card)', async () => {
+    const err: any = await calculateRaw({ ...CALC_BASE, quantity: 1 }).then(() => null, (e) => e);
+    expect(err?.reason).toBe('QUOTE_REQUIRED');
+    const err2: any = await calculateRaw({ ...CALC_BASE, quantity: 5000 }).then(() => null, (e) => e);
+    expect(err2?.reason).toBe('QUOTE_REQUIRED');
   });
 });
 
@@ -202,23 +197,10 @@ describe('pricing quantities entry schema (T183)', () => {
     await expectGuardReject(() => quantitiesRaw(''));
   });
 
-  it('falls back to the default ladder when quantities is missing', async () => {
-    const rows = await quantitiesRaw(undefined);
-    expect(rows.map((r: any) => r.quantity)).toEqual(DEFAULT_LADDER);
-  });
-
-  it('accepts quantities = "1" with unitPrice === total (division boundary)', async () => {
-    const rows = await quantitiesRaw('1');
-    expect(rows).toHaveLength(1);
-    expect(rows[0].quantity).toBe(1);
-    expect(rows[0].unitPrice).toBe(rows[0].total);
-  });
-
-  it('accepts quantities = "100,250" with the fixture totals', async () => {
-    const rows = await quantitiesRaw('100,250');
-    expect(rows.map((r: any) => r.quantity)).toEqual([100, 250]);
-    // Same fixture arithmetic as pricing-taxrate-t182b.test.ts.
-    expect(rows[0].total).toBe(19060.32);
-    expect(rows[1].total).toBe(47299.76);
+  it('valid lists reach the service and return QUOTE_REQUIRED (no approved card)', async () => {
+    for (const qs of [undefined, '1', '100,250']) {
+      const err: any = await quantitiesRaw(qs).then(() => null, (e) => e);
+      expect(err?.reason).toBe('QUOTE_REQUIRED');
+    }
   });
 });

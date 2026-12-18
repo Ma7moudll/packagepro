@@ -2,14 +2,9 @@ import { ERROR_REASONS } from '../../utils/error-reasons';
 import { prisma } from '../../lib/prisma';
 import { NotFoundError, ValidationError } from '../../utils/errors';
 import {
-  calculatePrice,
-  calculateSurfaceArea,
-  calculateConversionCost,
   calculateTax,
   estimateShippingCostWithRates,
   Dimensions,
-  PricingBreakdown,
-  MaterialCost,
 } from './calculations';
 import { getEffectiveTaxRate, getTaxShippingApplies } from '../../modules/settings/tax-settings.service';
 import { getEffectiveShippingRates } from '../../modules/settings/shipping-rate-settings.service';
@@ -38,17 +33,6 @@ export interface PublicPricingBreakdown {
   taxRate?: number;
   shippingEstimate: number;
   total: number;
-}
-
-function publicBreakdown(b: PricingBreakdown): PublicPricingBreakdown {
-  return {
-    subtotal: b.subtotal,
-    discountApplied: b.discountApplied,
-    tax: b.tax,
-    taxRate: b.taxRate,
-    shippingEstimate: b.shippingEstimate,
-    total: b.total,
-  };
 }
 
 export interface PricingResponse {
@@ -143,267 +127,41 @@ export class PricingService {
   /**
    * Get all active materials
    */
-  async getMaterials(): Promise<MaterialCost[]> {
+  async getMaterials(): Promise<Array<{ code: string; name: string; currency: string }>> {
     const materials = await prisma.material.findMany({
       where: { isActive: true },
       orderBy: { name: 'asc' },
     });
 
+    // Names/currency only: the internal material rate is never a
+    // customer price and must not leave the engine.
     return materials.map((m) => ({
       code: m.code,
       name: m.name,
-      unitPrice: Number(m.unitPrice),
       currency: m.currency,
     }));
-  }
-
-  /**
-   * Get material by code
-   */
-  async getMaterial(code: string): Promise<MaterialCost> {
-    const material = await prisma.material.findUnique({
-      where: { code },
-    });
-
-    if (!material || !material.isActive) {
-      throw new NotFoundError(`Material with code ${code}`);
-    }
-
-    return {
-      code: material.code,
-      name: material.name,
-      unitPrice: Number(material.unitPrice),
-      currency: material.currency,
-    };
-  }
-
-  /**
-   * Get pricing rule for product type
-   */
-  async getPricingRule(
-    productType: string,
-    quantity?: number
-  ): Promise<number> {
-    const rules = await prisma.pricingRule.findMany({
-      where: {
-        productType,
-        // Generic callers have no product/variant identity. Never let a newer
-        // scoped conversion/discount rule shadow the global margin rule.
-        scope: 'productType',
-        scopeId: null,
-        ruleType: 'margin',
-        isActive: true,
-        validFrom: { lte: new Date() },
-        OR: [
-          { validUntil: null },
-          { validUntil: { gte: new Date() } },
-        ],
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    // Filter by quantity if provided
-    let matchingRules = rules;
-    if (quantity !== undefined) {
-      matchingRules = rules.filter((rule) => {
-        const minOk = !rule.minQuantity || rule.minQuantity <= quantity;
-        const maxOk = !rule.maxQuantity || rule.maxQuantity >= quantity;
-        return minOk && maxOk;
-      });
-    }
-
-    if (matchingRules.length === 0) {
-      // Never invent a margin: with no active margin rule the engine
-      // refuses and the caller surfaces QUOTE_REQUIRED. A silent default
-      // priced customers on a number nobody configured.
-      throw new ValidationError(
-        `No active margin pricing rule for product type "${productType}"` +
-          (quantity !== undefined ? ` at quantity ${quantity}` : "") +
-          ". Quote required.",
-        undefined,
-        ERROR_REASONS.QUOTE_REQUIRED
-      );
-    }
-
-    const rule = matchingRules[0];
-
-    if (rule.ruleType !== "margin") {
-      // Unreachable while the query filters ruleType: 'margin'. Refuse
-      // loudly rather than default if that filter ever changes.
-      throw new ValidationError(
-        `Unsupported pricing rule type "${rule.ruleType}" for product type "${productType}". Quote required.`,
-        undefined,
-        ERROR_REASONS.QUOTE_REQUIRED
-      );
-    }
-    return Number(rule.value);
   }
 
   /**
    * Calculate price for a product
    */
   async calculatePrice(request: PricingRequest): Promise<PricingResponse> {
-    // Validate input
     if (request.quantity < 1) {
       throw new ValidationError('Quantity must be at least 1', undefined, ERROR_REASONS.QUANTITY_MIN);
     }
-
-    if (
-      request.dimensions.length <= 0 ||
-      request.dimensions.width <= 0
-    ) {
+    if (request.dimensions.length <= 0 || request.dimensions.width <= 0) {
       throw new ValidationError('Invalid dimensions', undefined, ERROR_REASONS.DIMENSIONS_INVALID);
     }
-
-    // Get material (default to first active material if not specified)
-    let material: MaterialCost;
-    if (request.materialCode) {
-      try {
-        material = await this.getMaterial(request.materialCode);
-      } catch (err) {
-        if (err instanceof NotFoundError) {
-          throw new ValidationError(
-            'QUOTE_REQUIRED: No approved material rate exists for this request',
-            undefined,
-            ERROR_REASONS.QUOTE_REQUIRED
-          );
-        }
-        throw err;
-      }
-    } else {
-      const materials = await this.getMaterials();
-      if (materials.length === 0) {
-        throw new ValidationError(
-          'QUOTE_REQUIRED: No active material rate exists',
-          undefined,
-          ERROR_REASONS.QUOTE_REQUIRED
-        );
-      }
-      material = materials[0];
-    }
-
-    if (material.currency !== 'EGP') {
-      throw new ValidationError('Material rate card is not EGP. Review and run the explicit EGP pricing bootstrap before quoting.');
-    }
-
-    // Get margin from pricing rules
-    const marginPercent = await this.getPricingRule(
-      request.productType,
-      request.quantity
+    // P1A-1: the generic estimator is shut down. A request without a
+    // catalogue product identity can never match an approved Rate Card,
+    // so it can never produce a commercial number. The endpoint is kept
+    // for compatibility and always answers QUOTE_REQUIRED; the customer
+    // path for such a specification is a separate RFQ, never an order.
+    throw new ValidationError(
+      'QUOTE_REQUIRED: No approved rate card matches this request',
+      undefined,
+      ERROR_REASONS.QUOTE_REQUIRED
     );
-
-    // Calculate price
-    const breakdown = calculatePrice(
-      request.dimensions,
-      request.productType,
-      request.quantity,
-      material,
-      marginPercent,
-      request.complexity || 'medium',
-      request.taxRate ?? (await getEffectiveTaxRate()),
-      request.weightPerUnit,
-      await getTaxShippingApplies(),
-      // Batch T209m: price shipping from the admin shipping-rate
-      // setting (the built-in fallback until an admin saves rows).
-      await getEffectiveShippingRates()
-    );
-
-    return {
-      totalPrice: breakdown.total,
-      unitPrice: Math.round((breakdown.total / request.quantity) * 100) / 100,
-      // Public pricing surface: totals, tax and shipping only, never cost or margin internals.
-      breakdown: publicBreakdown(breakdown),
-      material: {
-        code: material.code,
-        name: material.name,
-        currency: material.currency,
-      },
-      productType: request.productType,
-      quantity: request.quantity,
-      dimensions: request.dimensions,
-    };
-  }
-
-  /**
-   * Get a single active rule scoped to a catalog product (or variant).
-   */
-  async getScopedRule(
-    scopeId: string,
-    ruleType: string,
-    scope: 'product' | 'variant' = 'product'
-  ): Promise<{ value: number; scopeId: string | null } | null> {
-    const rule = await prisma.pricingRule.findFirst({
-      where: {
-        scope,
-        scopeId,
-        ruleType,
-        isActive: true,
-        validFrom: { lte: new Date() },
-        OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }],
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (!rule) return null;
-    return { value: Number(rule.value), scopeId: rule.scopeId };
-  }
-
-  /**
-   * Quantity discount factor for a catalog product: the deepest tier whose
-   * minQuantity is <= the requested quantity. 1 = no discount.
-   */
-  async getQuantityDiscountFactor(
-    productId: string,
-    quantity: number
-  ): Promise<number> {
-    const tiers = await prisma.pricingRule.findMany({
-      where: {
-        scope: 'product',
-        scopeId: productId,
-        ruleType: 'discount_tier',
-        isActive: true,
-        minQuantity: { lte: quantity },
-        validFrom: { lte: new Date() },
-        OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }],
-      },
-      orderBy: { minQuantity: 'desc' },
-    });
-    if (tiers.length === 0) return 1;
-    return Number(tiers[0].value);
-  }
-
-  /**
-   * Quantity tier ladder for a catalog product (for the pricing table UI).
-   */
-  async getCatalogTiers(
-    productId: string
-  ): Promise<Array<{ minQuantity: number; factor: number }>> {
-    const tiers = await prisma.pricingRule.findMany({
-      where: {
-        scope: 'product',
-        scopeId: productId,
-        ruleType: 'discount_tier',
-        isActive: true,
-      },
-      orderBy: { minQuantity: 'asc' },
-    });
-    return tiers.map((t) => ({ minQuantity: t.minQuantity!, factor: Number(t.value) }));
-  }
-
-  /**
-   * Margin for a catalog price: variant-scoped -> product-scoped -> productType.
-   */
-  async getScopedMargin(
-    productId: string,
-    variantId: string | null,
-    productType: string
-  ): Promise<number> {
-    if (variantId) {
-      const rule = await this.getScopedRule(variantId, 'margin', 'variant');
-      if (rule) return rule.value;
-    }
-    const productRule = await this.getScopedRule(productId, 'margin', 'product');
-    if (productRule) return productRule.value;
-    return this.getPricingRule(productType);
   }
 
   /**
@@ -580,21 +338,33 @@ export class PricingService {
       throw new ValidationError('Provide a variant, size or custom dimensions', undefined, ERROR_REASONS.SIZE_REQUIRED);
     }
 
-    // 5. Resolve material (config -> variant -> editor default -> first active)
+    // 5. Resolve material from the resolved options first (so the
+    // selectedMaterial alias prices the material actually shown), then
+    // raw config, variant, and editor default. Never substitute another
+    // material: unresolved means QUOTE_REQUIRED.
     const materialCode =
+      resolved.find((o) => o.key === 'material')?.value ??
       config.material ??
+      config.selectedMaterial ??
       variant?.materialCode ??
       (product.editorDefaults as any)?.defaultMaterial ??
       undefined;
+    if (!materialCode) {
+      throw new ValidationError(
+        'QUOTE_REQUIRED: No approved rate card matches this product and specification',
+        undefined,
+        ERROR_REASONS.QUOTE_REQUIRED
+      );
+    }
 
-    // 5a. Approved Rate Card pricing. When rate cards govern this
-    // product+material, only a single approved exact match (product,
-    // material, variant/size specification, quantity range, validity)
-    // may produce a price; anything else is QUOTE_REQUIRED with no
-    // fallback. With no governing card the legacy material path below
-    // runs unchanged. The card unit price is the customer price: no
-    // supplier cost or margin is computed or exposed here.
-    if (materialCode) {
+    // 5a. Approved Rate Card pricing is the ONLY commercial pricing
+    // path (P1A-1): exactly one approved card matching product,
+    // material, variant/size specification, quantity range and
+    // validity may produce a price. Custom dimensions never match a
+    // null-size card. Anything else is QUOTE_REQUIRED with no number
+    // and no legacy fallback. The card unit price is the customer
+    // price: no supplier cost or margin is computed or exposed here.
+    {
       const cards = await prisma.rateCard.findMany({ where: { productId: product.id, materialCode } });
       const resolution = resolveRateCardPricing(cards, {
         productId: product.id,
@@ -602,6 +372,7 @@ export class PricingService {
         quantity: request.quantity,
         variantId: variant?.id ?? null,
         sizeCode: sizeCode ?? null,
+        customDimensions: custom,
       });
       const hasPricedOptions = resolved.some(
         (o) => o.priceDelta != null && o.priceDelta !== 0
@@ -623,6 +394,13 @@ export class PricingService {
           );
         }
         const unitPrice = Number(card.unitPrice);
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+          throw new ValidationError(
+            'QUOTE_REQUIRED: Approved rate card price is not usable',
+            undefined,
+            ERROR_REASONS.QUOTE_REQUIRED
+          );
+        }
         const quantity = request.quantity;
         const subtotal = Math.round(unitPrice * quantity * 100) / 100;
         const shippingEstimate = estimateShippingCostWithRates(
@@ -671,7 +449,7 @@ export class PricingService {
           },
           quantity,
           moq: product.moq,
-          config: resolved,
+          config: resolved.map((o) => ({ ...o, priceDelta: null })),
           material: { code: materialCode, name: materialCode, currency: 'EGP' },
           breakdown: {
             subtotal,
@@ -682,205 +460,36 @@ export class PricingService {
           },
           totalPrice: total,
           unitPrice: Math.round(unitPrice * 100) / 100,
-          tiers: await this.getCatalogTiers(product.id),
+          // Discount tiers are not part of any approved card; never expose factors.
+          tiers: [],
         };
       }
     }
 
-    let material: MaterialCost | undefined;
-    if (materialCode) {
-      try {
-        material = await this.getMaterial(materialCode);
-      } catch (err) {
-        if (err instanceof NotFoundError) {
-          throw new ValidationError(
-            'QUOTE_REQUIRED: No approved material rate exists for this product',
-            undefined,
-            ERROR_REASONS.QUOTE_REQUIRED
-          );
-        }
-        throw err;
-      }
-    } else {
-      material = (await this.getMaterials())[0];
-    }
-    if (!material) {
-      throw new ValidationError(
-        'QUOTE_REQUIRED: No active material rate exists for this product',
-        undefined,
-        ERROR_REASONS.QUOTE_REQUIRED
-      );
-    }
-
-    // 6. Print / finish for SKU synthesis
-    const printMode = config.printColors ?? variant?.printMode ?? 'none';
-    const finish = config.finish ?? variant?.finish ?? 'none';
-
-    // 7. Build the SKU (configurator-synthesized, mirrors seeded family schema)
-    const sku = [
-      product.productType,
-      product.boxType ?? product.productType,
-      sizeCode ?? 'custom',
-      material.code,
-      `print-${printMode}`,
-      `finish-${finish}`,
-    ].join('--');
-
-    // 8. Unit economics
-    const productType = product.productType as 'box' | 'bag' | 'label';
-    const surfaceArea = calculateSurfaceArea(dimensions, productType);
-    if (material.currency !== 'EGP') {
-      throw new ValidationError('Material rate card is not EGP. Review and run the explicit EGP pricing bootstrap before quoting.');
-    }
-    const materialCostPerUnit = surfaceArea * material.unitPrice;
-
-    // Option upcharges (per_unit adds flat; percent scales material cost; fixed amortizes)
-    let optionsMarkupPerUnit = 0;
-    for (const opt of resolved) {
-      if (opt.priceDelta == null) continue;
-      if (opt.priceType === 'percent') {
-        optionsMarkupPerUnit += materialCostPerUnit * opt.priceDelta;
-      } else if (opt.priceType === 'fixed') {
-        optionsMarkupPerUnit += opt.priceDelta / request.quantity;
-      } else {
-        optionsMarkupPerUnit += opt.priceDelta;
-      }
-    }
-
-    // Conversion per unit: product-scoped rule replaces the heuristic table.
-    let conversionPerUnit: number;
-    const convRule = await this.getScopedRule(product.id, 'conversion', 'product');
-    if (convRule) {
-      conversionPerUnit = convRule.value;
-    } else {
-      const legacy = calculateConversionCost(
-        productType,
-        request.quantity,
-        surfaceArea,
-        request.complexity || 'medium'
-      );
-      conversionPerUnit = legacy / request.quantity;
-    }
-
-    // Quantity discount tier
-    const discountFactor = await this.getQuantityDiscountFactor(
-      product.id,
-      request.quantity
+    // Unreachable: resolution is priced (returned above) or
+    // quote_required (thrown above). Kept as a fail-closed guard so no
+    // future edit can silently reintroduce an estimated price.
+    throw new ValidationError(
+      'QUOTE_REQUIRED: No approved rate card matches this product, material, specification and quantity',
+      undefined,
+      ERROR_REASONS.QUOTE_REQUIRED
     );
-
-    // Margin
-    const margin = await this.getScopedMargin(
-      product.id,
-      variant?.id ?? null,
-      productType
-    );
-
-    // 9. Assemble breakdown
-    const quantity = request.quantity;
-    const rawUnitCost = materialCostPerUnit + optionsMarkupPerUnit + conversionPerUnit;
-    const lineCost = rawUnitCost * quantity * discountFactor;
-    const discountApplied = rawUnitCost * quantity * (1 - discountFactor);
-    const marginAmount = lineCost * margin;
-    const subtotal = lineCost + marginAmount;
-    const taxRate = request.taxRate ?? (await getEffectiveTaxRate());
-    // Batch T99: the shipping estimate is computed before the
-    // tax because the admin shipping VAT switch can make it part
-    // of the tax base. The switch applies even when a caller
-    // overrides the rate per request — it is a property of the
-    // business setting, not of the rate source.
-    const shippingEstimate = estimateShippingCostWithRates(
-      dimensions,
-      quantity,
-      product.boxType === 'label' || product.boxType === 'poly-mailer' ? 0.03 : undefined,
-      // Batch T209m: the admin shipping-rate setting (fallback
-      // rates until an admin saves rows).
-      await getEffectiveShippingRates()
-    );
-    const tax = calculateTax(
-      (await getTaxShippingApplies()) ? subtotal + shippingEstimate : subtotal,
-      taxRate
-    );
-    const total = subtotal + tax + shippingEstimate;
-    const unitPrice = subtotal / quantity;
-
-    const breakdown: PricingBreakdown = {
-      surfaceArea: Math.round(surfaceArea * 100) / 100,
-      materialCost: Math.round(materialCostPerUnit * quantity * 100) / 100,
-      conversionCost: Math.round(conversionPerUnit * quantity * 100) / 100,
-      optionsMarkup: Math.round(optionsMarkupPerUnit * quantity * 100) / 100,
-      optionsMarkupPerUnit: Math.round(optionsMarkupPerUnit * 100) / 100,
-      discountFactor: Math.round(discountFactor * 1000) / 1000,
-      discountApplied: Math.round(discountApplied * 100) / 100,
-      marginAmount: Math.round(marginAmount * 100) / 100,
-      subtotal: Math.round(subtotal * 100) / 100,
-      tax: Math.round(tax * 100) / 100,
-      taxRate,
-      shippingEstimate: Math.round(shippingEstimate * 100) / 100,
-      total: Math.round(total * 100) / 100,
-    };
-
-    const tiers = await this.getCatalogTiers(product.id);
-
-    return {
-      product: {
-        id: product.id,
-        slug: product.slug,
-        name: product.name,
-        productType: product.productType,
-        boxType: product.boxType,
-        customisation: product.customisation,
-        moq: product.moq,
-        thumbnail: product.thumbnail,
-        status: product.status ?? 'draft',
-        catalogPreview: product.catalogPreview ?? false,
-        previewOnly: (product.status ?? 'draft') !== 'published',
-      } as any,
-      variant: {
-        id: variant?.id ?? null,
-        sku,
-        sizeCode,
-        dimensions,
-        custom,
-        available: variant ? variant.isActive !== false : true,
-      },
-      quantity,
-      moq: product.moq,
-      config: resolved,
-      material: {
-        code: material.code,
-        name: material.name,
-        currency: material.currency,
-      },
-      // Public pricing surface: totals, tax and shipping only, never cost or margin internals.
-      breakdown: publicBreakdown(breakdown),
-      totalPrice: total,
-      unitPrice: Math.round(unitPrice * 100) / 100,
-      tiers,
-    };
   }
 
   /**
    * Get pricing breakdown for multiple quantities (for quantity selection UI)
    */
   async getQuantityPricing(
-    baseRequest: Omit<PricingRequest, 'quantity'>,
-    quantities: number[] = [100, 250, 500, 1000, 2500, 5000]
+    _baseRequest: Omit<PricingRequest, 'quantity'>,
+    _quantities: number[] = [100, 250, 500, 1000, 2500, 5000]
   ): Promise<Array<{ quantity: number; total: number; unitPrice: number }>> {
-    const results = await Promise.all(
-      quantities.map(async (qty) => {
-        const pricing = await this.calculatePrice({
-          ...baseRequest,
-          quantity: qty,
-        });
-        return {
-          quantity: qty,
-          total: pricing.totalPrice,
-          unitPrice: pricing.totalPrice / qty,
-        };
-      })
+    // Same shutdown as calculatePrice: no product identity, no approved
+    // Rate Card match, no number.
+    throw new ValidationError(
+      'QUOTE_REQUIRED: No approved rate card matches this request',
+      undefined,
+      ERROR_REASONS.QUOTE_REQUIRED
     );
-
-    return results;
   }
 }
 

@@ -1,80 +1,40 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+// P1A-1: the generic estimator is shut down. These tests replace the
+// legacy calculatePrice expectations (estimated box/bag prices and
+// quantity discounts), which are no longer valid commercial behavior.
+vi.mock('../../lib/prisma', () => ({
+  prisma: {
+    material: {
+      findMany: async () => [
+        { code: 'white', name: 'White', unitPrice: 2.5, currency: 'EGP', isActive: true },
+      ],
+    },
+  },
+}));
+
 import { pricingService } from './pricing.service';
 
-describe('PricingService', () => {
-  describe('calculatePrice', () => {
-    it('should calculate price for a box correctly', async () => {
-      const price = await pricingService.calculatePrice({
-        productType: 'box',
-        quantity: 100,
-        dimensions: {
-          length: 20,
-          width: 15,
-          height: 10,
-          unit: 'cm',
-        },
-        materialCode: 'COATED_250',
-      });
+describe('PricingService legacy shutdown', () => {
+  it.each(['box', 'bag', 'label'] as const)(
+    'calculatePrice for %s returns QUOTE_REQUIRED with no number',
+    async (productType) => {
+      const err: any = await pricingService
+        .calculatePrice({
+          productType,
+          quantity: 100,
+          dimensions: { length: 20, width: 15, height: 10, unit: 'cm' },
+          materialCode: 'white',
+        })
+        .then(() => null, (e) => e);
+      expect(err?.reason).toBe('QUOTE_REQUIRED');
+      expect(err?.statusCode).toBe(400);
+    }
+  );
 
-      expect(price).toHaveProperty('totalPrice');
-      expect(price).toHaveProperty('unitPrice');
-      expect(price).toHaveProperty('breakdown');
-      expect(price.totalPrice).toBeGreaterThan(0);
-      expect(price.breakdown.subtotal).toBeGreaterThan(0);
-      // Public pricing surface: cost/margin internals are not part of the response.
-      expect(price.breakdown).not.toHaveProperty('materialCost');
-      expect(price.breakdown).not.toHaveProperty('marginAmount');
-    });
-
-    it('should calculate price for a bag correctly', async () => {
-      const price = await pricingService.calculatePrice({
-        productType: 'bag',
-        quantity: 500,
-        dimensions: {
-          length: 30,
-          width: 20,
-          unit: 'cm',
-        },
-        materialCode: 'UNCOATED_200',
-      });
-
-      expect(price).toHaveProperty('totalPrice');
-      expect(price.totalPrice).toBeGreaterThan(0);
-    });
-
-    it('should apply quantity discounts for large orders', async () => {
-      const smallOrder = await pricingService.calculatePrice({
-        productType: 'box',
-        quantity: 100,
-        dimensions: { length: 20, width: 15, height: 10, unit: 'cm' },
-        materialCode: 'COATED_250',
-      });
-
-      const largeOrder = await pricingService.calculatePrice({
-        productType: 'box',
-        quantity: 1000,
-        dimensions: { length: 20, width: 15, height: 10, unit: 'cm' },
-        materialCode: 'COATED_250',
-      });
-
-      const smallUnitPrice = smallOrder.totalPrice / 100;
-      const largeUnitPrice = largeOrder.totalPrice / 1000;
-
-      // Large orders should have better unit price
-      expect(largeUnitPrice).toBeLessThanOrEqual(smallUnitPrice);
-    });
-  });
-
-  describe('getMaterials', () => {
-    it('should return list of materials', async () => {
-      const materials = await pricingService.getMaterials();
-
-      expect(Array.isArray(materials)).toBe(true);
-      expect(materials.length).toBeGreaterThan(0);
-      expect(materials[0]).toHaveProperty('code');
-      expect(materials[0]).toHaveProperty('name');
-      expect(materials[0]).toHaveProperty('unitPrice');
-    });
+  it('getMaterials exposes code/name/currency only, never the internal rate', async () => {
+    const materials = await pricingService.getMaterials();
+    expect(materials).toEqual([{ code: 'white', name: 'White', currency: 'EGP' }]);
+    expect(JSON.stringify(materials).includes('2.5')).toBe(false);
   });
 });
-

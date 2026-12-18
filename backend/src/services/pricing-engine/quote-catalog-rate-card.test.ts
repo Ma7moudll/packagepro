@@ -36,19 +36,20 @@ const product = {
   id: 'test-prod-complete', slug: 'test-prod-complete', name: 'Synthetic complete box',
   productType: 'box', boxType: 'mailer-box', customisation: 'custom', moq: 30,
   thumbnail: null, isActive: true, status: 'published', catalogPreview: false,
-  editorDefaults: {}, baseSizes: null, sizeUnit: 'cm',
+  editorDefaults: {}, baseSizes: [{ code: 'M', length: 20, width: 15, height: 10 }], sizeUnit: 'cm',
   minDimensions: { length: 5, width: 5, height: 2 },
   maxDimensions: { length: 60, width: 60, height: 40 },
 };
+// Sized specification: custom dimensions are quote-only (P1A-1), so the
+// approved exact match is pinned on the M base size.
 const req = {
   productId: product.id, quantity: 100,
-  dimensions: { length: 20, width: 15, height: 10, unit: 'cm' as const },
-  config: { material: 'white' }, taxRate: 0,
+  config: { material: 'white', size: 'M' }, taxRate: 0,
 };
 const card = (over: Record<string, unknown> = {}) => ({
   id: 'rc1', productId: product.id, materialCode: 'white', unitPrice: 10,
   currency: 'EGP', status: 'approved', minQuantity: null, maxQuantity: null,
-  variantId: null, sizeCode: null, validFrom: null, validUntil: null,
+  variantId: null, sizeCode: 'M', validFrom: null, validUntil: null,
   createdById: 'admin-a', ...over,
 });
 
@@ -86,7 +87,7 @@ describe('quoteCatalog approved Rate Card pricing (Phase 1 remediation)', () => 
   it('no exact match (different material) returns QUOTE_REQUIRED, not 404', async () => {
     mocks.rateCards.mockResolvedValue([card()]);
     const err: any = await pricingService
-      .quoteCatalog({ ...req, config: { material: 'kraft' } })
+      .quoteCatalog({ ...req, config: { material: 'kraft', size: 'M' } })
       .then(() => null, (e) => e);
     expect(err?.reason).toBe('QUOTE_REQUIRED');
     expect(err?.statusCode).toBe(400);
@@ -99,7 +100,7 @@ describe('quoteCatalog approved Rate Card pricing (Phase 1 remediation)', () => 
   });
 
   it('specification mismatch (card approved for a size) returns QUOTE_REQUIRED', async () => {
-    mocks.rateCards.mockResolvedValue([card({ sizeCode: 'M' })]);
+    mocks.rateCards.mockResolvedValue([card({ sizeCode: 'L' })]);
     const err: any = await pricingService.quoteCatalog(req).then(() => null, (e) => e);
     expect(err?.reason).toBe('QUOTE_REQUIRED');
   });
