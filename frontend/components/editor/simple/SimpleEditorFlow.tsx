@@ -172,21 +172,21 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
   const inputStyle: React.CSSProperties = {
     width: "100%",
     padding: "8px",
-    border: "1px solid #cbd5e1",
+    border: "1px solid #F7F5EF",
     borderRadius: "8px",
     fontSize: "14px",
     background: "#fff",
   }
-  const captionStyle: React.CSSProperties = { fontSize: "11px", color: "#64748b", marginBottom: "4px", textAlign: "start" }
+  const captionStyle: React.CSSProperties = { fontSize: "11px", color: "#4A5A62", marginBottom: "4px", textAlign: "start" }
 
   return (
-    <div dir={language === "ar" ? "rtl" : "ltr"} style={{ maxWidth: "880px", marginInline: "auto", padding: "20px", fontFamily: "system-ui, sans-serif", color: "#0f172a" }}>
+    <div dir={language === "ar" ? "rtl" : "ltr"} style={{ maxWidth: "880px", marginInline: "auto", padding: "20px", fontFamily: "system-ui, sans-serif", color: "#142D3B" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1 style={{ fontSize: "20px", fontWeight: 700, textAlign: "start" }}>{label("title")}</h1>
         <button
           type="button"
           onClick={toggleLanguage}
-          style={{ padding: "6px 12px", border: "1px solid #cbd5e1", borderRadius: "8px", background: "#fff", cursor: "pointer" }}
+          style={{ padding: "6px 12px", border: "1px solid #F7F5EF", borderRadius: "8px", background: "#fff", cursor: "pointer" }}
         >
           {language === "en" ? "عربي" : "English"}
         </button>
@@ -200,8 +200,8 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
               padding: "6px 12px",
               borderRadius: "999px",
               fontSize: "13px",
-              background: i === step ? "#0f172a" : "#e2e8f0",
-              color: i === step ? "#fff" : "#334155",
+              background: i === step ? "#142D3B" : "#F7F5EF",
+              color: i === step ? "#fff" : "#142D3B",
             }}
           >
             {s.label[language]}
@@ -218,7 +218,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
             justifyContent: "space-between",
             alignItems: "center",
             gap: "12px",
-            border: "1px solid #f59e0b",
+            border: "1px solid #D8C5A5",
             background: "#fffbeb",
             borderRadius: "10px",
             padding: "10px 14px",
@@ -239,7 +239,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
           <button
             type="button"
             onClick={() => setSwitchResets([])}
-            style={{ padding: "4px 10px", border: "1px solid #cbd5e1", borderRadius: "6px", background: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}
+            style={{ padding: "4px 10px", border: "1px solid #F7F5EF", borderRadius: "6px", background: "#fff", cursor: "pointer", whiteSpace: "nowrap" }}
           >
             {label("dismiss")}
           </button>
@@ -267,7 +267,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
                   padding: "10px 18px",
                   borderRadius: "8px",
                   border: "none",
-                  background: "#0f172a",
+                  background: "#142D3B",
                   color: "#fff",
                   cursor: "pointer",
                   fontSize: "14px",
@@ -282,7 +282,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
                   aria-label={label("chooseProduct")}
                   style={{
                     marginTop: "12px",
-                    border: "1px solid #cbd5e1",
+                    border: "1px solid #F7F5EF",
                     borderRadius: "10px",
                     padding: "12px",
                     maxHeight: "320px",
@@ -309,15 +309,15 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
                             padding: "8px 12px",
                             borderRadius: "8px",
                             cursor: "pointer",
-                            background: isCurrent ? "#f1f5f9" : "#fff",
-                            border: isCurrent ? "2px solid #0f172a" : "1px solid #cbd5e1",
+                            background: isCurrent ? "#F7F5EF" : "#fff",
+                            border: isCurrent ? "2px solid #142D3B" : "1px solid #F7F5EF",
                             fontSize: "14px",
                             textAlign: "start",
                           }}
                         >
                           <span>{p.name[language]}</span>
                           {isCurrent && (
-                            <span style={{ fontSize: "11px", color: "#475569" }}>{label("currentProduct")}</span>
+                            <span style={{ fontSize: "11px", color: "#4A5A62" }}>{label("currentProduct")}</span>
                           )}
                         </button>
                       )
@@ -417,26 +417,26 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
                   borderRadius: "10px",
                   cursor: "pointer",
                   background: "#fff",
-                  border: state.materialCode === m.code ? "2px solid #0f172a" : "1px solid #cbd5e1",
+                  border: state.materialCode === m.code ? "2px solid #142D3B" : "1px solid #F7F5EF",
                 }}
               >
-                <span style={{ width: "22px", height: "22px", borderRadius: "6px", background: m.look.base, border: "1px solid #94a3b8", display: "inline-block" }} />
+                <span style={{ width: "22px", height: "22px", borderRadius: "6px", background: m.look.base, border: "1px solid #4A5A62", display: "inline-block" }} />
                 <span style={{ textAlign: "start" }}>
                   {m.label[language]}
-                  <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>{label("prototypeLook")}</span>
+                  <span style={{ display: "block", fontSize: "11px", color: "#4A5A62" }}>{label("prototypeLook")}</span>
                 </span>
               </button>
             ))}
           </div>
-          <p style={{ fontSize: "11px", color: "#64748b", textAlign: "start" }}>{label("materialsNote")}</p>
-          <p style={{ fontSize: "11px", color: "#64748b", textAlign: "start" }}>{label("previewNote")}</p>
+          <p style={{ fontSize: "11px", color: "#4A5A62", textAlign: "start" }}>{label("materialsNote")}</p>
+          <p style={{ fontSize: "11px", color: "#4A5A62", textAlign: "start" }}>{label("previewNote")}</p>
           <div style={{ ...captionStyle, marginTop: "20px" }}>{label("preview")}</div>
           {sizeWarning ? (
             <p role="alert" style={{ color: "#b91c1c", fontSize: "13px", textAlign: "start" }}>
               {sizeWarning[language]}
             </p>
           ) : previewSvg ? (
-            <div style={{ border: "1px solid #e2e8f0", borderRadius: "10px", overflow: "auto" }} dangerouslySetInnerHTML={{ __html: previewSvg }} />
+            <div style={{ border: "1px solid #F7F5EF", borderRadius: "10px", overflow: "auto" }} dangerouslySetInnerHTML={{ __html: previewSvg }} />
           ) : (
             <div style={{ background: material.look.base, borderRadius: "10px", padding: "40px", textAlign: "center" }}>{product.name[language]}</div>
           )}
@@ -457,7 +457,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
                   borderRadius: "10px",
                   cursor: "pointer",
                   background: "#fff",
-                  border: state.printSide === side ? "2px solid #0f172a" : "1px solid #cbd5e1",
+                  border: state.printSide === side ? "2px solid #142D3B" : "1px solid #F7F5EF",
                 }}
               >
                 {label(side === "outside" ? "printOutside" : "printBoth")}
@@ -476,25 +476,25 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
 
       {stepId === "summary" && (
         <dl style={{ display: "grid", gridTemplateColumns: "140px 1fr", rowGap: "10px", textAlign: "start" }}>
-          <dt style={{ color: "#64748b" }}>{label("summaryProduct")}</dt>
+          <dt style={{ color: "#4A5A62" }}>{label("summaryProduct")}</dt>
           <dd style={{ margin: 0 }}>{product.name[language]}</dd>
-          <dt style={{ color: "#64748b" }}>{label("summarySize")}</dt>
+          <dt style={{ color: "#4A5A62" }}>{label("summarySize")}</dt>
           <dd style={{ margin: 0 }}>
             {state.dimensions.length} × {state.dimensions.width} × {state.dimensions.height}
           </dd>
-          <dt style={{ color: "#64748b" }}>{label("summaryQuantity")}</dt>
+          <dt style={{ color: "#4A5A62" }}>{label("summaryQuantity")}</dt>
           <dd style={{ margin: 0 }}>{state.quantity}</dd>
-          <dt style={{ color: "#64748b" }}>{label("summaryMaterial")}</dt>
+          <dt style={{ color: "#4A5A62" }}>{label("summaryMaterial")}</dt>
           <dd style={{ margin: 0 }}>{material.label[language]}</dd>
-          <dt style={{ color: "#64748b" }}>{label("summaryPrint")}</dt>
+          <dt style={{ color: "#4A5A62" }}>{label("summaryPrint")}</dt>
           <dd style={{ margin: 0 }}>{label(state.printSide === "outside" ? "printOutside" : "printBoth")}</dd>
           {state.templateId && (
             <>
-              <dt style={{ color: "#64748b" }}>{label("summaryTemplate")}</dt>
+              <dt style={{ color: "#4A5A62" }}>{label("summaryTemplate")}</dt>
               <dd style={{ margin: 0 }}>{FLOW_TEMPLATES.find((t) => t.id === state.templateId)?.label[language]}</dd>
             </>
           )}
-          <dt style={{ color: "#64748b" }}>{label("summaryPrice")}</dt>
+          <dt style={{ color: "#4A5A62" }}>{label("summaryPrice")}</dt>
           <dd style={{ margin: 0 }}>
             {quote.status === "idle" || quote.status === "loading" ? (
               <span>{label("priceLoading")}</span>
@@ -512,7 +512,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
                 <button
                   type="button"
                   onClick={retry}
-                  style={{ padding: "2px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}
+                  style={{ padding: "2px 10px", borderRadius: "6px", border: "1px solid #F7F5EF", background: "#fff", cursor: "pointer" }}
                 >
                   {label("priceRetry")}
                 </button>
@@ -520,11 +520,11 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
             ) : (
               <span>
                 <span>{moneyText(quote.quote.totalPrice, quote.quote.material.currency, language)}</span>
-                <span style={{ display: "block", color: "#64748b", fontSize: "13px", marginTop: "4px" }}>
+                <span style={{ display: "block", color: "#4A5A62", fontSize: "13px", marginTop: "4px" }}>
                   {label("unitPrice")}: {moneyText(quote.quote.unitPrice, quote.quote.material.currency, language)}
                 </span>
                 {showVatLine(quote.quote.breakdown.tax) && (
-                  <span style={{ display: "block", color: "#64748b", fontSize: "13px", marginTop: "4px" }}>
+                  <span style={{ display: "block", color: "#4A5A62", fontSize: "13px", marginTop: "4px" }}>
                     {quote.quote.breakdown.taxRate
                       ? formatVatLabel(quote.quote.breakdown.taxRate, language)
                       : label("taxLabel")}
@@ -556,7 +556,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
               padding: "10px 22px",
               borderRadius: "8px",
               border: "none",
-              background: "#0f172a",
+              background: "#142D3B",
               color: "#fff",
               cursor: adding ? "default" : "pointer",
               opacity: adding ? 0.5 : 1,
@@ -577,7 +577,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
           type="button"
           disabled={step === 0}
           onClick={() => setStep((v) => Math.max(0, v - 1))}
-          style={{ padding: "8px 18px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#fff", cursor: "pointer", opacity: step === 0 ? 0.4 : 1 }}
+          style={{ padding: "8px 18px", borderRadius: "8px", border: "1px solid #F7F5EF", background: "#fff", cursor: "pointer", opacity: step === 0 ? 0.4 : 1 }}
         >
           {label("back")}
         </button>
@@ -585,7 +585,7 @@ export function SimpleEditorFlow({ initialStep = 0, initialLanguage, initialMate
           <button
             type="button"
             onClick={() => setStep((v) => Math.min(FLOW_STEPS.length - 1, v + 1))}
-            style={{ padding: "8px 18px", borderRadius: "8px", border: "none", background: "#0f172a", color: "#fff", cursor: "pointer" }}
+            style={{ padding: "8px 18px", borderRadius: "8px", border: "none", background: "#142D3B", color: "#fff", cursor: "pointer" }}
           >
             {label("next")}
           </button>

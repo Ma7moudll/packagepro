@@ -897,7 +897,7 @@ function createProductPaper(colour:string,subtle=false){
 
 /** Shared optical stock and artwork binding. Product geometry remains separate.
  * Requested liner/finish is illustrative and does not certify process suitability. */
-function createNeutralFilm(colour="#eeeeec"){
+function createNeutralFilm(colour="#F7F5EF"){
  const c=document.createElement("canvas");c.width=64;c.height=64
  const ctx=c.getContext("2d")!;ctx.fillStyle=colour;ctx.fillRect(0,0,64,64)
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t
@@ -910,7 +910,7 @@ function useProductStock({boardSpecification:requestedBoard, material:requestedM
   // material selector is prepared. A saved kraft box material is not film.
   const material=requestedMaterial
   const cardStockColour=menuPreviewStockColour(type,material??"")??loyaltyPreviewStockColour(type,material??"")??thankYouPreviewStockColour(type,material??"")
-  const filmColour=material?.includes("black")?"#242424":"#eeeeec"
+  const filmColour=material?.includes("black")?"#242424":"#F7F5EF"
   const polyFilm=material?.startsWith("poly-")||material==="bio-poly"
   const legacy = useMemo(() => boardLook(material), [material])
   const exterior = LINERS.find(l => l.id === boardSpecification?.outside)
@@ -1214,7 +1214,7 @@ export function StampPad(props:BoxModelProps){
 // MODEL FACTORY
 // ============================================
 function UnsupportedProductPreview(){
- return <Html center><div style={{width:280,padding:20,background:"white",border:"1px solid #ddd",borderRadius:12,textAlign:"center",color:"#334155"}}><strong>3D preview not prepared</strong><p>This product keeps its design and specifications. No substitute box is shown.</p></div></Html>
+ return <Html center><div style={{width:280,padding:20,background:"white",border:"1px solid #ddd",borderRadius:12,textAlign:"center",color:"#142D3B"}}><strong>3D preview not prepared</strong><p>This product keeps its design and specifications. No substitute box is shown.</p></div></Html>
 }
 export function getBoxModel(type: string) {
  const family=productPreviewCoverage(type).family

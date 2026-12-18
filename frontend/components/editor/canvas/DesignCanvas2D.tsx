@@ -954,7 +954,7 @@ export function DesignCanvas2D() {
           </Button>
 
         </div>
-        {exportNotice && <p role="alert" className="bg-white px-2 py-1 text-xs text-red-700">{exportNotice}</p>}
+        {exportNotice && <p role="alert" className="bg-white px-2 py-1 text-xs text-red-600">{exportNotice}</p>}
       </div>
 
       {/* 2D Canvas */}

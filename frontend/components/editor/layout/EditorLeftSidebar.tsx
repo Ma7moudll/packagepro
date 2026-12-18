@@ -115,7 +115,7 @@ export function EditorLeftSidebar() {
               fontSize: 20,
               fontWeight: 500,
               align: "center",
-              color: "#374151",
+              color: "#142D3B",
               lineHeight: 1.3,
               letterSpacing: 0,
             },
@@ -141,7 +141,7 @@ export function EditorLeftSidebar() {
               fontSize: 14,
               fontWeight: 400,
               align: "left",
-              color: "#6b7280",
+              color: "#4A5A62",
               lineHeight: 1.5,
               letterSpacing: 0,
             },
@@ -163,7 +163,7 @@ export function EditorLeftSidebar() {
         { name: language === "ar" ? "مستطيل" : "Rectangle", shape: "rect", radius: 8, className: "w-12 h-8 rounded" },
         { name: language === "ar" ? "دائرة" : "Circle", shape: "circle", radius: 0, className: "w-10 h-10 rounded-full" },
         { name: language === "ar" ? "خط" : "Line", shape: "line", radius: 0, className: "w-12 h-0.5 rounded-full" },
-        { name: language === "ar" ? "دائري" : "Rounded", shape: "rect", radius: 24, className: "w-12 h-8 rounded-2xl" },
+        { name: language === "ar" ? "دائري" : "Rounded", shape: "rect", radius: 24, className: "w-12 h-8 rounded-xl" },
       ].map((item) => (
         <Button
           key={item.shape + item.radius}
@@ -175,8 +175,8 @@ export function EditorLeftSidebar() {
               name: item.name,
               shapeProperties: {
                 shape: item.shape as any,
-                fill: "#e2e8f0",
-                stroke: "#94a3b8",
+                fill: "#F7F5EF",
+                stroke: "#4A5A62",
                 strokeWidth: 2,
                 cornerRadius: item.radius,
               },

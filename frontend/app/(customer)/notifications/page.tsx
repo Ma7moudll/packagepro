@@ -41,7 +41,7 @@ export default function NotificationsPage() {
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle>{language === 'ar' ? 'الإشعارات' : 'Notifications'}</CardTitle>
           {unread > 0 && (
-            <Button variant="outline" size="sm" className="gap-1 text-emerald-600" onClick={markAllAsRead}>
+            <Button variant="outline" size="sm" className="gap-1 text-[#087F68]" onClick={markAllAsRead}>
               <CheckCheck className="h-4 w-4" />
               {language === 'ar' ? 'قراءة الكل' : 'Mark all read'}
             </Button>

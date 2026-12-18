@@ -241,14 +241,14 @@ export function CommentsPanel() {
                     >
                       <Check
                         className={`h-3 w-3 ${
-                          comment.resolved ? "text-emerald-500" : "text-slate-400"
+                          comment.resolved ? "text-[#087F68]" : "text-slate-400"
                         }`}
                       />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 text-red-400 hover:text-red-500"
+                      className="h-6 w-6 text-red-600 hover:text-red-600"
                       onClick={() => deleteComment(comment.id)}
                     >
                       <Trash2 className="h-3 w-3" />

@@ -59,6 +59,6 @@ export function ArtworkReviewDownload({designId,fileId}:{designId?:string;fileId
     </Button>
     {fileId && <p className="text-xs text-muted-foreground">{t("Historical saved artifact. This does not export or validate the current editor design.","ملف محفوظ سابقًا. لا يُصدّر التصميم الحالي في المحرر ولا يتحقق منه.")}</p>}
     {!fileId && <p className="text-xs text-muted-foreground">{t("F42 115 x 70 x 38 mm, outside only. Registered artwork + canonical guides. RGB review only, no production bleed or certification.","F42 بأبعاد 115 × 70 × 38 مم، الوجه الخارجي فقط. التصميم ومحاذاة المخطط في ملف RGB للمراجعة فقط، دون نزيف طباعي أو اعتماد إنتاجي.")}</p>}
-    {message && <p role={failed?"alert":"status"} className={failed?"text-xs text-red-700":"text-xs text-slate-600"}>{message}</p>}
+    {message && <p role={failed?"alert":"status"} className={failed?"text-xs text-red-600":"text-xs text-slate-600"}>{message}</p>}
   </div>
 }

@@ -67,7 +67,7 @@ export function LayersPanel() {
               key={layer.id}
               className={`flex items-center gap-2 p-2 rounded border transition-colors cursor-pointer ${
                 selectedLayerIds.includes(layer.id)
-                  ? "bg-emerald-50 border-emerald-300"
+                  ? "bg-[#DDF1E9] border-[#087F68]"
                   : "bg-white border-slate-200 hover:bg-slate-50"
               }`}
               onClick={() => {
@@ -116,7 +116,7 @@ export function LayersPanel() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 shrink-0 text-red-600 hover:text-red-700"
+                className="h-6 w-6 shrink-0 text-red-600 hover:text-red-600"
                 onClick={(e) => {
                   e.stopPropagation()
                   handleDelete(layer.id)

@@ -168,7 +168,7 @@ export default function OrderApprovePage() {
   if (state === "success") {
     return (
       <div className="max-w-lg mx-auto p-8 text-center">
-        <CheckCircle2 className="h-16 w-16 text-emerald-600 mx-auto mb-4" />
+        <CheckCircle2 className="h-16 w-16 text-[#087F68] mx-auto mb-4" />
         <h1 className="text-2xl font-bold mb-2">{t("Design Approved", "تمت الموافقة على التصميم")}</h1>
         <p className="text-slate-600 mb-6">
           {order ? (
@@ -183,7 +183,7 @@ export default function OrderApprovePage() {
         </p>
         {order && (
           <Link href={`/orders/${order.id}`}>
-            <Button className="bg-emerald-600 hover:bg-emerald-700">{t("View Order", "عرض الطلب")}</Button>
+            <Button className="bg-[#087F68] hover:bg-[#055E4D]">{t("View Order", "عرض الطلب")}</Button>
           </Link>
         )}
       </div>
@@ -196,7 +196,7 @@ export default function OrderApprovePage() {
       {/* Header */}
       <div className="flex flex-wrap gap-3 items-start justify-between mb-8">
         <div>
-          <Badge className="mb-2 bg-emerald-100 text-emerald-800">
+          <Badge className="mb-2 bg-[#DDF1E9] text-[#055E4D]">
             {t("Design Proof Approval", "الموافقة على التصميم")}
           </Badge>
           <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">
@@ -293,7 +293,7 @@ export default function OrderApprovePage() {
               </label>
 
               <Button
-                className="w-full bg-emerald-600 hover:bg-emerald-700"
+                className="w-full bg-[#087F68] hover:bg-[#055E4D]"
                 onClick={handleApprove}
                 disabled={!proofFile || busy !== null}
               >
@@ -302,7 +302,7 @@ export default function OrderApprovePage() {
               </Button>
 
               <div className="border-t border-slate-100 pt-4 space-y-2">
-                <p className="text-sm text-amber-800">{t("Do not approve if changes are needed. Ask the order administrator to reopen for fresh review. Only an admin can reopen, and only before any purchase order.", "لا توافق إذا احتجت تعديلات. اطلب من مسؤول الطلب إرجاعه لمراجعة جديدة. الرجوع للأدمن فقط وقبل إنشاء أي أمر تصنيع.")}</p>
+                <p className="text-sm text-amber-700">{t("Do not approve if changes are needed. Ask the order administrator to reopen for fresh review. Only an admin can reopen, and only before any purchase order.", "لا توافق إذا احتجت تعديلات. اطلب من مسؤول الطلب إرجاعه لمراجعة جديدة. الرجوع للأدمن فقط وقبل إنشاء أي أمر تصنيع.")}</p>
                 <Link href={`/orders/${orderId}`} className="inline-flex min-h-11 items-center underline text-sm">{t("View order details", "عرض تفاصيل الطلب")}</Link>
               </div>
             </CardContent>

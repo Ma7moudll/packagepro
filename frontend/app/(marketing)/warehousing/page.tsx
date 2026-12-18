@@ -91,7 +91,7 @@ export default function WarehousingPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-start gap-3">
-              <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+              <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
               <div>
                 <h4 className="font-semibold mb-1">
                   {language === "ar" ? "تخزين خاضع للتحكم في درجة الحرارة" : "Temperature-Controlled Storage"}
@@ -104,7 +104,7 @@ export default function WarehousingPage() {
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+              <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
               <div>
                 <h4 className="font-semibold mb-1">
                   {language === "ar" ? "توصيل سريع" : "Fast Delivery"}
@@ -117,7 +117,7 @@ export default function WarehousingPage() {
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+              <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
               <div>
                 <h4 className="font-semibold mb-1">
                   {language === "ar" ? "توفير في التكاليف" : "Cost Savings"}

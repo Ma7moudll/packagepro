@@ -123,7 +123,7 @@ export function AddToCart({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button disabled={unpriced} title={unpriced ? (language === "ar" ? "المواصفات تحتاج عرض سعر" : "Specifications require a quote") : undefined} className="bg-emerald-600 hover:bg-emerald-700" size="sm" aria-label={language === "ar" ? "إضافة إلى السلة" : "Add to Cart"} onClick={() => setDesignName("")}>
+        <Button disabled={unpriced} title={unpriced ? (language === "ar" ? "المواصفات تحتاج عرض سعر" : "Specifications require a quote") : undefined} className="bg-[#087F68] hover:bg-[#055E4D]" size="sm" aria-label={language === "ar" ? "إضافة إلى السلة" : "Add to Cart"} onClick={() => setDesignName("")}>
           <ShoppingCart className="h-4 w-4 min-[380px]:mr-2" />
           <span className="hidden min-[480px]:inline">{language === "ar" ? "إضافة إلى السلة" : "Add to Cart"}</span>
         </Button>
@@ -183,7 +183,7 @@ export function AddToCart({
                 <Loader2 className="h-4 w-4 animate-spin" />
               </div>
             ) : priceError ? (
-              <div><p className="text-sm text-red-500">{priceError}</p><Button variant="outline" size="sm" onClick={pricing.retry}>{language === "ar" ? "إعادة حساب السعر" : "Retry price"}</Button></div>
+              <div><p className="text-sm text-red-600">{priceError}</p><Button variant="outline" size="sm" onClick={pricing.retry}>{language === "ar" ? "إعادة حساب السعر" : "Retry price"}</Button></div>
             ) : price ? (
               <>
                 <div className="flex justify-between text-sm">

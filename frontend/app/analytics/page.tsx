@@ -147,7 +147,7 @@ export default function AnalyticsDashboard() {
                       <YAxis />
                       <Tooltip />
                       <Legend />
-                      <Bar dataKey="value" name={language === "ar" ? "عدد الطلبات" : "Orders"} fill="#10b981" />
+                      <Bar dataKey="value" name={language === "ar" ? "عدد الطلبات" : "Orders"} fill="#087F68" />
                     </BarChart>
                   </ResponsiveContainer>
                 )}

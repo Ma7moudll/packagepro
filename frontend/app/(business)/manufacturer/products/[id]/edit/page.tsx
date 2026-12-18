@@ -280,7 +280,7 @@ export default function EditProductPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-gray-100">
-                  <Image src={formData.image || "/placeholder.svg"} alt={formData.name || "Product"} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
+                  <Image src={formData.image || "/brand/assets/02-illustrations/hero-packaging-ivory.png"} alt={formData.name || "Product"} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="image">{language === "ar" ? "رابط الصورة" : "Image URL"}</Label>

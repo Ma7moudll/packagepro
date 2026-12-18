@@ -174,7 +174,7 @@ export function TemplateCreator() {
           <Button
             onClick={handleSave}
             disabled={saving}
-            className="w-full bg-emerald-600 hover:bg-emerald-700"
+            className="w-full bg-[#087F68] hover:bg-[#055E4D]"
           >
             {saving ? (
               <>

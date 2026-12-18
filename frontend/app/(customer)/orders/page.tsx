@@ -81,7 +81,7 @@ export default function OrdersPage() {
     switch (status) {
       case "delivered":
       case "completed":
-        return "bg-emerald-500"
+        return "bg-[#087F68]"
       case "shipped":
         return "bg-blue-500"
       case "in_production":
@@ -89,9 +89,9 @@ export default function OrdersPage() {
         return "bg-yellow-500"
       case "awaiting_approval":
       case "pending_review":
-        return "bg-amber-500"
+        return "bg-amber-700"
       case "cancelled":
-        return "bg-red-500"
+        return "bg-red-600"
       default:
         return "bg-slate-500"
     }
@@ -192,7 +192,7 @@ export default function OrdersPage() {
                           {order.items?.length || 0} {t("item(s)", "منتج")} • {formatMoney(orderTotal(order), currencyOf(order))}
                         </p>
                         {trackingNumber(order) && (
-                          <p className="text-sm text-emerald-600">
+                          <p className="text-sm text-[#087F68]">
                             {t("Tracking", "رقم التتبع")}: {trackingNumber(order)}
                           </p>
                         )}

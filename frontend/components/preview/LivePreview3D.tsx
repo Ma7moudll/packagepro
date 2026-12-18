@@ -36,7 +36,7 @@ export function LivePreview3D({ decision }: { decision: RenderDecision }) {
         toneMappingExposure: 1.0,
       }}
     >
-      <color attach="background" args={["#f8f8f8"]} />
+      <color attach="background" args={["#F7F5EF"]} />
       <PreviewLights />
       <PreviewModel decision={decision} />
       <OrbitControls

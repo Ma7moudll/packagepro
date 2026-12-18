@@ -153,7 +153,7 @@ export default function DesignDetailPage() {
               {design.order && (
                 <div className="flex justify-between border-t border-slate-100 pt-3">
                   <span className="text-slate-600">{t("Linked order", "الطلب المرتبط")}</span>
-                  <Link href={`/orders/${design.order.id}`} className="text-emerald-700 hover:text-emerald-800">
+                  <Link href={`/orders/${design.order.id}`} className="text-[#055E4D] hover:text-[#055E4D]">
                     {design.order.orderNumber}
                   </Link>
                 </div>
@@ -178,7 +178,7 @@ export default function DesignDetailPage() {
                         href={f.fileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-800"
+                        className="inline-flex items-center gap-1 text-[#055E4D] hover:text-[#055E4D]"
                       >
                         {t("Open", "فتح")}
                         <ExternalLink className="h-3.5 w-3.5" />

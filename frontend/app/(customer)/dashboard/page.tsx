@@ -16,13 +16,13 @@ import { Loader2, Package, AlertCircle, Eye } from "lucide-react"
 import { orderStatusLabel } from "@/lib/orders/projections"
 
 const STATUS_BADGE: Record<string, string> = {
-  completed: "bg-emerald-100 text-emerald-800",
-  delivered: "bg-emerald-100 text-emerald-800",
-  cancelled: "bg-red-100 text-red-800",
+  completed: "bg-[#DDF1E9] text-[#055E4D]",
+  delivered: "bg-[#DDF1E9] text-[#055E4D]",
+  cancelled: "bg-red-100 text-red-600",
   shipped: "bg-blue-100 text-blue-800",
   in_production: "bg-yellow-100 text-yellow-800",
   pending_review: "bg-slate-100 text-slate-800",
-  awaiting_approval: "bg-amber-100 text-amber-800",
+  awaiting_approval: "bg-amber-100 text-amber-700",
   vendor_confirmed: "bg-indigo-100 text-indigo-800",
 }
 
@@ -69,7 +69,7 @@ export default function DashboardPage() {
   if (authLoading || loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#087F68]" />
       </div>
     )
   }
@@ -94,8 +94,8 @@ export default function DashboardPage() {
 
       {error && (
         <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-3">
-          <AlertCircle className="h-5 w-5 text-red-500 shrink-0" />
-          <p className="text-sm text-red-700 flex-1">{error}</p>
+          <AlertCircle className="h-5 w-5 text-red-600 shrink-0" />
+          <p className="text-sm text-red-600 flex-1">{error}</p>
           <Button variant="outline" size="sm" onClick={loadOrders}>
             {language === "ar" ? "إعادة المحاولة" : "Retry"}
           </Button>
@@ -111,7 +111,7 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-emerald-600">{activeOrders.length}</p>
+            <p className="text-3xl font-bold text-[#087F68]">{activeOrders.length}</p>
           </CardContent>
         </Card>
         <Card>
@@ -131,7 +131,7 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-green-600">{completedOrders.length}</p>
+            <p className="text-3xl font-bold text-[#087F68]">{completedOrders.length}</p>
           </CardContent>
         </Card>
       </div>

@@ -40,11 +40,11 @@ export function InventoryManagement() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "in-stock":
-        return <Badge className="bg-green-100 text-green-800">In Stock</Badge>
+        return <Badge className="bg-[#DDF1E9] text-[#055E4D]">In Stock</Badge>
       case "low-stock":
         return <Badge className="bg-yellow-100 text-yellow-800">Low Stock</Badge>
       case "out-of-stock":
-        return <Badge className="bg-red-100 text-red-800">Out of Stock</Badge>
+        return <Badge className="bg-red-100 text-red-600">Out of Stock</Badge>
       default:
         return <Badge variant="secondary">Unknown</Badge>
     }
@@ -88,7 +88,7 @@ export function InventoryManagement() {
                 <p className="text-sm font-medium text-slate-600">Inventory Value</p>
                 <p className="text-2xl font-bold">${totalValue.toLocaleString()}</p>
               </div>
-              <BarChart3 className="h-8 w-8 text-green-600" />
+              <BarChart3 className="h-8 w-8 text-[#087F68]" />
             </div>
           </CardContent>
         </Card>

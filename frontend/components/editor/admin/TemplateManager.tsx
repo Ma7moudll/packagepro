@@ -88,15 +88,15 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
   const inputStyle: React.CSSProperties = {
     width: "100%",
     padding: "7px",
-    border: "1px solid #cbd5e1",
+    border: "1px solid #F7F5EF",
     borderRadius: "8px",
     fontSize: "13px",
     background: "#fff",
   }
-  const captionStyle: React.CSSProperties = { fontSize: "11px", color: "#64748b", marginBottom: "4px", textAlign: "start" }
+  const captionStyle: React.CSSProperties = { fontSize: "11px", color: "#4A5A62", marginBottom: "4px", textAlign: "start" }
   const buttonStyle: React.CSSProperties = {
     padding: "6px 12px",
-    border: "1px solid #cbd5e1",
+    border: "1px solid #F7F5EF",
     borderRadius: "8px",
     background: "#fff",
     cursor: "pointer",
@@ -120,7 +120,7 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
   }
 
   return (
-    <div dir={language === "ar" ? "rtl" : "ltr"} style={{ maxWidth: "960px", marginInline: "auto", padding: "20px", fontFamily: "system-ui, sans-serif", color: "#0f172a" }}>
+    <div dir={language === "ar" ? "rtl" : "ltr"} style={{ maxWidth: "960px", marginInline: "auto", padding: "20px", fontFamily: "system-ui, sans-serif", color: "#142D3B" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1 style={{ fontSize: "20px", fontWeight: 700, textAlign: "start" }}>{label("title")}</h1>
         <button type="button" onClick={() => setLanguage(language === "en" ? "ar" : "en")} style={buttonStyle}>
@@ -128,7 +128,7 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
         </button>
       </div>
 
-      <p style={{ background: "#fef3c7", border: "1px solid #f59e0b", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", textAlign: "start" }}>
+      <p style={{ background: "#F7F5EF", border: "1px solid #D8C5A5", color: "#29343A", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", textAlign: "start" }}>
         {label("notice")}
       </p>
 
@@ -139,7 +139,7 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
           <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
             <button
               type="button"
-              style={{ ...buttonStyle, background: "#0f172a", color: "#fff", border: "none" }}
+              style={{ ...buttonStyle, background: "#142D3B", color: "#fff", border: "none" }}
               onClick={() => {
                 setEditing("new")
                 setDraft(EMPTY_DRAFT)
@@ -159,7 +159,7 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
                 <li
                   key={record.id}
                   style={{
-                    border: selected?.id === record.id ? "2px solid #0f172a" : "1px solid #e2e8f0",
+                    border: selected?.id === record.id ? "2px solid #142D3B" : "1px solid #F7F5EF",
                     borderRadius: "10px",
                     padding: "10px 12px",
                     opacity: record.status === "archived" ? 0.55 : 1,
@@ -168,7 +168,7 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
                   <button type="button" onClick={() => setSelectedId(record.id)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "14px", fontWeight: 600, padding: 0, textAlign: "start" }}>
                     {record.label[language]}
                   </button>
-                  <div style={{ fontSize: "12px", color: "#64748b", textAlign: "start" }}>
+                  <div style={{ fontSize: "12px", color: "#4A5A62", textAlign: "start" }}>
                     {PRODUCTS.find((p) => p.id === record.productId)?.name[language]} — {record.dimensions.length} × {record.dimensions.width} × {record.dimensions.height}
                     {record.status === "archived" ? ` — ${label("archived")}` : ""}
                   </div>
@@ -191,7 +191,7 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
 
             <div>
               {editing !== null ? (
-                <div style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "12px", display: "grid", gap: "10px" }}>
+                <div style={{ border: "1px solid #F7F5EF", borderRadius: "10px", padding: "12px", display: "grid", gap: "10px" }}>
                   <div>
                     <div style={captionStyle}>{label("nameEn")}</div>
                     <input style={inputStyle} value={draft.label.en} onChange={(e) => setDraft((d) => ({ ...d, label: { ...d.label, en: e.target.value } }))} />
@@ -234,7 +234,7 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
                     ))}
                   </div>
                   <div style={{ display: "flex", gap: "8px" }}>
-                    <button type="button" style={{ ...buttonStyle, background: "#0f172a", color: "#fff", border: "none" }} onClick={save}>
+                    <button type="button" style={{ ...buttonStyle, background: "#142D3B", color: "#fff", border: "none" }} onClick={save}>
                       {editing === "new" ? label("create") : label("save")}
                     </button>
                     <button type="button" style={buttonStyle} onClick={() => setEditing(null)}>
@@ -246,9 +246,9 @@ export function TemplateManager({ role, initialLanguage = "en" }: TemplateManage
                 <>
                   <div style={captionStyle}>{label("preview")}</div>
                   {previewSvg ? (
-                    <div style={{ border: "1px solid #e2e8f0", borderRadius: "10px", overflow: "auto" }} dangerouslySetInnerHTML={{ __html: previewSvg }} />
+                    <div style={{ border: "1px solid #F7F5EF", borderRadius: "10px", overflow: "auto" }} dangerouslySetInnerHTML={{ __html: previewSvg }} />
                   ) : (
-                    <p style={{ fontSize: "13px", color: "#64748b", textAlign: "start" }}>{selected?.label[language]}</p>
+                    <p style={{ fontSize: "13px", color: "#4A5A62", textAlign: "start" }}>{selected?.label[language]}</p>
                   )}
                 </>
               )}

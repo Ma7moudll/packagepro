@@ -133,7 +133,7 @@ export default function ManufacturerProductsPage() {
           <Card key={product.id}>
             <div className="relative aspect-video w-full overflow-hidden rounded-t-lg">
               <Image
-                src={product.image || "/placeholder.svg"}
+                src={product.image || "/brand/assets/02-illustrations/hero-packaging-ivory.png"}
                 alt={language === "ar" ? product.name : product.nameEn}
                 fill
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -146,7 +146,7 @@ export default function ManufacturerProductsPage() {
                   <CardTitle className="text-lg">
                     {language === "ar" ? product.name : product.nameEn}
                   </CardTitle>
-                  <p className="text-2xl font-bold text-emerald-600 mt-2">
+                  <p className="text-2xl font-bold text-[#087F68] mt-2">
                     {product.price.toLocaleString()} {language === "ar" ? "جنيه" : "EGP"}
                   </p>
                 </div>

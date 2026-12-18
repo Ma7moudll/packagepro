@@ -114,7 +114,7 @@ export default function ViewProductPage() {
             <CardContent className="p-0">
               <div className="relative aspect-video w-full overflow-hidden rounded-t-lg">
                 <Image
-                  src={product.image || "/placeholder.svg"}
+                  src={product.image || "/brand/assets/02-illustrations/hero-packaging-ivory.png"}
                   alt={language === "ar" ? product.name : product.nameEn}
                   fill
                   sizes="(max-width: 768px) 100vw, 66vw"
@@ -170,7 +170,7 @@ export default function ViewProductPage() {
             <CardContent className="space-y-4">
               <div>
                 <p className="text-sm text-slate-500">{language === "ar" ? "السعر" : "Price"}</p>
-                <p className="text-3xl font-bold text-emerald-600">
+                <p className="text-3xl font-bold text-[#087F68]">
                   {product.price.toLocaleString()} {language === "ar" ? "جنيه" : "EGP"}
                 </p>
               </div>
@@ -193,7 +193,7 @@ export default function ViewProductPage() {
                 </Badge>
               )}
               {product.sustainableMaterial && (
-                <Badge variant="secondary" className="w-full justify-start bg-green-100 text-green-800">
+                <Badge variant="secondary" className="w-full justify-start bg-[#DDF1E9] text-[#055E4D]">
                   <PackageCheck className="h-4 w-4 mr-2" />
                   {language === "ar" ? "مادة مستدامة" : "Sustainable Material"}
                 </Badge>

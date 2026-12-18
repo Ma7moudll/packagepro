@@ -32,7 +32,7 @@ export function NotificationItem({ notification, onOpen, compact = false }: Noti
       onClick={handleClick}
       className={cn(
         'flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-gray-50',
-        !notification.read && 'bg-emerald-50/50 hover:bg-emerald-50',
+        !notification.read && 'bg-[#DDF1E9]/50 hover:bg-[#DDF1E9]',
         language === 'ar' && 'text-right',
       )}
     >
@@ -50,7 +50,7 @@ export function NotificationItem({ notification, onOpen, compact = false }: Noti
         </span>
       </span>
 
-      {!notification.read && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}
+      {!notification.read && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#087F68]" />}
     </button>
   )
 }

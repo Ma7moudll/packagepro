@@ -550,7 +550,7 @@ export default function ReceiverPage() {
             </p>
           )}
           {pending && (
-            <div className="space-y-3 rounded-xl border-2 border-amber-500 p-4">
+            <div className="space-y-3 rounded-xl border-2 border-amber-700 p-4">
               <h2 className="font-bold">
                 {tr("Saved unresolved request", "طلب محفوظ غير محسوم")}
               </h2>

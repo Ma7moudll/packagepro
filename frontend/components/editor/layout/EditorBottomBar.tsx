@@ -189,7 +189,7 @@ export function EditorBottomBar() {
                     size="sm"
                     className={cn(
                       "h-7 px-2 rounded-md text-[10px] font-medium gap-1",
-                      boxOpenState > 0.5 && "bg-emerald-500 text-white hover:bg-emerald-600"
+                      boxOpenState > 0.5 && "bg-[#087F68] text-white hover:bg-[#087F68]"
                     )}
                     onClick={toggleBoxOpen}
                   >
@@ -372,7 +372,7 @@ export function EditorBottomBar() {
               <Button
                 key={face.id}
                 aria-pressed={selectedFace===face.id}
-                style={model.type==='loyalty_card'?{backgroundColor:selectedFace===face.id?'#0f172a':'#ffffff',color:selectedFace===face.id?'#ffffff':'#475569',border:selectedFace===face.id?'2px solid #0f172a':'2px solid transparent'}:undefined}
+                style={model.type==='loyalty_card'?{backgroundColor:selectedFace===face.id?'#142D3B':'#ffffff',color:selectedFace===face.id?'#ffffff':'#4A5A62',border:selectedFace===face.id?'2px solid #142D3B':'2px solid transparent'}:undefined}
                 variant="ghost"
                 size="sm"
                 onClick={() => setSelectedFace(face.id as any)}
@@ -418,7 +418,7 @@ export function EditorBottomBar() {
                 size="icon"
                 className={cn(
                   "h-7 w-7 rounded-md",
-                  isLocked ? "bg-amber-100 text-amber-600" : "hover:bg-white"
+                  isLocked ? "bg-amber-100 text-amber-700" : "hover:bg-white"
                 )}
                 aria-label={isLocked
                   ? (language === "ar" ? "فك القفل" : "Unlock")
@@ -443,7 +443,7 @@ export function EditorBottomBar() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 rounded-md hover:bg-red-50 hover:text-red-500"
+                className="h-7 w-7 rounded-md hover:bg-red-50 hover:text-red-600"
                 aria-label={language === "ar" ? "حذف" : "Delete"}
                 onClick={handleDelete}
                 disabled={!hasSelection}

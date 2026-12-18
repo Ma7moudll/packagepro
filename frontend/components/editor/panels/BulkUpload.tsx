@@ -132,9 +132,9 @@ export function BulkUpload({
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'completed':
-        return <CheckCircle className="w-4 h-4 text-green-500" />;
+        return <CheckCircle className="w-4 h-4 text-[#087F68]" />;
       case 'error':
-        return <AlertCircle className="w-4 h-4 text-red-500" />;
+        return <AlertCircle className="w-4 h-4 text-red-600" />;
       case 'uploading':
         return <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />;
       default:
@@ -145,7 +145,7 @@ export function BulkUpload({
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
-        return <Badge className="bg-green-100 text-green-800">Completed</Badge>;
+        return <Badge className="bg-[#DDF1E9] text-[#055E4D]">Completed</Badge>;
       case 'error':
         return <Badge variant="destructive">Error</Badge>;
       case 'uploading':
@@ -308,7 +308,7 @@ export function BulkUpload({
                         size="sm"
                         variant="ghost"
                         onClick={() => handleRemoveFile(upload.id)}
-                        className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                        className="h-6 w-6 p-0 text-red-600 hover:text-red-600"
                       >
                         <X className="w-3 h-3" />
                       </Button>

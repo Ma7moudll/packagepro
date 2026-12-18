@@ -65,7 +65,7 @@ export function AIToolsPanel() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-4">
-        <Sparkles className="h-4 w-4 text-emerald-600" />
+        <Sparkles className="h-4 w-4 text-[#087F68]" />
         <h3 className="text-sm font-semibold">
           {language === "ar" ? "أدوات الذكاء الاصطناعي" : "AI Tools"}
         </h3>

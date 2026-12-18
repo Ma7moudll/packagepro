@@ -286,7 +286,7 @@ export default function IndustryDetailPage({ params }: { params: Promise<{ slug:
               <Card key={index}>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <CheckCircle className="h-5 w-5 text-emerald-600" />
+                    <CheckCircle className="h-5 w-5 text-[#087F68]" />
                     {language === "ar" ? useCase.titleAr : useCase.title}
                   </CardTitle>
                 </CardHeader>
@@ -325,7 +325,7 @@ export default function IndustryDetailPage({ params }: { params: Promise<{ slug:
       )}
 
       {/* CTA */}
-      <Card className="bg-gradient-to-r from-emerald-50 to-blue-50 border-emerald-200">
+      <Card className="bg-gradient-to-r from-[#DDF1E9] to-blue-50 border-[#D8C5A5]">
         <CardContent className="pt-6">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-slate-900 mb-4">
@@ -337,7 +337,7 @@ export default function IndustryDetailPage({ params }: { params: Promise<{ slug:
                 : "Contact us to get the perfect packaging solution for your business"}
             </p>
             <div className="flex justify-center gap-4">
-              <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
+              <Button asChild className="bg-[#087F68] hover:bg-[#055E4D]">
                 <Link href="/contact">
                   {language === "ar" ? "اتصل بنا" : "Contact Us"}
                 </Link>

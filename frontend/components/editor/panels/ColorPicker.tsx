@@ -12,14 +12,14 @@ import pantoneColors from "pantone-colors"
 
 export const PRESET_COLORS = [
   "#000000", "#ffffff", "#dc2626", "#ea580c", "#d97706",
-  "#65a30d", "#16a34a", "#0891b2", "#2563eb", "#7c3aed",
+  "#65a30d", "#16a34a", "#087F68", "#087F68", "#087F68",
   "#db2777", "#be185d", "#f43f5e", "#f97316", "#f59e0b",
-  "#84cc16", "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6",
+  "#84cc16", "#087F68", "#087F68", "#087F68", "#087F68",
   "#ec4899", "#e11d48", "#fdba74", "#fcd34d", "#bef264",
   "#86efac", "#67e8f9", "#93c5fd", "#c4b5fd", "#f9a8d4",
-  "#64748b", "#6b7280", "#71717a", "#737373", "#78716c",
-  "#94a3b8", "#9ca3af", "#a1a1aa", "#a3a3a3", "#a8a29e",
-  "#cbd5e1", "#d1d5db", "#d4d4d4", "#d6d3d1", "#e2e8f0",
+  "#4A5A62", "#4A5A62", "#71717a", "#737373", "#78716c",
+  "#4A5A62", "#4A5A62", "#a1a1aa", "#a3a3a3", "#a8a29e",
+  "#F7F5EF", "#d1d5db", "#d4d4d4", "#d6d3d1", "#F7F5EF",
 ]
 
 function hslToHex(h: number, s: number, l: number): string {
@@ -138,19 +138,19 @@ export function ColorPicker({ value, onChange, label, showLabel = true, size = "
     { label: "Amber", colors: ["#d97706", "#f59e0b", "#fbbf24", "#fcd34d", "#fde68a"] },
     { label: "Yellow", colors: ["#ca8a04", "#eab308", "#facc15", "#fde047", "#fef08a"] },
     { label: "Lime", colors: ["#65a30d", "#84cc16", "#a3e635", "#bef264", "#d9f99d"] },
-    { label: "Green", colors: ["#16a34a", "#22c55e", "#4ade80", "#86efac", "#bbf7d0"] },
-    { label: "Emerald", colors: ["#059669", "#10b981", "#34d399", "#6ee7b7", "#a7f3d0"] },
+    { label: "Green", colors: ["#16a34a", "#087F68", "#4ade80", "#86efac", "#bbf7d0"] },
+    { label: "Emerald", colors: ["#059669", "#087F68", "#34d399", "#6ee7b7", "#a7f3d0"] },
     { label: "Teal", colors: ["#0d9488", "#14b8a6", "#2dd4bf", "#5eead4", "#ccfbf1"] },
-    { label: "Cyan", colors: ["#0891b2", "#06b6d4", "#22d3ee", "#67e8f9", "#a5f3fc"] },
+    { label: "Cyan", colors: ["#087F68", "#087F68", "#22d3ee", "#67e8f9", "#a5f3fc"] },
     { label: "Sky", colors: ["#0284c7", "#0ea5e9", "#38bdf8", "#7dd3fc", "#bae6fd"] },
-    { label: "Blue", colors: ["#2563eb", "#3b82f6", "#60a5fa", "#93c5fd", "#bfdbfe"] },
+    { label: "Blue", colors: ["#087F68", "#087F68", "#60a5fa", "#93c5fd", "#bfdbfe"] },
     { label: "Indigo", colors: ["#4f46e5", "#6366f1", "#818cf8", "#a5b4fc", "#c7d2fe"] },
-    { label: "Violet", colors: ["#7c3aed", "#8b5cf6", "#a78bfa", "#c4b5fd", "#ddd6fe"] },
+    { label: "Violet", colors: ["#087F68", "#087F68", "#a78bfa", "#c4b5fd", "#ddd6fe"] },
     { label: "Purple", colors: ["#9333ea", "#a855f7", "#c084fc", "#d8b4fe", "#e9d5ff"] },
     { label: "Pink", colors: ["#db2777", "#ec4899", "#f472b6", "#f9a8d4", "#fbcfe8"] },
     { label: "Rose", colors: ["#be185d", "#f43f5e", "#fb7185", "#fda4af", "#ffe4e6"] },
-    { label: "Slate", colors: ["#1e293b", "#334155", "#475569", "#64748b", "#94a3b8"] },
-    { label: "Gray", colors: ["#374151", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db"] },
+    { label: "Slate", colors: ["#142D3B", "#142D3B", "#475569", "#4A5A62", "#4A5A62"] },
+    { label: "Gray", colors: ["#142D3B", "#4b5563", "#4A5A62", "#4A5A62", "#d1d5db"] },
     { label: "Zinc", colors: ["#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa"] },
     { label: "Neutral", colors: ["#292524", "#44403c", "#57534e", "#78716c", "#a8a29e"] },
     { label: "Brown", colors: ["#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b"] },
@@ -270,7 +270,7 @@ export function ColorPicker({ value, onChange, label, showLabel = true, size = "
 
             {/* Quick swatches */}
             <div className="grid grid-cols-10 gap-1">
-              {["#000000", "#ffffff", "#dc2626", "#f97316", "#f59e0b", "#84cc16", "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6"].map((c) => (
+              {["#000000", "#ffffff", "#dc2626", "#f97316", "#f59e0b", "#84cc16", "#087F68", "#087F68", "#087F68", "#087F68"].map((c) => (
                 <button
                   key={c}
                   className={`rounded border ${c === "#ffffff" ? "border-slate-300" : "border-transparent"} ${swatchSize} cursor-pointer hover:scale-110 transition-transform`}

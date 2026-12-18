@@ -280,13 +280,13 @@ export function ProductionProgress({
               className={
                 uploadError === "conflict"
                   ? "rounded-md border border-amber-200 bg-amber-50 p-3 space-y-2"
-                  : "rounded-md border border-rose-200 bg-rose-50 p-3 space-y-2"
+                  : "rounded-md border border-red-200 bg-red-50 p-3 space-y-2"
               }
             >
               <p
                 className={
                   uploadError === "conflict"
-                    ? "flex items-center gap-2 text-sm font-medium text-amber-800"
+                    ? "flex items-center gap-2 text-sm font-medium text-amber-700"
                     : "flex items-center gap-2 text-sm font-medium text-rose-800"
                 }
               >
@@ -301,7 +301,7 @@ export function ProductionProgress({
               </p>
               <p
                 className={
-                  uploadError === "conflict" ? "text-xs text-amber-700" : "text-xs text-rose-700"
+                  uploadError === "conflict" ? "text-xs text-amber-700" : "text-xs text-red-600"
                 }
               >
                 {uploadError === "conflict"

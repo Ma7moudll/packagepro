@@ -128,7 +128,7 @@ export function SampleUploader({ onUpload, onReload, disabled, closed }: SampleU
 
   return (
     <div className="space-y-3">
-      {closed && <p role="status" className="text-sm text-amber-800">{language === "ar" ? "الإرسال غير متاح في الحالة الحالية. صورك المحددة محفوظة هنا حتى تغادر الصفحة." : "Submission is unavailable in the current state. Your selected photos stay here until you leave this page."}</p>}
+      {closed && <p role="status" className="text-sm text-amber-700">{language === "ar" ? "الإرسال غير متاح في الحالة الحالية. صورك المحددة محفوظة هنا حتى تغادر الصفحة." : "Submission is unavailable in the current state. Your selected photos stay here until you leave this page."}</p>}
       {!closed && <>
       <div
         role="button"
@@ -191,7 +191,7 @@ export function SampleUploader({ onUpload, onReload, disabled, closed }: SampleU
                 type="button"
                 aria-label="Remove photo"
                 onClick={() => removePhoto(i)}
-                className="absolute -top-1.5 -end-1.5 rounded-full bg-rose-600 text-white p-0.5 opacity-90 hover:opacity-100"
+                className="absolute -top-1.5 -end-1.5 rounded-full bg-red-600 text-white p-0.5 opacity-90 hover:opacity-100"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -205,7 +205,7 @@ export function SampleUploader({ onUpload, onReload, disabled, closed }: SampleU
           role="alert"
           className="rounded-md border border-amber-200 bg-amber-50 p-3 space-y-2"
         >
-          <p className="flex items-center gap-2 text-sm font-medium text-amber-800">
+          <p className="flex items-center gap-2 text-sm font-medium text-amber-700">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             {language === "ar"
               ? "تغيّرت حالة العينة أثناء عملك"
@@ -236,7 +236,7 @@ export function SampleUploader({ onUpload, onReload, disabled, closed }: SampleU
         </div>
       )}
 
-      {error && <p className="text-xs text-rose-600">{error}</p>}
+      {error && <p className="text-xs text-red-600">{error}</p>}
 
       <Button
         className="w-full"

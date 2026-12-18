@@ -1,6 +1,6 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { Inter } from "next/font/google"
+import { Alexandria, IBM_Plex_Sans_Arabic, Inter, Manrope, JetBrains_Mono } from "next/font/google"
 import "./globals.css"
 import { Navbar } from "@/components/layout/navbar"
 import { Footer } from "@/components/layout/footer"
@@ -13,14 +13,18 @@ import { LiveChat } from "@/components/features/live-chat"
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider"
 import { Toaster } from "@/components/ui/toaster"
 
-const inter = Inter({ subsets: ["latin"] })
+const inter = Inter({ subsets: ["latin"], weight: ["400","500","600","700"], variable: "--font-inter" })
+const alexandria = Alexandria({ subsets: ["latin","arabic"], weight: ["600","700"], variable: "--font-alexandria" })
+const manrope = Manrope({ subsets: ["latin"], weight: ["700","800"], variable: "--font-manrope" })
+const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" })
+const plexArabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400","500","600","700"], variable: "--font-plex-arabic" })
 
 export const metadata: Metadata = {
-  title: "PackagePro - حلول التغليف المخصصة | Custom Packaging Solutions",
+  title: "PackagePro — Packaging, managed. | تغليفك علينا",
   description:
     "حلول تغليف متميزة للشركات والمناسبات. تصاميم مخصصة، مواد صديقة للبيئة، وخدمة موثوقة | Premium packaging solutions for businesses and events",
   keywords: "تغليف, تغليف مخصص, كرتون مضلع, أكواب ورقية, علب هدايا, تغليف الشركات, تغليف المناسبات",
-  generator: 'v0.app'
+  icons: { icon: '/brand/assets/07-favicons/favicon-32.png', apple: '/brand/assets/07-favicons/favicon-180.png' }, openGraph: { images: ['/brand/assets/05-social-og/og-image-1200x630.png'] }
 }
 
 export default function RootLayout({
@@ -45,7 +49,7 @@ export default function RootLayout({
           `
         }} />
       </head>
-      <body className={inter.className}>
+      <body className={`${inter.variable} ${alexandria.variable} ${plexArabic.variable} ${manrope.variable} ${jetbrains.variable} bg-[#F7F5EF] text-[#29343A] antialiased`}>
         <SecurityProvider>
           <LanguageProvider>
             <AuthProvider>

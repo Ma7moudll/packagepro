@@ -83,10 +83,10 @@ export default function ManufacturerDashboard() {
             <CardTitle className="text-sm font-medium text-gray-500">
               {language === "ar" ? "بانتظار القبول" : "Pending Handshakes"}
             </CardTitle>
-            <AlertCircle className="h-4 w-4 text-amber-500" />
+            <AlertCircle className="h-4 w-4 text-amber-700" />
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-amber-600">{data?.pendingHandshakes?.length || 0}</p>
+            <p className="text-3xl font-bold text-amber-700">{data?.pendingHandshakes?.length || 0}</p>
           </CardContent>
         </Card>
         <Card>
@@ -94,10 +94,10 @@ export default function ManufacturerDashboard() {
             <CardTitle className="text-sm font-medium text-gray-500">
               {language === "ar" ? "إجمالي المدفوعات" : "Total Paid"}
             </CardTitle>
-            <DollarSign className="h-4 w-4 text-green-500" />
+            <DollarSign className="h-4 w-4 text-[#087F68]" />
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-green-600">
+            <p className="text-3xl font-bold text-[#087F68]">
               {stats?.totalPaid?.toLocaleString() || "0"} {language === "ar" ? "جنيه" : "EGP"}
             </p>
           </CardContent>

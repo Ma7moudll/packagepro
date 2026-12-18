@@ -181,7 +181,7 @@ export function CodeGenerators() {
             </div>
           </div>
 
-          {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
+          {error&&<p role="alert" className="text-xs text-red-600">{error}</p>}
           <Button
             onClick={handleGenerateQR}
             disabled={!qrText.trim() || generating}
@@ -271,7 +271,7 @@ export function CodeGenerators() {
             </div>
           </div>
 
-          {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
+          {error&&<p role="alert" className="text-xs text-red-600">{error}</p>}
           <Button
             onClick={handleGenerateBarcode}
             disabled={!barcodeText.trim() || generating}

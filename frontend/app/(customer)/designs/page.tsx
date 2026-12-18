@@ -54,12 +54,12 @@ export default function DesignsPage() {
   const statusColor = (status?: string) => {
     switch (status) {
       case "approved":
-        return "bg-emerald-500"
+        return "bg-[#087F68]"
       case "rejected":
-        return "bg-red-500"
+        return "bg-red-600"
       case "in_review":
       case "submitted":
-        return "bg-amber-500"
+        return "bg-amber-700"
       default:
         return "bg-slate-500"
     }
@@ -135,7 +135,7 @@ export default function DesignsPage() {
                       {d.order?.orderNumber && (
                         <Link
                           href={`/orders/${d.order.id}`}
-                          className="text-xs text-emerald-700 hover:text-emerald-800"
+                          className="text-xs text-[#055E4D] hover:text-[#055E4D]"
                         >
                           {t("Order", "طلب")} {d.order.orderNumber}
                         </Link>

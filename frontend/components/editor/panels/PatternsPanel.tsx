@@ -108,7 +108,7 @@ export function PatternsPanel() {
                 {category.patterns.map((pattern) => (
                   <div
                     key={pattern}
-                    className="group relative aspect-square bg-slate-50 rounded-2xl border border-slate-100 hover:border-slate-900 hover:shadow-2xl hover:shadow-slate-200 transition-all overflow-hidden"
+                    className="group relative aspect-square bg-slate-50 rounded-xl border border-slate-100 hover:border-slate-900 hover:shadow-2xl hover:shadow-slate-200 transition-all overflow-hidden"
                   >
                     <button
                       onClick={() => applyPattern(pattern)}

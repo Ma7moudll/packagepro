@@ -83,7 +83,7 @@ export function RequestQuoteAction({
   if (phase === "sent") {
     return (
       <div className="space-y-2" data-testid="request-quote-sent" role="status">
-        <p className="flex items-start gap-2 text-sm text-emerald-700">
+        <p className="flex items-start gap-2 text-sm text-[#055E4D]">
           <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
           {t(
             "Request sent. We review the configuration and send one quote — no price is shown until then.",

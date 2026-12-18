@@ -63,7 +63,7 @@ const industries: Industry[] = [
     icon: Home,
     image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&h=600&fit=crop",
     slug: "home-deco",
-    color: "bg-amber-100 text-amber-800",
+    color: "bg-amber-100 text-amber-700",
   },
   {
     id: "5",
@@ -96,7 +96,7 @@ const industries: Industry[] = [
     icon: Pill,
     image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&h=600&fit=crop",
     slug: "supplements",
-    color: "bg-green-100 text-green-800",
+    color: "bg-[#DDF1E9] text-[#055E4D]",
   },
   {
     id: "8",
@@ -118,7 +118,7 @@ export default function IndustriesPage() {
     <div className="container mx-auto px-4 py-12">
       {/* Header */}
       <div className="text-center mb-12">
-        <Badge className="mb-4 bg-emerald-100 text-emerald-800">
+        <Badge className="mb-4 bg-[#DDF1E9] text-[#055E4D]">
           {language === "ar" ? "حلول مخصصة" : "Custom Solutions"}
         </Badge>
         <h1 className="text-4xl lg:text-5xl font-bold text-slate-900 mb-4">
@@ -158,7 +158,7 @@ export default function IndustriesPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Button variant="ghost" className="w-full group-hover:text-emerald-600">
+                  <Button variant="ghost" className="w-full group-hover:text-[#087F68]">
                     {language === "ar" ? "استكشف الحلول" : "Explore Solutions"}
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
@@ -170,7 +170,7 @@ export default function IndustriesPage() {
       </div>
 
       {/* CTA Section */}
-      <Card className="bg-gradient-to-r from-emerald-50 to-blue-50 border-emerald-200">
+      <Card className="bg-gradient-to-r from-[#DDF1E9] to-blue-50 border-[#D8C5A5]">
         <CardContent className="pt-6">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-slate-900 mb-4">
@@ -182,7 +182,7 @@ export default function IndustriesPage() {
                 : "Contact us and we'll help you find the perfect packaging solution for your business"}
             </p>
             <div className="flex justify-center gap-4">
-              <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
+              <Button asChild className="bg-[#087F68] hover:bg-[#055E4D]">
                 <Link href="/contact">
                   {language === "ar" ? "اتصل بنا" : "Contact Us"}
                 </Link>

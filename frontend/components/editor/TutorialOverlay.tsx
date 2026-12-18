@@ -102,7 +102,7 @@ export function TutorialOverlay({ isOpen, onClose }: TutorialOverlayProps) {
 
           {currentStep.action && (
             <div className="bg-green-50 p-3 rounded-lg">
-              <p className="text-sm text-green-800">
+              <p className="text-sm text-green-700">
                 💡 {language === 'ar' ? 'جرب:' : 'Try:'} {currentStep.action.replace('-', ' ')}
               </p>
             </div>

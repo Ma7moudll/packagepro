@@ -40,8 +40,8 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
   if (isCancelled) {
     return (
       <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-3">
-        <AlertCircle className="h-5 w-5 text-red-500" />
-        <p className="text-sm text-red-700 font-medium">
+        <AlertCircle className="h-5 w-5 text-red-600" />
+        <p className="text-sm text-red-600 font-medium">
           {language === "ar" ? "تم إلغاء الطلب" : "Order cancelled"}
         </p>
       </div>
@@ -63,13 +63,13 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
               <div
                 className={cn(
                   "w-8 h-8 rounded-full flex items-center justify-center shrink-0",
-                  isCompleted && "bg-emerald-100",
-                  isCurrent && "bg-emerald-600",
+                  isCompleted && "bg-[#DDF1E9]",
+                  isCurrent && "bg-[#087F68]",
                   isFuture && "bg-gray-100"
                 )}
               >
                 {isCompleted ? (
-                  <Check className={cn("h-4 w-4", isCompleted && "text-emerald-600")} />
+                  <Check className={cn("h-4 w-4", isCompleted && "text-[#087F68]")} />
                 ) : (
                   <step.icon
                     className={cn(
@@ -84,7 +84,7 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
                 <div
                   className={cn(
                     "w-0.5 h-8",
-                    isCompleted ? "bg-emerald-300" : "bg-gray-200"
+                    isCompleted ? "bg-[#087F68]" : "bg-gray-200"
                   )}
                 />
               )}
@@ -95,15 +95,15 @@ export function OrderTimeline({ status }: { status: OrderStatus }) {
               <p
                 className={cn(
                   "text-sm font-medium",
-                  isCompleted && "text-emerald-700",
-                  isCurrent && "text-emerald-700",
+                  isCompleted && "text-[#055E4D]",
+                  isCurrent && "text-[#055E4D]",
                   isFuture && "text-gray-400"
                 )}
               >
                 {language === "ar" ? step.labelAr : step.labelEn}
               </p>
               {isCurrent && (
-                <p className="text-xs text-emerald-600 mt-0.5">
+                <p className="text-xs text-[#087F68] mt-0.5">
                   {language === "ar" ? "المرحلة الحالية" : "Current stage"}
                 </p>
               )}

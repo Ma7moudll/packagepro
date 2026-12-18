@@ -40,7 +40,7 @@ export function ZoneOverlays({
       {/* Bleed Zone - outer red dashed border */}
       {showBleed && (
         <div
-          className="absolute border-2 border-dashed border-red-500/50"
+          className="absolute border-2 border-dashed border-red-600/50"
           style={{
             top: -bleedPixels,
             left: -bleedPixels,
@@ -52,7 +52,7 @@ export function ZoneOverlays({
         >
           {/* Bleed area fill */}
           <div
-            className="absolute inset-0 bg-red-500/5"
+            className="absolute inset-0 bg-red-600/5"
             style={{
               clipPath: `polygon(
                 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
@@ -65,7 +65,7 @@ export function ZoneOverlays({
             }}
           />
           {/* Label */}
-          <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-bold text-red-500 bg-white px-1 rounded">
+          <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-bold text-red-600 bg-white px-1 rounded">
             BLEED {bleedSize}mm
           </span>
         </div>
@@ -74,7 +74,7 @@ export function ZoneOverlays({
       {/* Safe Zone - inner green dashed border */}
       {showSafeZone && (
         <div
-          className="absolute border-2 border-dashed border-emerald-500/50"
+          className="absolute border-2 border-dashed border-[#087F68]/50"
           style={{
             top: safeZonePixels,
             left: safeZonePixels,
@@ -83,7 +83,7 @@ export function ZoneOverlays({
           }}
         >
           {/* Label */}
-          <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold text-emerald-500 bg-white px-1 rounded">
+          <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold text-[#087F68] bg-white px-1 rounded">
             SAFE ZONE
           </span>
         </div>

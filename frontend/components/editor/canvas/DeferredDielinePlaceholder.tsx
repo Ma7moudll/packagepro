@@ -15,7 +15,7 @@ interface DeferredDielinePlaceholderProps {
 export function DeferredDielinePlaceholder({ reason }: DeferredDielinePlaceholderProps) {
   return (
     <div className="flex flex-col items-center justify-center h-full bg-slate-50 px-6 py-12">
-      <div className="flex items-center justify-center w-14 h-14 rounded-full bg-amber-100 text-amber-600 mb-5">
+      <div className="flex items-center justify-center w-14 h-14 rounded-full bg-amber-100 text-amber-700 mb-5">
         <AlertTriangle className="h-7 w-7" />
       </div>
 

@@ -308,7 +308,7 @@ export default function ManufacturerOrderDetailPage() {
                     </div>
                     {item.totalPrice != null && (
                       <div className="text-right">
-                        <p className="text-xl font-bold text-emerald-600">
+                        <p className="text-xl font-bold text-[#087F68]">
                           {num(item.totalPrice).toLocaleString()} {language === "ar" ? "جنيه" : "EGP"}
                         </p>
                       </div>
@@ -393,7 +393,7 @@ export default function ManufacturerOrderDetailPage() {
           {productionSeen && (
             <>
               {po?.production?.samples?.[0]?.status === "rejected" && po?.production?.samples?.[0]?.revisionNotes && (
-                <Alert className="border-rose-200 bg-rose-50 text-rose-800">
+                <Alert className="border-red-200 bg-red-50 text-rose-800">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
                     <span className="font-semibold">
@@ -431,7 +431,7 @@ export default function ManufacturerOrderDetailPage() {
               <CardContent>
                 <div className="flex justify-between font-semibold text-lg">
                   <span>{order.purchaseOrders[0].poNumber}</span>
-                  <span className="text-emerald-600">
+                  <span className="text-[#087F68]">
                     {num(order.purchaseOrders[0].vendorCost).toLocaleString()} {language === "ar" ? "جنيه" : "EGP"}
                   </span>
                 </div>
@@ -459,7 +459,7 @@ export default function ManufacturerOrderDetailPage() {
               <Separator />
               <div className="flex justify-between font-semibold text-lg">
                 <span>{language === "ar" ? "الإجمالي" : "Total"}:</span>
-                <span className="text-emerald-600">
+                <span className="text-[#087F68]">
                   {num(order.total).toLocaleString()} {language === "ar" ? "جنيه" : "EGP"}
                 </span>
               </div>

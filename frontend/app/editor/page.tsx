@@ -261,7 +261,7 @@ export default function EditorPage() {
           boxType={actualType as any}
           material={displayMaterial}
           initialDesign={{
-            colors: { primary: "#d2b48c", secondary: "#1f2937" },
+            colors: { primary: "#D8C5A5", secondary: "#142D3B" },
             dimensions: dimensions,
             quantity: Number(quantityParam || qtyParam) || 30,
           }}

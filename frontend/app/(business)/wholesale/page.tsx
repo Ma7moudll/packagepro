@@ -61,7 +61,7 @@ export default function WholesalePage() {
       </div>
 
       {/* CTA */}
-      <Card className="mt-12 bg-gradient-to-r from-blue-50 to-emerald-50 border-blue-200">
+      <Card className="mt-12 bg-gradient-to-r from-blue-50 to-[#DDF1E9] border-blue-200">
         <CardContent className="pt-6">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-slate-900 mb-4">

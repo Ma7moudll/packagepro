@@ -88,7 +88,7 @@ function ExportDialogInner() {
           <div className="rounded-lg border p-3 space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <BadgeCheck className="h-4 w-4 text-emerald-600" />
+                <BadgeCheck className="h-4 w-4 text-[#087F68]" />
                 <span className="font-medium">
                   {t("Certified Dieline", "مخطط القص المُعتمد")}
                 </span>
@@ -228,12 +228,12 @@ function ExportDialogInner() {
             />
           </div>
 
-          {exportError && <p role="alert" className="text-xs text-red-700">{exportError}</p>}
+          {exportError && <p role="alert" className="text-xs text-red-600">{exportError}</p>}
           <Button
             data-preview-export
             onClick={handleExport}
             disabled={exporting || texturesPending}
-            className="w-full bg-emerald-600 hover:bg-emerald-700"
+            className="w-full bg-[#087F68] hover:bg-[#055E4D]"
           >
             {texturesPending ? (
               <>

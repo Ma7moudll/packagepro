@@ -159,7 +159,7 @@ export default function VendorSamplesPage() {
         </Button>
       </div>
 
-      {loadError && <p role="alert" className="text-sm text-rose-600 mb-4">{language === "ar" ? "تعذر تحديث العينات. الحالة المعروضة قديمة. أعد المحاولة." : "Samples could not refresh. The displayed state may be stale. Try again."}</p>}
+      {loadError && <p role="alert" className="text-sm text-red-600 mb-4">{language === "ar" ? "تعذر تحديث العينات. الحالة المعروضة قديمة. أعد المحاولة." : "Samples could not refresh. The displayed state may be stale. Try again."}</p>}
       {loading && pos.length === 0 ? (
         <div className="flex items-center justify-center py-24">
           <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
@@ -217,7 +217,7 @@ export default function VendorSamplesPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {sample?.revisionNotes && (
-                    <div className="rounded-md bg-rose-50 border border-rose-100 p-3 text-sm text-rose-700">
+                    <div className="rounded-md bg-red-50 border border-rose-100 p-3 text-sm text-red-600">
                       <p className="font-medium mb-1">
                         {language === "ar" ? "ملاحظات المراجعة:" : "QA notes:"}
                       </p>

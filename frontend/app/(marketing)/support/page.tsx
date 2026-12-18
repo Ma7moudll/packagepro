@@ -43,17 +43,17 @@ export default function SupportPage() {
     {
       title: "Getting Started with PackagePro",
       duration: "5:32",
-      thumbnail: "/placeholder.svg?height=120&width=200",
+      thumbnail: "/brand/assets/02-illustrations/hero-packaging-ivory.png",
     },
     {
       title: "How to Upload Custom Designs",
       duration: "3:45",
-      thumbnail: "/placeholder.svg?height=120&width=200",
+      thumbnail: "/brand/assets/02-illustrations/hero-packaging-ivory.png",
     },
     {
       title: "Managing Your Orders",
       duration: "4:18",
-      thumbnail: "/placeholder.svg?height=120&width=200",
+      thumbnail: "/brand/assets/02-illustrations/hero-packaging-ivory.png",
     },
   ]
 
@@ -81,7 +81,7 @@ export default function SupportPage() {
 
         <Card className="text-center hover:shadow-lg transition-shadow cursor-pointer">
           <CardContent className="p-6">
-            <Phone className="h-12 w-12 text-green-600 mx-auto mb-4" />
+            <Phone className="h-12 w-12 text-[#087F68] mx-auto mb-4" />
             <h3 className="font-semibold text-lg mb-2">Call Support</h3>
             <p className="text-slate-600 mb-4">Speak directly with our experts</p>
             <Button variant="outline" className="w-full" disabled>
@@ -249,7 +249,7 @@ export default function SupportPage() {
                 <Card key={index} className="hover:shadow-lg transition-shadow cursor-pointer">
                   <div className="relative">
                     <Image
-                      src={video.thumbnail || "/placeholder.svg"}
+                      src={video.thumbnail || "/brand/assets/02-illustrations/hero-packaging-ivory.png"}
                       alt={video.title}
                       fill
                       className="object-cover rounded-t-lg"
@@ -295,7 +295,7 @@ export default function SupportPage() {
 
               <Card>
                 <CardContent className="p-6 text-center">
-                  <FileText className="h-12 w-12 text-green-600 mx-auto mb-4" />
+                  <FileText className="h-12 w-12 text-[#087F68] mx-auto mb-4" />
                   <h3 className="font-semibold mb-2">Size Guide</h3>
                   <p className="text-sm text-slate-600 mb-4">
                     Complete guide to packaging dimensions and specifications

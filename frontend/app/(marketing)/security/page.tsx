@@ -93,7 +93,7 @@ export default function SecurityPage() {
       <Card className="mb-8">
         <CardHeader>
           <CardTitle className={`flex items-center ${isRTL ? "flex-row-reverse" : ""}`}>
-            <Shield className={`h-5 w-5 ${isRTL ? "ml-2" : "mr-2"} ${isSecure ? "text-green-600" : "text-red-600"}`} />
+            <Shield className={`h-5 w-5 ${isRTL ? "ml-2" : "mr-2"} ${isSecure ? "text-[#087F68]" : "text-red-600"}`} />
             {isRTL ? "نظرة عامة على الأمان" : "Security Overview"}
           </CardTitle>
         </CardHeader>
@@ -103,7 +103,7 @@ export default function SecurityPage() {
             <div className="flex items-center space-x-2">
               <div className={`w-32 h-2 bg-gray-200 rounded-full ${isRTL ? "ml-2" : "mr-2"}`}>
                 <div
-                  className={`h-2 rounded-full ${isSecure ? "bg-green-500" : "bg-red-500"}`}
+                  className={`h-2 rounded-full ${isSecure ? "bg-[#087F68]" : "bg-red-600"}`}
                   style={{ width: `${securityScore}%` }}
                 />
               </div>
@@ -114,7 +114,7 @@ export default function SecurityPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className={`flex items-center space-x-2 ${isRTL ? "space-x-reverse" : ""}`}>
               {is2FAEnabled ? (
-                <CheckCircle className="h-5 w-5 text-green-600" />
+                <CheckCircle className="h-5 w-5 text-[#087F68]" />
               ) : (
                 <AlertTriangle className="h-5 w-5 text-red-600" />
               )}
@@ -122,12 +122,12 @@ export default function SecurityPage() {
             </div>
 
             <div className={`flex items-center space-x-2 ${isRTL ? "space-x-reverse" : ""}`}>
-              <CheckCircle className="h-5 w-5 text-green-600" />
+              <CheckCircle className="h-5 w-5 text-[#087F68]" />
               <span className="text-sm">{isRTL ? "كلمة مرور قوية" : "Strong Password"}</span>
             </div>
 
             <div className={`flex items-center space-x-2 ${isRTL ? "space-x-reverse" : ""}`}>
-              <CheckCircle className="h-5 w-5 text-green-600" />
+              <CheckCircle className="h-5 w-5 text-[#087F68]" />
               <span className="text-sm">{isRTL ? "جلسة آمنة" : "Secure Session"}</span>
             </div>
           </div>
@@ -259,10 +259,10 @@ export default function SecurityPage() {
               {is2FAEnabled && (
                 <div className="bg-green-50 p-4 rounded-lg">
                   <div className={`flex items-center space-x-2 mb-2 ${isRTL ? "space-x-reverse" : ""}`}>
-                    <CheckCircle className="h-5 w-5 text-green-600" />
-                    <h4 className="font-medium text-green-800">{isRTL ? "محمي" : "Protected"}</h4>
+                    <CheckCircle className="h-5 w-5 text-[#087F68]" />
+                    <h4 className="font-medium text-green-700">{isRTL ? "محمي" : "Protected"}</h4>
                   </div>
-                  <p className="text-sm text-green-700">
+                  <p className="text-sm text-[#055E4D]">
                     {isRTL
                       ? "حسابك محمي بالمصادقة الثنائية. ممتاز!"
                       : "Your account is protected with two-factor authentication. Great!"}
@@ -293,7 +293,7 @@ export default function SecurityPage() {
                     <p className="text-sm text-slate-600">Chrome on Windows • {isRTL ? "الآن" : "Now"}</p>
                     <p className="text-xs text-slate-500">IP: 192.168.1.1</p>
                   </div>
-                  <Badge className="bg-green-100 text-green-800">{isRTL ? "نشط" : "Active"}</Badge>
+                  <Badge className="bg-[#DDF1E9] text-[#055E4D]">{isRTL ? "نشط" : "Active"}</Badge>
                 </div>
               </div>
 
@@ -367,8 +367,8 @@ export default function SecurityPage() {
               <Separator />
 
               <div className="bg-red-50 p-4 rounded-lg">
-                <h4 className="font-medium text-red-800 mb-2">{isRTL ? "منطقة الخطر" : "Danger Zone"}</h4>
-                <p className="text-sm text-red-700 mb-4">
+                <h4 className="font-medium text-red-600 mb-2">{isRTL ? "منطقة الخطر" : "Danger Zone"}</h4>
+                <p className="text-sm text-red-600 mb-4">
                   {isRTL
                     ? "حذف حسابك نهائياً. هذا الإجراء لا يمكن التراجع عنه."
                     : "Permanently delete your account. This action cannot be undone."}

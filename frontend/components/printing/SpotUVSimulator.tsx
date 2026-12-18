@@ -39,7 +39,7 @@ export function SpotUVSimulator({
 
     const draw = () => {
       ctx.clearRect(0, 0, width, height)
-      ctx.strokeStyle = "#e5e7eb"
+      ctx.strokeStyle = "#F7F5EF"
       ctx.lineWidth = 1
       ctx.setLineDash([5, 5])
       ctx.strokeRect(0, 0, width, height)
@@ -89,7 +89,7 @@ export function SpotUVSimulator({
 
       // Highlight selected effect
       if (selectedEffect) {
-        ctx.strokeStyle = "#3b82f6"
+        ctx.strokeStyle = "#087F68"
         ctx.lineWidth = 2
         ctx.setLineDash([])
         const coords = selectedEffect.area.coordinates

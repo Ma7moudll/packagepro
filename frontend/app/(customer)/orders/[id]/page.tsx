@@ -158,21 +158,21 @@ export default function OrderDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           {/* State CTA */}
           {order.status === "awaiting_approval" && (
-            <Card className="border-emerald-200 bg-emerald-50">
+            <Card className="border-[#D8C5A5] bg-[#DDF1E9]">
               <CardContent className="pt-6 flex items-center justify-between gap-4 flex-wrap">
                 <div className="flex items-center gap-3">
-                  <FileCheck2 className="h-8 w-8 text-emerald-600" />
+                  <FileCheck2 className="h-8 w-8 text-[#087F68]" />
                   <div>
-                    <p className="font-semibold text-emerald-800">
+                    <p className="font-semibold text-[#055E4D]">
                       {t("Your design proof is ready", "نموذج التصميم الخاص بك جاهز")}
                     </p>
-                    <p className="text-sm text-emerald-700">
+                    <p className="text-sm text-[#055E4D]">
                       {t("Approve it to move your order into production.", "اعتمده لنقل طلبك إلى الإنتاج.")}
                     </p>
                   </div>
                 </div>
                 <Link href={`/orders/${order.id}/approve`}>
-                  <Button className="bg-emerald-600 hover:bg-emerald-700">
+                  <Button className="bg-[#087F68] hover:bg-[#055E4D]">
                     {t("Review & Approve", "مراجعة واعتماد")}
                   </Button>
                 </Link>

@@ -120,7 +120,7 @@ export default function PriceAlertsPage() {
                 <p className="text-sm text-slate-600 mb-1">
                   {language === "ar" ? "التنبيهات المفعلة" : "Triggered Alerts"}
                 </p>
-                <p className="text-3xl font-bold text-green-600">{triggeredAlerts.length}</p>
+                <p className="text-3xl font-bold text-[#087F68]">{triggeredAlerts.length}</p>
               </div>
             </CardContent>
           </Card>
@@ -129,7 +129,7 @@ export default function PriceAlertsPage() {
             <CardContent className="pt-6">
               <div>
                 <p className="text-sm text-slate-600 mb-1">{language === "ar" ? "إجمالي التوفير" : "Total Savings"}</p>
-                <p className="text-3xl font-bold text-green-600">${totalSavings.toFixed(2)}</p>
+                <p className="text-3xl font-bold text-[#087F68]">${totalSavings.toFixed(2)}</p>
               </div>
             </CardContent>
           </Card>
@@ -232,7 +232,7 @@ export default function PriceAlertsPage() {
                           <p className="text-sm text-slate-600 mb-1">
                             {language === "ar" ? "المدخرات المتوقعة" : "Expected Savings"}
                           </p>
-                          <p className="text-lg font-bold text-green-600">${alert.savedAmount.toFixed(2)}</p>
+                          <p className="text-lg font-bold text-[#087F68]">${alert.savedAmount.toFixed(2)}</p>
                         </div>
 
                         <div className="flex gap-2">
@@ -248,7 +248,7 @@ export default function PriceAlertsPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDeleteAlert(alert.id)}
-                            className="text-red-600 hover:text-red-700"
+                            className="text-red-600 hover:text-red-600"
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -280,7 +280,7 @@ export default function PriceAlertsPage() {
                       <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
                         <div>
                           <h3 className="font-semibold text-slate-900">{alert.productName}</h3>
-                          <p className="text-sm text-green-600 mt-1 flex items-center">
+                          <p className="text-sm text-[#087F68] mt-1 flex items-center">
                             <Check className="w-4 h-4 mr-1" />
                             {language === "ar" ? "تم تفعيل التنبيه" : "Price alert triggered"}
                           </p>
@@ -297,23 +297,23 @@ export default function PriceAlertsPage() {
                           <p className="text-sm text-slate-600 mb-1">
                             {language === "ar" ? "السعر المستهدف" : "Target Price"}
                           </p>
-                          <p className="text-lg font-bold text-green-600">${alert.targetPrice.toFixed(2)}</p>
+                          <p className="text-lg font-bold text-[#087F68]">${alert.targetPrice.toFixed(2)}</p>
                         </div>
 
                         <div>
                           <p className="text-sm text-slate-600 mb-1">{language === "ar" ? "المدخرات" : "Savings"}</p>
-                          <p className="text-lg font-bold text-green-600">${alert.savedAmount.toFixed(2)}</p>
+                          <p className="text-lg font-bold text-[#087F68]">${alert.savedAmount.toFixed(2)}</p>
                         </div>
 
                         <div className="flex gap-2">
-                          <Button variant="default" size="sm" className="flex-1 bg-green-600 hover:bg-green-700">
+                          <Button variant="default" size="sm" className="flex-1 bg-[#087F68] hover:bg-[#055E4D]">
                             {language === "ar" ? "اشتري الآن" : "Buy Now"}
                           </Button>
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDeleteAlert(alert.id)}
-                            className="text-red-600 hover:text-red-700"
+                            className="text-red-600 hover:text-red-600"
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>

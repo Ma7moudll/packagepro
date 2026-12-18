@@ -86,7 +86,7 @@ export function LogoUploadPanel() {
   return (
     <div className="space-y-3">
       <div
-        className="rounded-lg border-2 border-dashed p-5 text-center cursor-pointer transition-all duration-200 border-slate-300 hover:border-emerald-500 hover:bg-emerald-25"
+        className="rounded-lg border-2 border-dashed p-5 text-center cursor-pointer transition-all duration-200 border-slate-300 hover:border-[#087F68] hover:bg-[#DDF1E9]"
         onClick={() => fileInputRef.current?.click()}
       >
         {processing ? (
@@ -98,10 +98,10 @@ export function LogoUploadPanel() {
           </>
         ) : success ? (
           <>
-            <div className="h-10 w-10 mx-auto mb-2 rounded-full bg-emerald-100 flex items-center justify-center">
-              <Check className="h-5 w-5 text-emerald-600" />
+            <div className="h-10 w-10 mx-auto mb-2 rounded-full bg-[#DDF1E9] flex items-center justify-center">
+              <Check className="h-5 w-5 text-[#087F68]" />
             </div>
-            <p className="text-sm font-medium text-emerald-600">
+            <p className="text-sm font-medium text-[#087F68]">
               {language === "ar" ? "تمت الإضافة بنجاح!" : "Logo added!"}
             </p>
           </>
@@ -116,7 +116,7 @@ export function LogoUploadPanel() {
             <p className="text-[10px] text-slate-400 mt-0.5">
               {language === "ar" ? "JPG, PNG, SVG, WEBP" : "JPG, PNG, SVG, WEBP"}
             </p>
-            <div className="mt-2 flex items-center justify-center gap-1 text-[10px] text-emerald-600">
+            <div className="mt-2 flex items-center justify-center gap-1 text-[10px] text-[#087F68]">
               <Zap className="h-3 w-3" />
               <span>
                 {language === "ar"
@@ -137,7 +137,7 @@ export function LogoUploadPanel() {
 
       {error && (
         <div className="p-2 rounded bg-red-50 border border-red-200">
-          <p className="text-[11px] text-red-700">{error}</p>
+          <p className="text-[11px] text-red-600">{error}</p>
         </div>
       )}
 

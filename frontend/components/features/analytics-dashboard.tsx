@@ -21,7 +21,7 @@ import { analyticsApi, type ConversionFunnel, type ProductPopularity } from "@/l
 import { financeApi, type FinancialReport } from "@/lib/api/finance"
 import { useLanguage } from "@/providers/language-provider"
 
-const COLORS = ["#10b981", "#3b82f6", "#8b5cf6", "#f59e0b", "#ef4444"]
+const COLORS = ["#087F68", "#055E4D", "#142D3B", "#D8C5A5", "#4A5A62"]
 
 export function AnalyticsDashboard() {
   const { language } = useLanguage()
@@ -87,7 +87,7 @@ export function AnalyticsDashboard() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#087F68]" />
       </div>
     )
   }
@@ -96,7 +96,7 @@ export function AnalyticsDashboard() {
     return (
       <Card>
         <CardContent className="p-10 flex flex-col items-center gap-3 text-center">
-          <AlertCircle className="h-8 w-8 text-red-500" />
+          <AlertCircle className="h-8 w-8 text-red-600" />
           <p className="text-red-600">
             {language === "ar"
               ? "تعذر تحميل التحليلات. تحقق من اتصال الخادم."
@@ -127,7 +127,7 @@ export function AnalyticsDashboard() {
                   </p>
                 )}
               </div>
-              <DollarSign className="h-8 w-8 text-green-600" />
+              <DollarSign className="h-8 w-8 text-[#087F68]" />
             </div>
           </CardContent>
         </Card>
@@ -142,7 +142,7 @@ export function AnalyticsDashboard() {
                 <p className="text-2xl font-bold">{funnel?.ordersCreated ?? "—"}</p>
                 {funnel && (
                   <p className="text-sm text-slate-500 flex items-center">
-                    <TrendingUp className="h-4 w-4 mr-1 text-green-600" />
+                    <TrendingUp className="h-4 w-4 mr-1 text-[#087F68]" />
                     {funnel.ordersPaid} {language === "ar" ? "مدفوعة" : "paid"}
                   </p>
                 )}
@@ -221,7 +221,7 @@ export function AnalyticsDashboard() {
                     <XAxis dataKey="name" />
                     <YAxis />
                     <Tooltip />
-                    <Bar dataKey="orders" name={language === "ar" ? "الطلبات" : "Orders"} fill="#10b981" />
+                    <Bar dataKey="orders" name={language === "ar" ? "الطلبات" : "Orders"} fill="#087F68" />
                   </BarChart>
                 </ResponsiveContainer>
               )}

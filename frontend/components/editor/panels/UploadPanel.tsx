@@ -108,7 +108,7 @@ export function UploadPanel() {
         className={`rounded-lg border-2 border-dashed p-4 text-center text-xs text-slate-500 cursor-pointer transition-all duration-200 ${
           isDragOver
             ? "border-blue-500 bg-blue-50 scale-105"
-            : "border-slate-300 hover:border-emerald-500 hover:bg-emerald-25"
+            : "border-slate-300 hover:border-[#087F68] hover:bg-[#DDF1E9]"
         }`}
         onClick={() => fileInputRef.current?.click()}
       >

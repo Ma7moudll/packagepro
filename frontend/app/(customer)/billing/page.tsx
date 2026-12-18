@@ -143,7 +143,7 @@ export default function BillingPage() {
                     <div key={order.id} className="flex items-center justify-between gap-4 p-4 sm:px-6 flex-wrap">
                       <div>
                         <p className="font-medium">
-                          <Link href={`/orders/${order.id}`} className="hover:text-emerald-700">
+                          <Link href={`/orders/${order.id}`} className="hover:text-[#055E4D]">
                             {order.orderNumber}
                           </Link>
                         </p>
@@ -156,9 +156,9 @@ export default function BillingPage() {
                           {formatMoney(amount, currencyOf(order))}
                         </span>
                         {isPayingStatus(payment) ? (
-                          <Badge className="bg-emerald-100 text-emerald-800">{paymentStatusLabel(order, language)}</Badge>
+                          <Badge className="bg-[#DDF1E9] text-[#055E4D]">{paymentStatusLabel(order, language)}</Badge>
                         ) : isFailedStatus(payment) ? (
-                          <Badge className="bg-red-100 text-red-800">
+                          <Badge className="bg-red-100 text-red-600">
                             <AlertCircle className="h-3 w-3 mr-1" />
                             {paymentStatusLabel(order, language)}
                           </Badge>

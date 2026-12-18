@@ -190,7 +190,7 @@ export default function QuoteRequestDetailPage() {
                   )}
                 </p>
                 <div className="flex gap-2">
-                  <Button onClick={() => void respond("accept")} disabled={acting !== null} className="bg-emerald-600 hover:bg-emerald-700">
+                  <Button onClick={() => void respond("accept")} disabled={acting !== null} className="bg-[#087F68] hover:bg-[#055E4D]">
                     {acting === "accept" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                     {t("Accept quote", "قبول عرض السعر")}
                   </Button>

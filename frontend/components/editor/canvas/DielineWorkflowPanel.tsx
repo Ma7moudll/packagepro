@@ -124,7 +124,7 @@ export function DielineWorkflowPanel({ resolution }: DielineWorkflowPanelProps) 
             </>
           )}
           {template.kind === "blocked" && (
-            <p role="alert" className="text-[11px] text-red-700 max-w-72">
+            <p role="alert" className="text-[11px] text-red-600 max-w-72">
               {template.message}
             </p>
           )}

@@ -47,7 +47,7 @@ export function CustomerSidebar() {
       <div className="p-4 md:p-6 border-b border-gray-200">
         <div className="flex items-center justify-between gap-2">
           <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center">
+            <div className="w-8 h-8 bg-[#087F68] rounded-lg flex items-center justify-center">
               <Package className="h-4 w-4 text-white" />
             </div>
             <span className="font-bold text-lg text-gray-900">PackagePro</span>
@@ -75,11 +75,11 @@ export function CustomerSidebar() {
               className={cn(
                 "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-emerald-50 text-emerald-700"
+                  ? "bg-[#DDF1E9] text-[#055E4D]"
                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
               )}
             >
-              <item.icon className={cn("h-4 w-4", isActive ? "text-emerald-600" : "text-gray-400")} />
+              <item.icon className={cn("h-4 w-4", isActive ? "text-[#087F68]" : "text-gray-400")} />
               <span className="min-w-0 flex-1">{language === "ar" ? item.labelAr : item.labelEn}</span>
               {isActive && <ChevronRight className={cn("h-4 w-4", isRTL && "rotate-180")} />}
             </Link>

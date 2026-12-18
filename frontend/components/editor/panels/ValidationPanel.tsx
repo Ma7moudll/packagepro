@@ -52,13 +52,13 @@ export function ValidationPanel({ className }: ValidationPanelProps) {
   const getSeverityIcon = (severity: string) => {
     switch (severity) {
       case 'error':
-        return <XCircle className="w-4 h-4 text-red-500" />;
+        return <XCircle className="w-4 h-4 text-red-600" />;
       case 'warning':
         return <AlertTriangle className="w-4 h-4 text-yellow-500" />;
       case 'info':
         return <Info className="w-4 h-4 text-blue-500" />;
       default:
-        return <CheckCircle className="w-4 h-4 text-green-500" />;
+        return <CheckCircle className="w-4 h-4 text-[#087F68]" />;
     }
   };
 
@@ -76,7 +76,7 @@ export function ValidationPanel({ className }: ValidationPanelProps) {
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 90) return 'text-green-600';
+    if (score >= 90) return 'text-[#087F68]';
     if (score >= 70) return 'text-yellow-600';
     return 'text-red-600';
   };
@@ -125,7 +125,7 @@ export function ValidationPanel({ className }: ValidationPanelProps) {
               </div>
 
               {report.printReady ? (
-                <div className="flex items-center gap-2 text-green-600 text-xs">
+                <div className="flex items-center gap-2 text-[#087F68] text-xs">
                   <CheckCircle className="w-4 h-4" />
                   {language === 'ar' ? 'جاهز للطباعة' : 'Print Ready'}
                 </div>
@@ -172,7 +172,7 @@ export function ValidationPanel({ className }: ValidationPanelProps) {
                     <div key={face.faceId} className="flex items-center gap-2 text-xs border rounded p-1.5">
                       <span className="flex-1 font-medium truncate">{face.faceName}</span>
                       {face.missingRequiredZones.length > 0 && (
-                        <span className="text-red-500 truncate max-w-[60%]">
+                        <span className="text-red-600 truncate max-w-[60%]">
                           {language === 'ar' ? 'مطلوب: ' : 'Requires: '}
                           {face.missingRequiredZones.join(', ')}
                         </span>

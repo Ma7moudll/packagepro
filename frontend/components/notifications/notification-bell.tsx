@@ -28,7 +28,7 @@ export function NotificationBell() {
         >
           <Bell className="h-5 w-5" />
           {unread > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-medium text-white">
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#087F68] px-1 text-[10px] font-medium text-white">
               {unread > 99 ? '99+' : unread}
             </span>
           )}
@@ -42,7 +42,7 @@ export function NotificationBell() {
             {unread > 0 && <span className="ml-2 text-xs font-normal text-gray-400">({unread})</span>}
           </p>
           {unread > 0 && (
-            <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-emerald-600" onClick={markAllAsRead}>
+            <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-[#087F68]" onClick={markAllAsRead}>
               <CheckCheck className="h-3.5 w-3.5" />
               {language === 'ar' ? 'قراءة الكل' : 'Mark all read'}
             </Button>

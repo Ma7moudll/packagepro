@@ -174,7 +174,7 @@ export function TemplatesPanel() {
         
         {/* Compatible badge + advanced filter toggle */}
         <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-          <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+          <Badge variant="secondary" className="bg-[#DDF1E9] text-[#055E4D] border-[#D8C5A5]">
             <Check className="h-3 w-3 mr-1" />
             {compatibleCount} {language === "ar" ? "قالب متوافق" : "compatible"}
           </Badge>
@@ -201,7 +201,7 @@ export function TemplatesPanel() {
                     onClick={() => setFilterClosureType(filterClosureType === value ? "" : value)}
                     className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${
                       filterClosureType === value
-                        ? "bg-emerald-100 text-emerald-700 border-emerald-300"
+                        ? "bg-[#DDF1E9] text-[#055E4D] border-[#087F68]"
                         : "bg-white text-slate-500 border-slate-200 hover:border-slate-300"
                     }`}
                   >
@@ -221,7 +221,7 @@ export function TemplatesPanel() {
                     onClick={() => setFilterCardboardColor(filterCardboardColor === value ? "" : value)}
                     className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${
                       filterCardboardColor === value
-                        ? "bg-emerald-100 text-emerald-700 border-emerald-300"
+                        ? "bg-[#DDF1E9] text-[#055E4D] border-[#087F68]"
                         : "bg-white text-slate-500 border-slate-200 hover:border-slate-300"
                     }`}
                   >
@@ -233,7 +233,7 @@ export function TemplatesPanel() {
             {(filterClosureType || filterCardboardColor) && (
               <button
                 onClick={() => { setFilterClosureType(""); setFilterCardboardColor("") }}
-                className="flex items-center gap-1 text-[10px] text-red-500 hover:text-red-600"
+                className="flex items-center gap-1 text-[10px] text-red-600 hover:text-red-600"
               >
                 <X className="h-3 w-3" />
                 {language === "ar" ? "إعادة تعيين الفلاتر" : "Clear filters"}
@@ -254,7 +254,7 @@ export function TemplatesPanel() {
                 size="sm"
                 className={`h-7 px-2.5 text-xs shrink-0 ${
                   selectedCategory === key 
-                    ? "bg-emerald-600 hover:bg-emerald-700" 
+                    ? "bg-[#087F68] hover:bg-[#055E4D]"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
                 onClick={() => setSelectedCategory(key)}
@@ -279,7 +279,7 @@ export function TemplatesPanel() {
                 onClick={() => handleTemplateClick(template)}
                 className={`group relative rounded-lg border overflow-hidden cursor-pointer transition-all hover:shadow-md ${
                   isCompatible 
-                    ? "border-slate-200 hover:border-emerald-400" 
+                    ? "border-slate-200 hover:border-[#087F68]"
                     : "border-slate-100 opacity-60 hover:opacity-80"
                 }`}
               >
@@ -291,7 +291,7 @@ export function TemplatesPanel() {
                   {/* Premium badge */}
                   {template.isPremium && (
                     <div className="absolute top-1.5 right-1.5">
-                      <Badge className="bg-amber-500 text-white text-[9px] px-1 py-0 h-4">
+                      <Badge className="bg-amber-700 text-white text-[9px] px-1 py-0 h-4">
                         <Crown className="h-2.5 w-2.5 mr-0.5" />
                         PRO
                       </Badge>
@@ -301,14 +301,14 @@ export function TemplatesPanel() {
                   {/* Compatible badge */}
                   {isCompatible && (
                     <div className="absolute top-1.5 left-1.5">
-                      <Badge className="bg-emerald-500 text-white text-[9px] px-1 py-0 h-4">
+                      <Badge className="bg-[#087F68] text-white text-[9px] px-1 py-0 h-4">
                         <Check className="h-2.5 w-2.5" />
                       </Badge>
                     </div>
                   )}
                   
                   {/* Hover overlay */}
-                  <div className="absolute inset-0 bg-emerald-600/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute inset-0 bg-[#087F68]/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                     <Button size="sm" variant="secondary" className="text-xs h-7">
                       {language === "ar" ? "تطبيق القالب" : "Apply Template"}
                     </Button>
@@ -384,7 +384,7 @@ export function TemplatesPanel() {
             </Button>
             <Button
               onClick={() => previewTemplate && applyTemplate(previewTemplate, true)}
-              className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+              className="flex-1 bg-[#087F68] hover:bg-[#055E4D]"
             >
               {language === "ar" ? "استبدال الكل" : "Replace All"}
             </Button>

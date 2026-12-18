@@ -174,8 +174,8 @@ export function M7DielineFallback() {
 
   return (
     <div className="flex flex-col h-full bg-slate-100">
-      {outputNotice && <p role="alert" className="text-xs text-red-700 p-2">{outputNotice}</p>}
-      {dielineSizeWarningBannerText(dieline.sizeWarning) && <p role="alert" className="text-xs text-red-700 p-2">{dielineSizeWarningBannerText(dieline.sizeWarning)}</p>}
+      {outputNotice && <p role="alert" className="text-xs text-red-600 p-2">{outputNotice}</p>}
+      {dielineSizeWarningBannerText(dieline.sizeWarning) && <p role="alert" className="text-xs text-red-600 p-2">{dielineSizeWarningBannerText(dieline.sizeWarning)}</p>}
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 py-2 bg-white border-b">
         <div className="flex items-center gap-2">

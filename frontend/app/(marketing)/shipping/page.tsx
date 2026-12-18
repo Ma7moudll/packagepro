@@ -15,7 +15,7 @@ export default function ShippingPage() {
       <Card className="max-w-2xl mx-auto">
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Truck className="mr-2 h-5 w-5 text-emerald-600" />
+            <Truck className="mr-2 h-5 w-5 text-[#087F68]" />
             Shipping details coming soon
           </CardTitle>
         </CardHeader>

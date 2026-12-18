@@ -44,7 +44,7 @@ export default function FlexiblePaymentsPage() {
   return (
     <div className="container mx-auto px-4 py-12">
       <div className="text-center mb-12">
-        <Badge className="mb-4 bg-emerald-100 text-emerald-800">
+        <Badge className="mb-4 bg-[#DDF1E9] text-[#055E4D]">
           <CreditCard className="h-4 w-4 mr-2" />
           {ar ? "طرق الدفع" : "Payment Options"}
         </Badge>
@@ -65,8 +65,8 @@ export default function FlexiblePaymentsPage() {
             <Card key={option.title} className="hover:shadow-lg transition-shadow">
               <CardHeader>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="p-3 bg-emerald-100 rounded-lg">
-                    <Icon className="h-6 w-6 text-emerald-600" />
+                  <div className="p-3 bg-[#DDF1E9] rounded-lg">
+                    <Icon className="h-6 w-6 text-[#087F68]" />
                   </div>
                   <CardTitle>{option.title}</CardTitle>
                 </div>
@@ -80,7 +80,7 @@ export default function FlexiblePaymentsPage() {
         })}
       </div>
 
-      <Card className="bg-gradient-to-r from-emerald-50 to-blue-50 border-emerald-200">
+      <Card className="bg-gradient-to-r from-[#DDF1E9] to-blue-50 border-[#D8C5A5]">
         <CardContent className="pt-6">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-slate-900 mb-4">
@@ -92,7 +92,7 @@ export default function FlexiblePaymentsPage() {
                 : "Choose an available payment method when creating a new order"}
             </p>
             <div className="flex justify-center gap-4">
-              <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
+              <Button asChild className="bg-[#087F68] hover:bg-[#055E4D]">
                 <Link href="/products">{ar ? "تصفح المنتجات" : "Browse Products"}</Link>
               </Button>
               <Button variant="outline" asChild>

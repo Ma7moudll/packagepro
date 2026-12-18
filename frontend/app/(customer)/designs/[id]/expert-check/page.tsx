@@ -35,13 +35,13 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-green-600" />
+              <CheckCircle className="h-5 w-5 text-[#087F68]" />
               {language === "ar" ? "ما يتم فحصه" : "What We Check"}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-start gap-3">
-              <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+              <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
               <div>
                 <h4 className="font-semibold mb-1">
                   {language === "ar" ? "جودة الملفات" : "File Quality"}
@@ -54,7 +54,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+              <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
               <div>
                 <h4 className="font-semibold mb-1">
                   {language === "ar" ? "التصميم والجمالية" : "Design & Aesthetics"}
@@ -67,7 +67,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+              <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
               <div>
                 <h4 className="font-semibold mb-1">
                   {language === "ar" ? "الملاءمة للطباعة" : "Print Readiness"}
@@ -91,7 +91,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center font-semibold">
+              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-[#DDF1E9] text-[#087F68] flex items-center justify-center font-semibold">
                 1
               </div>
               <div>
@@ -106,7 +106,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center font-semibold">
+              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-[#DDF1E9] text-[#087F68] flex items-center justify-center font-semibold">
                 2
               </div>
               <div>
@@ -121,7 +121,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center font-semibold">
+              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-[#DDF1E9] text-[#087F68] flex items-center justify-center font-semibold">
                 3
               </div>
               <div>
@@ -157,7 +157,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
               </h3>
               <ul className="space-y-2 text-slate-600">
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                  <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                   <span>
                     {language === "ar"
                       ? "فحص جودة الملفات (DPI، CMYK، الهوامش)"
@@ -165,7 +165,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                  <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                   <span>
                     {language === "ar"
                       ? "مراجعة التصميم والجمالية"
@@ -173,7 +173,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                  <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                   <span>
                     {language === "ar"
                       ? "اقتراحات للتحسين"
@@ -181,7 +181,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                  <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                   <span>
                     {language === "ar"
                       ? "تقرير مفصل"
@@ -191,12 +191,12 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
               </ul>
             </div>
 
-            <div className="flex items-center justify-between p-4 bg-emerald-50 rounded-lg border border-emerald-200">
+            <div className="flex items-center justify-between p-4 bg-[#DDF1E9] rounded-lg border border-[#D8C5A5]">
               <div>
-                <p className="font-semibold text-emerald-900">
+                <p className="font-semibold text-[#142D3B]">
                   {language === "ar" ? "السعر: مجاني" : "Price: Free"}
                 </p>
-                <p className="text-sm text-emerald-700">
+                <p className="text-sm text-[#055E4D]">
                   {language === "ar"
                     ? "الفحص الأول مجاني لجميع التصاميم"
                     : "First check is free for all designs"}
@@ -211,7 +211,7 @@ export default function ExpertCheckPage({ params }: { params: Promise<{ id: stri
       </Card>
 
       {/* CTA */}
-      <Card className="bg-gradient-to-r from-purple-50 to-emerald-50 border-purple-200">
+      <Card className="bg-gradient-to-r from-purple-50 to-[#DDF1E9] border-purple-200">
         <CardContent className="pt-6">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-slate-900 mb-4">

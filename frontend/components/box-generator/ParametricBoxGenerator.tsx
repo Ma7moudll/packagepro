@@ -226,9 +226,9 @@ export function ParametricBoxGeneratorComponent() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               {validation.isValid ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                <CheckCircle2 className="h-5 w-5 text-[#087F68]" />
               ) : (
-                <XCircle className="h-5 w-5 text-red-500" />
+                <XCircle className="h-5 w-5 text-red-600" />
               )}
               {language === "ar" ? "نتائج التحقق" : "Validation Results"}
             </CardTitle>
@@ -276,7 +276,7 @@ export function ParametricBoxGeneratorComponent() {
                   <div className="flex items-center gap-2">
                     <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-emerald-500"
+                        className="h-full bg-[#087F68]"
                         style={{ width: `${validation.strength * 100}%` }}
                       />
                     </div>

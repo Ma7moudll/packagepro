@@ -41,7 +41,7 @@ export default function FAQPage() {
           <Card key={categoryIndex}>
             <CardHeader>
               <CardTitle className="flex items-center">
-                <HelpCircle className="mr-2 h-5 w-5 text-emerald-600" />
+                <HelpCircle className="mr-2 h-5 w-5 text-[#087F68]" />
                 {category.title}
               </CardTitle>
               <CardDescription>Common questions about {category.title.toLowerCase()}</CardDescription>
@@ -62,16 +62,16 @@ export default function FAQPage() {
 
       {/* Contact Section */}
       <div className="mt-16">
-        <Card className="bg-emerald-50 border-emerald-200">
+        <Card className="bg-[#DDF1E9] border-[#D8C5A5]">
           <CardContent className="p-8 text-center">
-            <MessageSquare className="mx-auto h-12 w-12 text-emerald-600 mb-4" />
+            <MessageSquare className="mx-auto h-12 w-12 text-[#087F68] mb-4" />
             <h2 className="text-2xl font-bold text-slate-900 mb-4">Still Have Questions?</h2>
             <p className="text-slate-600 mb-6 max-w-2xl mx-auto">
               Can&apos;t find the answer you&apos;re looking for? Our customer support team is here to help you with any questions
               about our packaging solutions.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
+              <Button asChild className="bg-[#087F68] hover:bg-[#055E4D]">
                 <Link href="/contact">Contact Support</Link>
               </Button>
             </div>

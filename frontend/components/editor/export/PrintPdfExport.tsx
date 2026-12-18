@@ -140,7 +140,7 @@ export function PrintPdfExport() {
         </p>
       )}
       {phase.name === "unavailable" && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-red-600">
           {t(
             "The print service is unavailable — the server could not be reached. Your design is unchanged; try again later.",
             "خدمة الطباعة غير متاحة — تعذّر الوصول إلى الخادم. تصميمك لم يتغير؛ حاول لاحقًا.",
@@ -158,7 +158,7 @@ export function PrintPdfExport() {
         </div>
       )}
       {phase.name === "failed" && (
-        <div role="alert" className="space-y-1 text-xs text-red-700">
+        <div role="alert" className="space-y-1 text-xs text-red-600">
           <p className="font-medium">
             {t("Print-ready PDF failed", "فشل إنشاء PDF الجاهز للطباعة")} (HTTP {phase.status})
           </p>

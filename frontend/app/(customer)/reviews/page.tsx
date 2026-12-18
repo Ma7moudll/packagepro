@@ -163,7 +163,7 @@ export default function ReviewsPage() {
                   <p className="text-sm text-slate-600">
                     {language === "ar" ? "التقييمات الموثقة" : "Verified Reviews"}
                   </p>
-                  <p className="text-2xl font-bold text-green-600">{reviews.filter((r) => r.verified).length}</p>
+                  <p className="text-2xl font-bold text-[#087F68]">{reviews.filter((r) => r.verified).length}</p>
                 </div>
                 <div>
                   <p className="text-sm text-slate-600">{language === "ar" ? "متوسط الفائدة" : "Avg. Helpfulness"}</p>
@@ -265,7 +265,7 @@ export default function ReviewsPage() {
                         <div className="flex items-center gap-3 mb-2">
                           <h3 className="font-semibold text-slate-900">{review.title}</h3>
                           {review.verified && (
-                            <Badge className="bg-green-100 text-green-800">
+                            <Badge className="bg-[#DDF1E9] text-[#055E4D]">
                               {language === "ar" ? "موثوق" : "Verified"}
                             </Badge>
                           )}

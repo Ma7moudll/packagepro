@@ -204,7 +204,7 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
 
   return (
     <TooltipProvider>
-      <header className="h-14 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-2">
+      <header className="h-14 bg-white text-[#29343A] border-b border-[#D6D0C2] px-3 flex items-center justify-between gap-2">
         {/* Left: Logo, Sidebar Toggles & Title */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
           <Link href="/" className="hidden sm:flex items-center gap-2 shrink-0">
@@ -300,8 +300,8 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
               )}
               {saveStatus === "saved" && (
                 <>
-                  <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                  <span className="text-emerald-600">{language === "ar" ? "تم الحفظ" : "Saved"}</span>
+                  <CheckCircle2 className="h-3 w-3 text-[#087F68]" />
+                  <span className="text-[#087F68]">{language === "ar" ? "تم الحفظ" : "Saved"}</span>
                 </>
               )}
               {saveStatus === "error" && (
@@ -502,7 +502,7 @@ export function EditorHeader({ onPropertiesToggle, extra, cartOpen, onCartOpenCh
                 asChild
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 rounded-lg hover:bg-red-50 hover:text-red-500"
+                className="h-8 w-8 rounded-lg hover:bg-red-50 hover:text-red-600"
                 aria-label={language === "ar" ? "إغلاق المحرر" : "Close Editor"}
               >
                 <Link href="/">

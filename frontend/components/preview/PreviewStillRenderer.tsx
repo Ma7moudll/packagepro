@@ -17,7 +17,7 @@
  *
  * The scene rig mirrors DesignCanvas3D's non-environment path
  * (the path the editor itself uses for a mailer with no board
- * specification): flat #f8f8f8 background, AgX tone mapping,
+ * specification): flat #F7F5EF background, AgX tone mapping,
  * ambient 0.3, key 1.1, fill 0.4, rim 0.35, hemisphere 0.4,
  * ContactShadows, camera distance max(1.6, maxDim*2.4+0.9) at
  * fov 38, framed on the editor's productCameraTargetHeight.
@@ -235,7 +235,7 @@ export function PreviewStillRenderer() {
           ;(window as any).__ppPreviewMetrics = previewMetrics
         }}
       >
-        <color attach="background" args={["#f8f8f8"]} />
+        <color attach="background" args={["#F7F5EF"]} />
         <PreviewLights />
         {job && (
           <>

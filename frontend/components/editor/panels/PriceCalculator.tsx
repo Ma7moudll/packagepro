@@ -134,7 +134,7 @@ export function PriceCalculator({ className }: PriceCalculatorProps) {
 
             <div className="flex items-center justify-between text-lg font-bold">
               <span>{language === 'ar' ? 'المجموع' : 'Total'}</span>
-              <span data-testid="editor-price-panel-total" className="text-green-600">{quote ? formatPrice(quote.totalPrice) : '—'}</span>
+              <span data-testid="editor-price-panel-total" className="text-[#087F68]">{quote ? formatPrice(quote.totalPrice) : '—'}</span>
             </div>
             {quote && (
               <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
@@ -164,7 +164,7 @@ export function PriceCalculator({ className }: PriceCalculatorProps) {
                   }`}
                 >
                   <div className="font-medium">{q.toLocaleString()}</div>
-                  <div className="text-green-600">
+                  <div className="text-[#087F68]">
                     {tierKey === pricing.key && tiers[q] != null ? `${formatPrice(tiers[q] as number)} / ${language === 'ar' ? 'قطعة' : 'pc'}` : '—'}
                   </div>
                 </button>

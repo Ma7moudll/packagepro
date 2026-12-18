@@ -49,7 +49,7 @@ export function BrandKitPanel() {
   const { language } = useLanguage()
   const { brandKit, addColor, removeColor, addFont, removeFont, addLogo, removeLogo } = useBrandStore()
   const [addingColor, setAddingColor] = useState(false)
-  const [newColor, setNewColor] = useState("#3b82f6")
+  const [newColor, setNewColor] = useState("#087F68")
   const [addingFont, setAddingFont] = useState(false)
   const [newFont, setNewFont] = useState("")
   const [showAllFonts, setShowAllFonts] = useState(false)
@@ -86,7 +86,7 @@ export function BrandKitPanel() {
       shapeProperties: {
         shape: "rect",
         fill: color,
-        stroke: "#e2e8f0",
+        stroke: "#F7F5EF",
         strokeWidth: 1,
         cornerRadius: 4,
       },
@@ -171,10 +171,10 @@ export function BrandKitPanel() {
                   onChange={(e) => setNewColor(e.target.value)}
                   className="h-7 text-xs font-mono flex-1"
                 />
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={handleAddColor}>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-[#087F68]" onClick={handleAddColor}>
                   <Check className="h-3.5 w-3.5" />
                 </Button>
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => setAddingColor(false)}>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-600" onClick={() => setAddingColor(false)}>
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -195,7 +195,7 @@ export function BrandKitPanel() {
                       title={language === "ar" ? "أضف للتصميم" : "Add to design"}
                     />
                     <button
-                      className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                      className="absolute -top-1 -right-1 w-4 h-4 bg-red-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
                       onClick={(e) => { e.stopPropagation(); removeColor(color) }}
                     >
                       <Trash2 className="h-2.5 w-2.5" />
@@ -232,10 +232,10 @@ export function BrandKitPanel() {
                   className="h-7 text-xs flex-1"
                   onKeyDown={(e) => e.key === "Enter" && handleAddFont()}
                 />
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={handleAddFont}>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-[#087F68]" onClick={handleAddFont}>
                   <Check className="h-3.5 w-3.5" />
                 </Button>
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-500" onClick={() => setAddingFont(false)}>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-600" onClick={() => setAddingFont(false)}>
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -256,7 +256,7 @@ export function BrandKitPanel() {
                       <p className="text-[9px] text-slate-400">{font}</p>
                     </div>
                     <button
-                      className="opacity-0 group-hover:opacity-100 text-red-500 hover:text-red-700 transition-all"
+                      className="opacity-0 group-hover:opacity-100 text-red-600 hover:text-red-600 transition-all"
                       onClick={(e) => { e.stopPropagation(); removeFont(font) }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -341,7 +341,7 @@ export function BrandKitPanel() {
                       />
                     </button>
                     <button
-                      className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                      className="absolute -top-1 -right-1 w-4 h-4 bg-red-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
                       onClick={(e) => { e.stopPropagation(); removeLogo(logo.id) }}
                     >
                       <Trash2 className="h-2.5 w-2.5" />

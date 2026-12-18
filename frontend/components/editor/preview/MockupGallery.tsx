@@ -44,7 +44,7 @@ export function MockupGallery({open:controlledOpen,onOpenChange,hideTrigger=fals
         <p role="status" className="text-sm text-slate-600">{ar?"لقطة RGB محلية للعرض الحالي للصندوق البريدي، بخامته وتصميمه وإضاءته وخلفيته الرمادية الحالية. ليست ملف طباعة أو محاكاة معتمدة للخامة. المنتجات الأخرى غير مدعومة حاليًا.":"Local RGB snapshot of the current mailer view, including its material, artwork, lighting and current gray background. Not a print file or a certified material simulation. Other products are not supported yet."}</p>
         {image&&<><img data-scene-preview src={image.url} alt={ar?"لقطة فعلية للمشهد الحالي":"Captured current 3D scene"} className="w-full max-h-[45vh] object-contain rounded border bg-slate-50"/><p className="text-xs text-slate-500">{image.width} × {image.height} px. {ar?"نفس دقة مساحة العرض الحالية، دون تكبير مصطنع.":"Current viewport render size, no artificial upscaling."}</p></>}
         {stale&&<p role="alert">{ar?"تغير التصميم. التقط صورة جديدة قبل التنزيل.":"The design changed. Capture again before downloading."}</p>}
-        {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
         </div>
       {/* Actions must not depend on scroll position after image decode/resize. */}
       <div data-scene-actions className="shrink-0 flex flex-wrap gap-2"><Button onClick={capture} disabled={busy}>{busy?(ar?"جارٍ الالتقاط...":"Capturing..."):(ar?"التقاط العرض الحالي":"Capture current view")}</Button><Button variant="outline" onClick={download} disabled={!image||stale||busy}>{ar?"تنزيل PNG للمشهد":"Download scene PNG"}</Button></div>

@@ -68,9 +68,9 @@ export default function ManufacturerOrdersPage() {
       quality_check: { label: { ar: "فحص الجودة", en: "Quality Check" }, className: "bg-indigo-100 text-indigo-800" },
       ready_to_ship: { label: { ar: "جاهز للشحن", en: "Ready to Ship" }, className: "bg-teal-100 text-teal-800" },
       shipped: { label: { ar: "تم الشحن", en: "Shipped" }, className: "bg-blue-100 text-blue-800" },
-      delivered: { label: { ar: "تم التسليم", en: "Delivered" }, className: "bg-green-100 text-green-800" },
-      completed: { label: { ar: "مكتمل", en: "Completed" }, className: "bg-green-100 text-green-800" },
-      cancelled: { label: { ar: "ملغي", en: "Cancelled" }, className: "bg-red-100 text-red-800" },
+      delivered: { label: { ar: "تم التسليم", en: "Delivered" }, className: "bg-[#DDF1E9] text-[#055E4D]" },
+      completed: { label: { ar: "مكتمل", en: "Completed" }, className: "bg-[#DDF1E9] text-[#055E4D]" },
+      cancelled: { label: { ar: "ملغي", en: "Cancelled" }, className: "bg-red-100 text-red-600" },
     }
     const statusInfo = statusMap[status] || statusMap.pending
     return (
@@ -125,7 +125,7 @@ export default function ManufacturerOrdersPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-2xl font-bold text-emerald-600 mb-4">
+                  <p className="text-2xl font-bold text-[#087F68] mb-4">
                     {num(po.vendorCost).toLocaleString()} {language === "ar" ? "جنيه" : "EGP"}
                   </p>
                   <Button asChild variant="outline">

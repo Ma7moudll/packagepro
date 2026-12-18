@@ -129,7 +129,7 @@ export function WallViewCanvas() {
 
   return (
     <div className="flex h-full bg-slate-100">
-      {outputNotice && <p role="alert" className="text-xs text-red-700 p-2">{outputNotice}</p>}
+      {outputNotice && <p role="alert" className="text-xs text-red-600 p-2">{outputNotice}</p>}
       {/* Canvas Area */}
       <div className="flex-1 overflow-auto p-4" ref={containerRef}>
         <div className="flex items-center justify-center min-h-full">

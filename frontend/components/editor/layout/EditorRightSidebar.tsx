@@ -187,7 +187,7 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-red-500 hover:bg-red-50"
+              className="h-7 w-7 text-red-600 hover:bg-red-50"
               onClick={() => removeLayer(selected.id)}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -462,7 +462,7 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
               </>
             )}
             {productLoading&&<p role="status" className="text-xs">{language==='ar'?'تحميل إعدادات المنتج...':'Loading product settings...'}</p>}
-            {productError&&<p role="alert" className="text-xs text-red-700">{productError}</p>}
+            {productError&&<p role="alert" className="text-xs text-red-600">{productError}</p>}
             {currentCatalogue&&(simpleMode?<p className="text-[10px] text-slate-600">{SIMPLE_MODE_LABELS.statusLine[language === "ar" ? "ar" : "en"]}</p>:<p className="text-[10px] text-slate-600">{language==='ar'?'المعاينة':'Preview'}: {readinessLabel(currentCatalogue.readiness.preview,language)}{!dielineStatus&&<> · {language==='ar'?'مخطط الإنتاج':'Production dieline'}: {readinessLabel(currentCatalogue.readiness.dieline,language)}</>} · {language==='ar'?'التسعير':'Pricing'}: {readinessLabel(currentCatalogue.readiness.pricing,language)}</p>)}
             {dielineStatus&&(simpleMode?(dielineStatus==='unsupported'?<p role="status" className="text-[10px] text-slate-600">{SIMPLE_MODE_LABELS.sizeUnavailable[language === "ar" ? "ar" : "en"]}</p>:dielineStatus==='stored'?<p role="status" className="text-[10px] text-slate-600">{SIMPLE_MODE_LABELS.staleLine[language === "ar" ? "ar" : "en"]}</p>:null):<p role="status" className="text-[10px] text-slate-600" data-dieline-status={dielineStatus}>{language==='ar'?'مخطط القص الحالي':'Current dieline'}: {dielineStatus==='fresh'?(language==='ar'?'متاح بالأبعاد الحالية':'Available at the current size'):dielineStatus==='stored'?(language==='ar'?'هندسة محفوظة من إصدار سابق':'Stored geometry from an earlier version'):dielineStatus==='unsupported'?(language==='ar'?'غير متاح — أبعاد غير مدعومة':'Unavailable — unsupported size'):(language==='ar'?'غير متاح':'Unavailable')}</p>)}
     </>
@@ -609,7 +609,7 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
               <option value="" disabled>{language==='ar'?'اختر خامة خاصة بالمنتج':'Choose a product-listed material'}</option>
               {candidates.map(code=><option key={code} value={code}>{materialCandidateLabel(code,language)}</option>)}
              </select>
-             <p role="status" className="text-[10px] text-amber-800">{language==='ar'?'اختيارات مقترحة وليست اعتماد مورد. السُمك والعزل وملامسة الطعام والطباعة تحتاج تأكيدا وعرض سعر.':'Catalogue candidates, not supplier approval. Thickness, barrier, food-contact and print suitability need confirmation and a quote.'}</p>
+             <p role="status" className="text-[10px] text-amber-700">{language==='ar'?'اختيارات مقترحة وليست اعتماد مورد. السُمك والعزل وملامسة الطعام والطباعة تحتاج تأكيدا وعرض سعر.':'Catalogue candidates, not supplier approval. Thickness, barrier, food-contact and print suitability need confirmation and a quote.'}</p>
             </div>}
     </>
   )
@@ -619,7 +619,7 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
             {canonicalType==='paper_bag'&&<label className="block space-y-1 text-[11px]">{language==='ar'?'تركيب اليد (طلب عرض سعر)':'Handle construction (quote request)'}
              <select aria-label="Carrier handle construction" className="w-full border rounded-md p-2" value={model.carrierHandle??'twisted_paper'} onChange={e=>{const code=e.target.value;if(!['none','twisted_paper','cotton_ropes','ribbon'].includes(code))return;applyCoreState(core=>({...core,model:{...core.model,carrierHandle:code as NonNullable<typeof model.carrierHandle>}}))}}>
               {(model.carrierHandleCandidates??['none','twisted_paper','cotton_ropes','ribbon']).filter(code=>['none','twisted_paper','cotton_ropes','ribbon'].includes(code)).map(code=><option key={code} value={code}>{({none:language==='ar'?'بدون يد':'No handle',twisted_paper:language==='ar'?'ورق ملفوف':'Twisted paper',cotton_ropes:language==='ar'?'حبل قطن':'Cotton rope',ribbon:language==='ar'?'شريط قماش':'Ribbon'} as Record<string,string>)[code]}</option>)}
-             </select><span className="block text-[10px] text-amber-800">{language==='ar'?'شكل تقريبي. مقاس اليد وطريقة تثبيتها تحتاج تأكيد المورد.':'Illustrative proportions. Handle size and attachment need supplier confirmation.'}</span>
+             </select><span className="block text-[10px] text-amber-700">{language==='ar'?'شكل تقريبي. مقاس اليد وطريقة تثبيتها تحتاج تأكيد المورد.':'Illustrative proportions. Handle size and attachment need supplier confirmation.'}</span>
             </label>}
     </>
   )
@@ -758,7 +758,7 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
             <div className="flex items-center gap-2">
               <span 
                 className="w-5 h-5 rounded-full border-2 border-slate-200 shadow-sm" 
-                style={{ backgroundColor: configuration.boardStock?(MATERIAL_TYPES.find(m => m.id === model.material)?.color || '#C4A574'):model.material.includes("black")?"#242424":"#eeeeec" }}
+                style={{ backgroundColor: configuration.boardStock?(MATERIAL_TYPES.find(m => m.id === model.material)?.color || '#C4A574'):model.material.includes("black")?"#242424":"#F7F5EF" }}
               />
               {language === "ar" ? "المادة" : "Material"}
                         </div>
@@ -973,7 +973,7 @@ export function EditorRightSidebar({onContinue}:{onContinue:()=>void}) {
               <div className="text-[10px] text-slate-400">
                 {formatMoney(quote.unit, quote.currency)}/{language === "ar" ? "قطعة" : "pc"}
                 {language === "ar" ? " (شامل الشحن)" : " (incl. shipping)"}
-                <span className="text-amber-600"> · {language === "ar" ? "تقديري" : "est."}</span>
+                <span className="text-amber-700"> · {language === "ar" ? "تقديري" : "est."}</span>
               </div>
             )}
           </div>

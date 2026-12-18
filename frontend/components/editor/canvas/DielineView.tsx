@@ -190,7 +190,7 @@ export function DielineView({
   if (!geometry && resolution && !resolution.ok && resolution.reason !== "no-blueprint") {
     return (
       <div className="flex flex-col h-full bg-slate-100 items-center justify-center p-6" data-dieline-blocked={resolution.reason}>
-        <p role="alert" className="text-sm text-red-700 max-w-md text-center">
+        <p role="alert" className="text-sm text-red-600 max-w-md text-center">
           {language === "ar"
             ? "لا يمكن إنشاء مخطط القص (الدايلاين) بالأبعاد الحالية — لم يتم إنشاء أي مخطط بديل."
             : "The dieline cannot be generated at the current dimensions — no substitute layout has been generated."}
@@ -207,7 +207,7 @@ export function DielineView({
 
   return (
     <div className="flex flex-col h-full bg-slate-100">
-      {outputNotice && <p role="alert" className="text-xs text-red-700 p-2">{outputNotice}</p>}
+      {outputNotice && <p role="alert" className="text-xs text-red-600 p-2">{outputNotice}</p>}
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-2 bg-white border-b">
         <div className="flex items-center gap-2">
@@ -228,7 +228,7 @@ export function DielineView({
             </span>
           )}
           {overlaps.length > 0 && (
-            <span role="alert" className="text-xs text-red-700" data-dieline-overlaps={overlaps.map((o) => `${o.a}/${o.b}`).join(",")}>
+            <span role="alert" className="text-xs text-red-600" data-dieline-overlaps={overlaps.map((o) => `${o.a}/${o.b}`).join(",")}>
               {language === "ar"
                 ? "اللوحات متداخلة بالأبعاد الحالية — التصدير محظور"
                 : "Panels overlap at the current dimensions — export blocked"}

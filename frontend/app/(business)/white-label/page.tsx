@@ -98,7 +98,7 @@ export default function WhiteLabelPage() {
           <div className="grid md:grid-cols-2 gap-6">
             <div className="space-y-4">
               <div className="flex items-start gap-3">
-                <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                 <div>
                   <h4 className="font-semibold mb-1">
                     {language === "ar" ? "متجر كامل" : "Complete Store"}
@@ -111,7 +111,7 @@ export default function WhiteLabelPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                 <div>
                   <h4 className="font-semibold mb-1">
                     {language === "ar" ? "تخصيص العلامة التجارية" : "Brand Customization"}
@@ -124,7 +124,7 @@ export default function WhiteLabelPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                 <div>
                   <h4 className="font-semibold mb-1">
                     {language === "ar" ? "إدارة المنتجات" : "Product Management"}
@@ -139,7 +139,7 @@ export default function WhiteLabelPage() {
             </div>
             <div className="space-y-4">
               <div className="flex items-start gap-3">
-                <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                 <div>
                   <h4 className="font-semibold mb-1">
                     {language === "ar" ? "نظام الدفع" : "Payment System"}
@@ -152,7 +152,7 @@ export default function WhiteLabelPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                 <div>
                   <h4 className="font-semibold mb-1">
                     {language === "ar" ? "دعم العملاء" : "Customer Support"}
@@ -165,7 +165,7 @@ export default function WhiteLabelPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                <CheckCircle className="h-5 w-5 text-[#087F68] mt-0.5" />
                 <div>
                   <h4 className="font-semibold mb-1">
                     {language === "ar" ? "لوحة تحكم" : "Dashboard"}
@@ -183,7 +183,7 @@ export default function WhiteLabelPage() {
       </Card>
 
       {/* CTA */}
-      <Card className="bg-gradient-to-r from-purple-50 to-emerald-50 border-purple-200">
+      <Card className="bg-gradient-to-r from-purple-50 to-[#DDF1E9] border-purple-200">
         <CardContent className="pt-6">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-slate-900 mb-4">

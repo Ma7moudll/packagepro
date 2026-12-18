@@ -182,8 +182,8 @@ export function PaymentForm({ onSuccess }: PaymentFormProps) {
             <span>${finalTotal.toFixed(2)}</span>
           </div>
 
-          <div className="bg-emerald-50 p-4 rounded-lg">
-            <p className="text-sm text-emerald-800">
+          <div className="bg-[#DDF1E9] p-4 rounded-lg">
+            <p className="text-sm text-[#055E4D]">
               <Lock className="inline mr-1 h-4 w-4" />
               Your payment information is secure and encrypted
             </p>

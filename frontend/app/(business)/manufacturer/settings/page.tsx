@@ -132,7 +132,7 @@ export default function VendorSettingsPage() {
                       : "Inactive"}
                 </Badge>
                 <Badge variant="outline" className="gap-1">
-                  <Star className="h-3 w-3 text-amber-500" />
+                  <Star className="h-3 w-3 text-amber-700" />
                   {profile.qualityRating?.toFixed(1) ?? "—"}
                 </Badge>
               </div>

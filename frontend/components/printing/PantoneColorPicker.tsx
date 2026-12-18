@@ -204,7 +204,7 @@ export function PantoneColorPicker({
                   onClick={() => handleColorClick(color)}
                   className={`relative p-2 rounded border-2 transition-all ${
                     isSelected
-                      ? "border-emerald-500 ring-2 ring-emerald-200"
+                      ? "border-[#087F68] ring-2 ring-[#D8C5A5]"
                       : "border-slate-200 hover:border-slate-400"
                   }`}
                   title={`${color.name} - ${color.code}`}
@@ -216,7 +216,7 @@ export function PantoneColorPicker({
                   <p className="text-xs text-center truncate">{color.code}</p>
                   {isSelected && (
                     <div className="absolute top-1 right-1">
-                      <div className="w-4 h-4 bg-emerald-500 rounded-full flex items-center justify-center">
+                      <div className="w-4 h-4 bg-[#087F68] rounded-full flex items-center justify-center">
                         <span className="text-white text-xs">✓</span>
                       </div>
                     </div>
@@ -249,7 +249,7 @@ export function PantoneColorPicker({
                       {color.code}
                       <button
                         onClick={() => onColorRemove?.(code)}
-                        className="ml-1 hover:text-red-500"
+                        className="ml-1 hover:text-red-600"
                       >
                         <X className="h-3 w-3" />
                       </button>

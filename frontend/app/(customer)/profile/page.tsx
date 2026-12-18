@@ -197,9 +197,9 @@ export default function ProfilePage() {
                 )}
 
                 {success && (
-                  <Alert className="mb-4 border-emerald-500 bg-emerald-50">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <AlertDescription className="text-emerald-700">{success}</AlertDescription>
+                  <Alert className="mb-4 border-[#087F68] bg-[#DDF1E9]">
+                    <CheckCircle2 className="h-4 w-4 text-[#087F68]" />
+                    <AlertDescription className="text-[#055E4D]">{success}</AlertDescription>
                   </Alert>
                 )}
 
@@ -390,9 +390,9 @@ export default function ProfilePage() {
                 )}
 
                 {success && (
-                  <Alert className="mb-4 border-emerald-500 bg-emerald-50">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <AlertDescription className="text-emerald-700">{success}</AlertDescription>
+                  <Alert className="mb-4 border-[#087F68] bg-[#DDF1E9]">
+                    <CheckCircle2 className="h-4 w-4 text-[#087F68]" />
+                    <AlertDescription className="text-[#055E4D]">{success}</AlertDescription>
                   </Alert>
                 )}
 
