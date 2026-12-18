@@ -119,7 +119,7 @@ jobs:
       # blocking on base-image advisories we cannot patch here. Tighten
       # exit-code to 1 once the baseline is clean.
       - name: Scan backend image (Trivy)
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: packagepro-backend:ci
           format: table
@@ -127,7 +127,7 @@ jobs:
           ignore-unfixed: true
           exit-code: '0'
       - name: Scan frontend image (Trivy)
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: packagepro-frontend:ci
           format: table
