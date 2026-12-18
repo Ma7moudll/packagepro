@@ -2,6 +2,7 @@ import 'dotenv/config';
 import Fastify, { FastifyRequest, FastifyReply } from 'fastify';
 import cors from '@fastify/cors';
 import {corsOptions} from './utils/cors-options';
+import {assertBackendUrlConfig} from './utils/url-config';
 import { jwtService } from './modules/auth/services/jwt.service';
 import rateLimit from '@fastify/rate-limit';
 import { connectRedis, disconnectRedis, isRedisEnabled, getRedisClient } from './lib/redis';
@@ -253,6 +254,10 @@ function warnRedisUnavailable(): void {
 // Start server
 async function start() {
   try {
+    // Fail clearly before listening when production URL configuration
+    // (FRONTEND_URL CORS origins, FRONTEND_BASE_URL link base) is
+    // missing or invalid. Error names the variable, never its value.
+    assertBackendUrlConfig();
     // Connect to Redis (optional) BEFORE registering plugins so the rate
     // limiter and export queues get a live client when available.
     try {

@@ -12,6 +12,7 @@ import { SecurityProvider } from "@/providers/security-provider"
 import { LiveChat } from "@/components/features/live-chat"
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider"
 import { Toaster } from "@/components/ui/toaster"
+import { getPublicAppOrigin } from "@/lib/url-config.js"
 
 const inter = Inter({ subsets: ["latin"], weight: ["400","500","600","700"], variable: "--font-inter" })
 const alexandria = Alexandria({ subsets: ["latin","arabic"], weight: ["600","700"], variable: "--font-alexandria" })
@@ -20,11 +21,10 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrai
 const plexArabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400","500","600","700"], variable: "--font-plex-arabic" })
 
 export const metadata: Metadata = {
-  // Production builds require NEXT_PUBLIC_APP_URL (see frontend/Dockerfile),
-  // so absolute OG/icon URLs never resolve against localhost in production.
-  ...(process.env.NEXT_PUBLIC_APP_URL
-    ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }
-    : {}),
+  // NEXT_PUBLIC_APP_URL is a validated origin (production builds fail
+  // without an https public value), so OG/icon URLs never resolve
+  // against localhost in production.
+  metadataBase: new URL(getPublicAppOrigin()),
   title: "PackagePro — Packaging, managed. | تغليفك علينا",
   description:
     "حلول تغليف متميزة للشركات والمناسبات. تصاميم مخصصة، مواد صديقة للبيئة، وخدمة موثوقة | Premium packaging solutions for businesses and events",

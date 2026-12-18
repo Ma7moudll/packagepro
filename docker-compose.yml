@@ -61,9 +61,13 @@ services:
       PORT: 3000
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your .env file}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in your .env file}
-      # Comma-separated browser origins allowed by CORS; no default, so a
-      # production deploy cannot silently reject (or allow) everything.
+      # Comma-separated browser origins allowed by CORS (origins only);
+      # no default, so a production deploy cannot silently reject (or
+      # allow) everything. Production requires https public origins.
       FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL in your .env file}
+      # Single base for email/approval/marketing links (path allowed,
+      # e.g. https://example.com/shop). Never derived from FRONTEND_URL.
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?Set FRONTEND_BASE_URL in your .env file}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -92,6 +96,10 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
+      # Server-side only: route handlers reach the backend over the
+      # internal Docker network. Never a NEXT_PUBLIC_* value and never
+      # present in browser bundles.
+      BACKEND_INTERNAL_URL: http://backend:3000
     ports:
       - "127.0.0.1:3001:3001"
     depends_on:

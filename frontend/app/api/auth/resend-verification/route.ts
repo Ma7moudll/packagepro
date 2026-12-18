@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
+import { getBackendInternalOrigin } from "../../../../lib/server/backend-url.ts"
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
+const BACKEND_URL = getBackendInternalOrigin()
 
 // Proxy verification email resend to the real backend
 export async function POST(request: NextRequest) {

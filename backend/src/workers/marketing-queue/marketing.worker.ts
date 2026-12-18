@@ -3,6 +3,7 @@ import { getRedisClient, isRedisEnabled } from '../../lib/redis';
 import { emailService } from '../../services/email/email.service';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
+import { getFrontendBaseUrl } from '../../utils/url-config';
 
 const redis = getRedisClient();
 
@@ -43,7 +44,7 @@ export const marketingWorker = redis && isRedisEnabled() ? new Worker(
             },
           });
           if (orderForReview) {
-            const reviewUrl = `${process.env.FRONTEND_URL}/orders/${data.orderId}/review`;
+            const reviewUrl = `${getFrontendBaseUrl()}/orders/${data.orderId}/review`;
             await emailService.sendEmail({
               to: orderForReview.customer.user.email,
               subject: `Review Your Order ${orderForReview.orderNumber}`,

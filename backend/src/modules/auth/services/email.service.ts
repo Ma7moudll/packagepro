@@ -1,5 +1,6 @@
 import { EmailService, EmailOptions } from '../../../services/email/email.service';
 import { logger } from '../../../utils/logger';
+import { getFrontendBaseUrl } from '../../../utils/url-config';
 
 /**
  * Auth Email Service - Handles auth-specific email operations
@@ -21,7 +22,7 @@ export class AuthEmailService {
   async sendEmailVerificationToken(
     email: string,
     token: string,
-    frontendUrl: string = process.env.FRONTEND_URL || 'http://localhost:3001'
+    frontendUrl: string = getFrontendBaseUrl()
   ): Promise<void> {
     try {
       const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(token)}`;
@@ -54,7 +55,7 @@ export class AuthEmailService {
   async sendPasswordResetToken(
     email: string,
     token: string,
-    frontendUrl: string = process.env.FRONTEND_URL || 'http://localhost:3001'
+    frontendUrl: string = getFrontendBaseUrl()
   ): Promise<void> {
     try {
       const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
@@ -106,7 +107,7 @@ export class AuthEmailService {
   async sendWelcomeEmail(
     email: string,
     name?: string,
-    frontendUrl: string = process.env.FRONTEND_URL || 'http://localhost:3001'
+    frontendUrl: string = getFrontendBaseUrl()
   ): Promise<void> {
     try {
       const options: EmailOptions = {
@@ -138,7 +139,7 @@ export class AuthEmailService {
   async sendEmailVerificationResend(
     email: string,
     token: string,
-    frontendUrl: string = process.env.FRONTEND_URL || 'http://localhost:3001'
+    frontendUrl: string = getFrontendBaseUrl()
   ): Promise<void> {
     try {
       const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(token)}`;

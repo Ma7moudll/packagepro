@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { getPublicAppOrigin } from "./url-config.js"
 
 export interface SEOOptions {
   title?: string
@@ -31,7 +32,7 @@ export function generateSEOMetadata(options: SEOOptions): Metadata {
     description,
     keywords,
     robots,
-    metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
+    metadataBase: new URL(getPublicAppOrigin()),
     openGraph: {
       title,
       description,
@@ -76,7 +77,7 @@ export function generateProductJsonLd(product: ProductSEOData) {
     },
     offers: {
       "@type": "Offer",
-      url: `${process.env.NEXT_PUBLIC_APP_URL}/products/${product.id}`,
+      url: `${getPublicAppOrigin()}/products/${product.id}`,
       priceCurrency: "EGP",
       price: product.price.toString(),
       availability: product.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
@@ -96,8 +97,8 @@ export function generateOrganizationJsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "PackagePro",
-    url: process.env.NEXT_PUBLIC_APP_URL,
-    logo: `${process.env.NEXT_PUBLIC_APP_URL}/logo.png`,
+    url: getPublicAppOrigin(),
+    logo: `${getPublicAppOrigin()}/logo.png`,
     description: "B2B Packaging Platform connecting manufacturers with traders in Egypt and the Middle East",
   }
 }
@@ -120,9 +121,9 @@ export function generateLocalBusinessJsonLd() {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     name: "PackagePro",
-    image: `${process.env.NEXT_PUBLIC_APP_URL}/logo.png`,
+    image: `${getPublicAppOrigin()}/logo.png`,
     description: "B2B Packaging Platform - Connecting Manufacturers with Traders",
-    url: process.env.NEXT_PUBLIC_APP_URL,
+    url: getPublicAppOrigin(),
   }
 }
 

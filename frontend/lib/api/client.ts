@@ -1,13 +1,8 @@
 import type { ApiResponse } from '@shared/types'
+import { getPublicApiBase } from '../url-config.js'
 
-function normalizeApiBase(base: string): string {
-  const trimmed = base.replace(/\/+$/, '')
-  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`
-}
-
-const API_BASE = normalizeApiBase(
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api',
-)
+// NEXT_PUBLIC_API_URL is an origin only; /api is appended exactly once.
+const API_BASE = getPublicApiBase()
 
 export { API_BASE }
 

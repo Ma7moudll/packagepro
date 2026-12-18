@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
+import { getBackendInternalOrigin } from "../../../../lib/server/backend-url.ts"
 import { signupFailureBody } from "@/lib/auth/signup-error"
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
+const BACKEND_URL = getBackendInternalOrigin()
 
 export async function POST(request: NextRequest) {
   try {

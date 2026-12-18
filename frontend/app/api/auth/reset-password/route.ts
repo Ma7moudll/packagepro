@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { getBackendInternalOrigin } from "../../../../lib/server/backend-url.ts"
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
+const BACKEND_URL = getBackendInternalOrigin()
 
 // Machine-readable error codes look like PASSWORD_RESET_TOKEN_INVALID.
 // Anything else (markup, prose, odd casing) is not a code and is not

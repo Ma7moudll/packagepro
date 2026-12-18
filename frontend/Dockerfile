@@ -42,6 +42,10 @@ RUN test -n "$NEXT_PUBLIC_API_URL" || { echo "ERROR: NEXT_PUBLIC_API_URL build-a
 RUN test -n "$NEXT_PUBLIC_APP_URL" || { echo "ERROR: NEXT_PUBLIC_APP_URL build-arg is required" >&2; exit 1; }
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+# Shape check, not just presence: production values must be https public
+# origins (no localhost/private/http, no path). The validator names the
+# variable and reason only; values are never printed.
+RUN node -e "const {validatePublicOrigin}=require('./lib/url-config'); validatePublicOrigin(process.env.NEXT_PUBLIC_API_URL,'NEXT_PUBLIC_API_URL',{production:true,required:true}); validatePublicOrigin(process.env.NEXT_PUBLIC_APP_URL,'NEXT_PUBLIC_APP_URL',{production:true,required:true});"
 
 # Build Next.js
 RUN npm run build

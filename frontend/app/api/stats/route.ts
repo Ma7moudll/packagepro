@@ -1,15 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
+import { getBackendInternalOrigin } from "../../../lib/server/backend-url.ts"
 
-// Base of the real Fastify backend, normalised the same way as
-// lib/api/client.ts: NEXT_PUBLIC_API_URL may or may not end with "/api";
-// this route always appends "/api/public/stats" itself.
-const BACKEND_URL = (() => {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000").replace(
-    /\/+$/,
-    "",
-  )
-  return raw.endsWith("/api") ? raw.slice(0, -"/api".length) : raw
-})()
+// Server-side backend origin (BACKEND_INTERNAL_URL when set, else the
+// validated public API origin). This route appends "/api/public/stats"
+// itself; the origin never carries a path.
+const BACKEND_URL = getBackendInternalOrigin()
 
 // Every failure from this route is the same plain 502. The body never
 // carries the backend URL/host, the backend's status or message, or any

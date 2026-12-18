@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Loader2, Mail, Lock, AlertCircle } from "lucide-react"
+import { getPublicApiBase } from "@/lib/url-config.js"
 import { useLanguage } from "@/providers/language-provider"
 import { useAuth } from "@/providers/auth-provider"
 import { safeRedirectPath } from "@/lib/auth/safe-redirect"
@@ -81,7 +82,7 @@ export default function SignInPage() {
   const handleResend = async () => {
     setResendState("sending")
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api"}/auth/resend-verification`, {
+      await fetch(`${getPublicApiBase()}/auth/resend-verification`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),

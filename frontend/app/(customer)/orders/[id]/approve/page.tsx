@@ -12,6 +12,7 @@ import { Loader2, FileText, ExternalLink, CheckCircle2, AlertTriangle } from "lu
 import { useLanguage } from "@/providers/language-provider"
 import { useAuth } from "@/providers/auth-provider"
 import { approvalProofUrl } from "@/lib/orders/approval-proof"
+import { getPublicApiBase } from "@/lib/url-config.js"
 import { approvalsApi } from "@/lib/api/approvals"
 import { ApiClientError } from "@/lib/api/client"
 import { currencyOf, orderStatusLabel, orderTotal } from "@/lib/orders/projections"
@@ -81,7 +82,7 @@ export default function OrderApprovePage() {
   // Historical preview files are not the approved proof. Show only the bound PDF.
   const proofFile = useMemo(() => {
     const value=order?.currentApprovalRequest?.proofUrl
-    const url=value ? approvalProofUrl(value, process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api", typeof window !== "undefined" ? window.location.origin : undefined) : null
+    const url=value ? approvalProofUrl(value, getPublicApiBase(), typeof window !== "undefined" ? window.location.origin : undefined) : null
     return url ? {fileUrl:url} : undefined
   }, [order])
   const firstItem = order?.items?.[0]

@@ -20,14 +20,15 @@ import { fetchStoredFile } from "../../services/file-upload/stored-file-fetch";
 import { fileUploadService } from "../../services/file-upload/upload.service";
 import { approvalContentHash, approvalBytesHash } from "./approval-snapshot";
 import { computeOrderPaymentFigures } from "../payments/order-payment.service";
+import { validateBaseUrl } from "../../utils/url-config";
 
 // Validate once before staging anything, then retain this base across async work.
-export function approvalFrontendBase(value=process.env.FRONTEND_URL,production=process.env.NODE_ENV==='production'):string{
+// FRONTEND_BASE_URL is the single link base (a path such as /shop is
+// allowed); it is never derived from the FRONTEND_URL CORS list.
+export function approvalFrontendBase(value=process.env.FRONTEND_BASE_URL,production=process.env.NODE_ENV==='production'):string{
   try{
     if(!value?.trim())throw new Error();
-    const url=new URL(value);
-    if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password||url.search||url.hash||(production&&url.protocol!=='https:'))throw new Error();
-    return url.href.replace(/\/+$/,'');
+    return validateBaseUrl(value,'FRONTEND_BASE_URL',{production,required:true}) as string;
   }catch{throw new InternalServerError('Approval frontend URL is not configured safely; no review request was started')}
 }
 

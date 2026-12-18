@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
+import { getBackendInternalOrigin } from "../../../../lib/server/backend-url.ts"
 
 /**
  * GET /api/packagepro/orders
@@ -14,7 +15,7 @@ export const GET = async (request: NextRequest) => {
     const { searchParams } = new URL(request.url)
     
     // Proxy to backend API
-    const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+    const backendUrl = getBackendInternalOrigin()
     const queryString = searchParams.toString()
     const response = await fetch(`${backendUrl}/api/orders${queryString ? `?${queryString}` : ''}`, {
       method: 'GET',

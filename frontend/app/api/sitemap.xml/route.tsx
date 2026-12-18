@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
+import { getPublicAppOrigin } from "../../../lib/url-config.js"
 
 export async function GET() {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001"
+    const baseUrl = getPublicAppOrigin()
 
     // Static pages
     const staticPages = [

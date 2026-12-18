@@ -1,7 +1,9 @@
 // Mock Auth Service - Frontend should call backend API
 // This is a placeholder to prevent build errors
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
+import { getPublicApiOrigin } from "./url-config.js"
+
+const BACKEND_URL = getPublicApiOrigin()
 
 // Map backend roles to frontend role model
 const ROLE_MAP: Record<string, string> = {

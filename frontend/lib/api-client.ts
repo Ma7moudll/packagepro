@@ -1,3 +1,5 @@
+import { getPublicApiBase } from "./url-config.js"
+
 // Helper functions for API calls with authentication
 export function getAuthHeaders(): HeadersInit {
   if (typeof window === "undefined") {
@@ -35,8 +37,9 @@ export async function apiFetch(url: string, options: RequestInit = {}) {
   return response.json()
 }
 
-// Design API calls
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api"
+// Design API calls. NEXT_PUBLIC_API_URL is an origin only; /api is
+// appended exactly once by getPublicApiBase().
+const API_BASE = getPublicApiBase()
 
 export async function submitDesign(designId: string) {
   return apiFetch(`${API_BASE}/designs/${designId}/submit`, {

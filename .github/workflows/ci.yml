@@ -80,5 +80,23 @@ jobs:
       - name: Frontend production build
         working-directory: frontend
         env:
-          NEXT_PUBLIC_API_URL: http://localhost:3000
+          # Synthetic https origins: a production build must never be
+          # proven with localhost values (the build now rejects them).
+          NEXT_PUBLIC_API_URL: https://api.example.test
+          NEXT_PUBLIC_APP_URL: https://example.test
         run: npm run build
+      - name: Frontend production output URL check
+        working-directory: frontend
+        run: |
+          if grep -rq "localhost:3000" .next/static .next/server; then
+            echo "ERROR: localhost:3000 found in production output" >&2
+            exit 1
+          fi
+          if grep -rq "BACKEND_INTERNAL_URL" .next/static; then
+            echo "ERROR: BACKEND_INTERNAL_URL leaked into client bundles" >&2
+            exit 1
+          fi
+          grep -rq "https://api.example.test" .next/static || {
+            echo "ERROR: public API origin missing from client bundles" >&2
+            exit 1
+          }

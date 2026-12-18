@@ -1,5 +1,57 @@
+const { validatePublicOrigin } = require('./lib/url-config');
+// Development-only defaults; never used by a production build.
+const DEV_API_ORIGIN = 'http://localhost:3000';
+const DEV_APP_ORIGIN = 'http://localhost:3001';
+// Next.js phase names (next/constants values), inlined to avoid a
+// hard dependency when tooling loads this file without Next installed.
+const PHASE_PRODUCTION_BUILD = 'phase-production-build';
+const PHASE_DEVELOPMENT_SERVER = 'phase-development-server';
+
+// NEXT_PUBLIC_* values are inlined at build time. A production build
+// must carry valid https public origins; localhost/private/http values
+// fail the build instead of silently shipping to browsers. Development
+// keeps explicit localhost defaults. At production-server runtime the
+// build-time variables are normally absent (Docker runner), so absent
+// values are left unset there instead of failing startup or inventing
+// a localhost value. Values are never printed.
+function resolvePublicOrigins(phase) {
+  // `next lint` loads the config with the production-build phase but
+  // produces no bundle; it must not require production URL values.
+  const isLint = process.argv.includes('lint');
+  const isProductionBuild = phase === PHASE_PRODUCTION_BUILD && !isLint;
+  const resolve = (value, varName, devDefault) => {
+    if (value) {
+      return validatePublicOrigin(value, varName, {
+        production: isProductionBuild,
+        required: isProductionBuild,
+      });
+    }
+    if (isProductionBuild) {
+      return validatePublicOrigin(undefined, varName, { production: true });
+    }
+    return phase === PHASE_DEVELOPMENT_SERVER || isLint ? devDefault : undefined;
+  };
+  return {
+    NEXT_PUBLIC_API_URL: resolve(
+      process.env.NEXT_PUBLIC_API_URL,
+      'NEXT_PUBLIC_API_URL',
+      DEV_API_ORIGIN,
+    ),
+    NEXT_PUBLIC_APP_URL: resolve(
+      process.env.NEXT_PUBLIC_APP_URL,
+      'NEXT_PUBLIC_APP_URL',
+      DEV_APP_ORIGIN,
+    ),
+  };
+}
+
 /** @type {import('next').NextConfig} */
-const nextConfig = {
+function createNextConfig(phase) {
+  const publicOrigins = resolvePublicOrigins(phase);
+  const env = Object.fromEntries(
+    Object.entries(publicOrigins).filter(([, value]) => value !== undefined),
+  );
+  return {
   output: 'standalone',
   devIndicators: process.env.NEXT_PUBLIC_CONSOLIDATION_RECEIPTS_ENABLED === 'true' ? false : undefined,
   // tsc and eslint run as separate verified steps; running them inside the
@@ -23,9 +75,7 @@ const nextConfig = {
     ],
   },
   serverExternalPackages: ['canvas'],
-  env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000',
-  },
+  env,
   webpack: (config, { isServer }) => {
     // Ignore canvas on the server side (Fabric.js requirement)
     if (isServer) {
@@ -77,6 +127,7 @@ const nextConfig = {
       fallback: [],
     }
   },
-};
+  };
+}
 
-module.exports = nextConfig;
+module.exports = createNextConfig;

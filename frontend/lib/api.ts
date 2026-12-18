@@ -1,10 +1,8 @@
 import axios from 'axios';
+import { getPublicApiBase } from './url-config.js';
 
-const API_URL = (() => {
-  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
-  const trimmed = base.replace(/\/+$/, '');
-  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
-})();
+// NEXT_PUBLIC_API_URL is an origin only; /api is appended exactly once.
+const API_URL = getPublicApiBase();
 
 export const api = axios.create({
   baseURL: API_URL,

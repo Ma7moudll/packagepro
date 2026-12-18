@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
+import { getBackendInternalOrigin } from "../../../../lib/server/backend-url.ts"
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
+const API_BASE = getBackendInternalOrigin()
 
 async function proxy(request: NextRequest, path: string, init: RequestInit) {
   const accessToken =

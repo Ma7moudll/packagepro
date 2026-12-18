@@ -21,6 +21,29 @@ describe('SSE CORS follows the allowlist', () => {
   });
 });
 
+describe('CORS origin normalization and production policy', () => {
+  const savedEnv = { NODE_ENV: process.env.NODE_ENV, FRONTEND_URL: process.env.FRONTEND_URL };
+  afterEach(() => { process.env.NODE_ENV = savedEnv.NODE_ENV; process.env.FRONTEND_URL = savedEnv.FRONTEND_URL; });
+
+  it('configured trailing slash and default port match the serialized Origin; multiple origins work', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.FRONTEND_URL = 'https://app.example.test/, https://www.example.test:443';
+    expect(sseCorsHeaders('https://app.example.test')['Access-Control-Allow-Origin']).toBe('https://app.example.test');
+    expect(sseCorsHeaders('https://www.example.test')['Access-Control-Allow-Origin']).toBe('https://www.example.test');
+    expect(sseCorsHeaders('https://app.example.test:443')['Access-Control-Allow-Origin']).toBe('https://app.example.test');
+  });
+
+  it('production rejects http/localhost CORS configuration instead of silently allowing it', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.FRONTEND_URL = 'http://localhost:3001';
+    expect(() => corsOptions()).toThrow(/FRONTEND_URL:/);
+    process.env.FRONTEND_URL = 'https://127.0.0.1';
+    expect(() => corsOptions()).toThrow(/FRONTEND_URL:/);
+    delete process.env.FRONTEND_URL;
+    expect(() => corsOptions()).toThrow(/FRONTEND_URL:/);
+  });
+});
+
 describe('app-wide CORS options', () => {
   const savedEnv = { NODE_ENV: process.env.NODE_ENV, FRONTEND_URL: process.env.FRONTEND_URL };
   afterEach(() => { process.env.NODE_ENV = savedEnv.NODE_ENV; process.env.FRONTEND_URL = savedEnv.FRONTEND_URL; });

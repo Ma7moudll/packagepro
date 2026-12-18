@@ -10,9 +10,9 @@ import {approvalService} from './approval.service';
 import {poService} from '../purchase-orders/po.service';
 import {vendorRouterService} from '../../services/vendor-router/router.service';
 import {approvalBytesHash,approvalContentHash} from './approval-snapshot';
-const priorFrontendUrl=process.env.FRONTEND_URL;
-beforeAll(()=>{process.env.FRONTEND_URL='http://localhost:3001'});
-afterAll(()=>{if(priorFrontendUrl===undefined)delete process.env.FRONTEND_URL;else process.env.FRONTEND_URL=priorFrontendUrl});
+const priorFrontendBaseUrl=process.env.FRONTEND_BASE_URL;
+beforeAll(()=>{process.env.FRONTEND_BASE_URL='http://localhost:3001'});
+afterAll(()=>{if(priorFrontendBaseUrl===undefined)delete process.env.FRONTEND_BASE_URL;else process.env.FRONTEND_BASE_URL=priorFrontendBaseUrl});
 vi.mock('../../services/email/email.service',()=>({emailService:{sendApprovalRequest:vi.fn().mockResolvedValue(undefined),sendEmail:vi.fn().mockResolvedValue(undefined)}}));
 describe('real saved-design approval snapshot contract',()=>{
  let userId:string,customerId:string;const orders:string[]=[];
@@ -156,13 +156,13 @@ describe('real saved-design approval snapshot contract',()=>{
  },60000);
 
  it('unsafe approval frontend configuration fails before durable or external issuance effects',async()=>{
-  const s=await setup();const sent=vi.mocked(emailService.sendApprovalRequest).mock.calls.length;const upload=vi.spyOn(fileUploadService,'uploadFile');const previous=process.env.FRONTEND_URL;
-  try{for(const bad of [undefined,'','relative/path','javascript:alert(1)','https://user:pass@example.test','https://example.test/?secret=yes','https://example.test/#fragment']){if(bad===undefined)delete process.env.FRONTEND_URL;else process.env.FRONTEND_URL=bad;await expect(request(s)).rejects.toMatchObject({statusCode:500});expect(await prisma.approvalRequest.count({where:{orderId:s.o.id}})).toBe(0);expect(await prisma.orderApprovalToken.count({where:{orderId:s.o.id}})).toBe(0);expect((await prisma.order.findUniqueOrThrow({where:{id:s.o.id}})).status).toBe('pending_review')}
+  const s=await setup();const sent=vi.mocked(emailService.sendApprovalRequest).mock.calls.length;const upload=vi.spyOn(fileUploadService,'uploadFile');const previous=process.env.FRONTEND_BASE_URL;
+  try{for(const bad of [undefined,'','relative/path','javascript:alert(1)','https://user:pass@example.test','https://example.test/?secret=yes','https://example.test/#fragment']){if(bad===undefined)delete process.env.FRONTEND_BASE_URL;else process.env.FRONTEND_BASE_URL=bad;await expect(request(s)).rejects.toMatchObject({statusCode:500});expect(await prisma.approvalRequest.count({where:{orderId:s.o.id}})).toBe(0);expect(await prisma.orderApprovalToken.count({where:{orderId:s.o.id}})).toBe(0);expect((await prisma.order.findUniqueOrThrow({where:{id:s.o.id}})).status).toBe('pending_review')}
    expect(upload).not.toHaveBeenCalled();expect(vi.mocked(emailService.sendApprovalRequest).mock.calls.length).toBe(sent);
-  }finally{process.env.FRONTEND_URL=previous;upload.mockRestore()}
+  }finally{process.env.FRONTEND_BASE_URL=previous;upload.mockRestore()}
  });
  it('valid configured frontend subpath produces a usable absolute bound approval URL',async()=>{
-  const s=await setup(),previous=process.env.FRONTEND_URL;try{process.env.FRONTEND_URL='https://review.example.test/shop/';const a=await request(s);const call=vi.mocked(emailService.sendApprovalRequest).mock.calls.at(-1)!;expect(new URL(call[1]).pathname).toBe(`/shop/orders/${s.o.id}/approve`);expect(a.token).toHaveLength(64);await approvalService.approveOrder(s.o.id,a.token)}finally{process.env.FRONTEND_URL=previous}
+  const s=await setup(),previous=process.env.FRONTEND_BASE_URL;try{process.env.FRONTEND_BASE_URL='https://review.example.test/shop/';const a=await request(s);const call=vi.mocked(emailService.sendApprovalRequest).mock.calls.at(-1)!;expect(new URL(call[1]).pathname).toBe(`/shop/orders/${s.o.id}/approve`);expect(a.token).toHaveLength(64);await approvalService.approveOrder(s.o.id,a.token)}finally{process.env.FRONTEND_BASE_URL=previous}
  });
 
 });

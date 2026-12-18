@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
+import { getPublicAppOrigin } from "../../../lib/url-config.js"
 
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+  const baseUrl = getPublicAppOrigin()
 
   const robots = `# PackagePro Robots.txt
 User-agent: *
