@@ -99,7 +99,7 @@ export default function ResetPasswordTokenPage() {
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
             <div className="text-center space-y-4">
-              <AlertCircle className="h-16 w-16 text-red-500 mx-auto" />
+              <AlertCircle className="h-16 w-16 text-red-600 mx-auto" />
               <h2 className="text-2xl font-bold">
                 {language === "ar" ? "رابط غير صالح" : "Invalid Link"}
               </h2>
@@ -129,7 +129,7 @@ export default function ResetPasswordTokenPage() {
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
             <div className="text-center space-y-4">
-              <CheckCircle2 className="h-16 w-16 text-emerald-600 mx-auto" />
+              <CheckCircle2 className="h-16 w-16 text-[#087F68] mx-auto" />
               <h2 className="text-2xl font-bold">
                 {language === "ar" ? "تم تغيير كلمة المرور!" : "Password changed!"}
               </h2>

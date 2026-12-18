@@ -36,14 +36,13 @@ export function Footer() {
   const hasContact = Boolean(contact.phone || contact.email || contact.address)
   if(pathname === "/receiving") return null
   return (
-    <footer className="bg-slate-900 text-white">
+    <footer className="bg-[#142D3B] text-[#F7F5EF]">
       <div className="container mx-auto px-4 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Company Info */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <Package className="h-8 w-8 text-emerald-400" />
-              <span className="text-2xl font-bold">PackagePro</span>
+              <img src="/brand/packagepro-avatar-green-512.png" alt="PackagePro" className="h-10 w-10 rounded-xl" /><span className="text-xl font-extrabold [font-family:var(--font-manrope)] text-white">Package<span className="text-[#087F68]">Pro</span></span>
             </div>
             <p className="text-slate-300">{footerText("tagline", language)}</p>
             <div className="flex gap-4">
@@ -118,19 +117,19 @@ export function Footer() {
                 <div className="space-y-3">
                   {contact.phone && (
                     <div className="flex items-center gap-3">
-                      <Phone className="h-5 w-5 text-emerald-400" />
+                      <Phone className="h-5 w-5 text-[#087F68]" />
                       <span className="text-slate-300" dir="ltr">{contact.phone}</span>
                     </div>
                   )}
                   {contact.email && (
                     <div className="flex items-center gap-3">
-                      <Mail className="h-5 w-5 text-emerald-400" />
+                      <Mail className="h-5 w-5 text-[#087F68]" />
                       <span className="text-slate-300">{contact.email}</span>
                     </div>
                   )}
                   {contact.address && (
                     <div className="flex items-center gap-3">
-                      <MapPin className="h-5 w-5 text-emerald-400" />
+                      <MapPin className="h-5 w-5 text-[#087F68]" />
                       <span className="text-slate-300">{contact.address}</span>
                     </div>
                   )}
@@ -145,24 +144,24 @@ export function Footer() {
                 <Input
                   aria-label={footerText("emailPlaceholder", language)}
                   placeholder={footerText("emailPlaceholder", language)}
-                  className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-400"
+                  className="bg-slate-800 border-slate-700 text-white placeholder:text-[#D8C5A5]"
                 />
-                <Button className="bg-emerald-600 hover:bg-emerald-700">{footerText("subscribe", language)}</Button>
+                <Button className="bg-[#087F68] hover:bg-[#055E4D]">{footerText("subscribe", language)}</Button>
               </div>
             </div>
           </div>
         </div>
 
         <div className="border-t border-slate-800 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center">
-          <p className="text-slate-400 text-sm">{copyrightLine(language, new Date().getFullYear())}</p>
+          <p className="text-[#D8C5A5] text-sm">{copyrightLine(language, new Date().getFullYear())}</p>
           <div className="flex gap-6 mt-4 md:mt-0">
-            <Link href="/privacy" className="text-slate-400 hover:text-white text-sm transition-colors">
+            <Link href="/privacy" className="text-[#D8C5A5] hover:text-white text-sm transition-colors">
               {footerText("privacyPolicy", language)}
             </Link>
-            <Link href="/terms" className="text-slate-400 hover:text-white text-sm transition-colors">
+            <Link href="/terms" className="text-[#D8C5A5] hover:text-white text-sm transition-colors">
               {footerText("termsOfService", language)}
             </Link>
-            <Link href="/shipping" className="text-slate-400 hover:text-white text-sm transition-colors">
+            <Link href="/shipping" className="text-[#D8C5A5] hover:text-white text-sm transition-colors">
               {footerText("shippingInfo", language)}
             </Link>
           </div>

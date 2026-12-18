@@ -54,7 +54,7 @@ export default function ResetPasswordPage() {
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
             <div className="text-center space-y-4">
-              <CheckCircle2 className="h-16 w-16 text-emerald-600 mx-auto" />
+              <CheckCircle2 className="h-16 w-16 text-[#087F68] mx-auto" />
               <h2 className="text-2xl font-bold">
                 {language === "ar" ? "تم إرسال البريد" : "Email sent!"}
               </h2>
@@ -130,7 +130,7 @@ export default function ResetPasswordPage() {
           </form>
 
           <div className="text-center text-sm">
-            <Link href="/login" className="text-emerald-600 hover:underline inline-flex items-center gap-1">
+            <Link href="/login" className="text-[#087F68] hover:underline inline-flex items-center gap-1">
               <ArrowLeft className="h-4 w-4" />
               {language === "ar" ? "العودة لتسجيل الدخول" : "Back to Sign In"}
             </Link>

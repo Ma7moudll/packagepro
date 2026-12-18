@@ -208,7 +208,7 @@ export default function SignupPage() {
               />
               <Label htmlFor="terms" className="text-sm cursor-pointer">
                 {language === "ar" ? "أوافق على" : "I agree to the"}{" "}
-                <Link href="/terms" className="text-emerald-600 hover:underline">
+                <Link href="/terms" className="text-[#087F68] hover:underline">
                   {language === "ar" ? "الشروط والأحكام" : "terms and conditions"}
                 </Link>
               </Label>
@@ -268,7 +268,7 @@ export default function SignupPage() {
             <span className="text-slate-600">
               {language === "ar" ? "لديك حساب بالفعل؟" : "Already have an account?"}{" "}
             </span>
-            <Link href="/login" className="text-emerald-600 hover:underline">
+            <Link href="/login" className="text-[#087F68] hover:underline">
               {language === "ar" ? "تسجيل الدخول" : "Sign in"}
             </Link>
           </div>

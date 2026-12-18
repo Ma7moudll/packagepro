@@ -119,7 +119,7 @@ export default function VerifyEmailPage() {
 
             {state === "success" && (
               <>
-                <CheckCircle2 className="h-16 w-16 text-emerald-600 mx-auto" />
+                <CheckCircle2 className="h-16 w-16 text-[#087F68] mx-auto" />
                 <h2 className="text-2xl font-bold">
                   {language === "ar" ? "تم التحقق من البريد!" : "Email verified!"}
                 </h2>
@@ -138,7 +138,7 @@ export default function VerifyEmailPage() {
 
             {state === "error" && (
               <>
-                <XCircle className="h-16 w-16 text-red-500 mx-auto" />
+                <XCircle className="h-16 w-16 text-red-600 mx-auto" />
                 <h2 className="text-2xl font-bold">
                   {language === "ar" ? "فشل التحقق" : "Verification failed"}
                 </h2>

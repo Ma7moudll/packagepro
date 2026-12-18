@@ -15,12 +15,16 @@ export function IntakeForm({
   children,
   successTitle = "Sent",
   successDescription = "We'll contact you",
+  errorTitle = "Error",
+  errorDescription = "Failed to submit. Please try again.",
 }: {
   source: FormIntakeSource
   className?: string
   children: React.ReactNode
   successTitle?: string
   successDescription?: string
+  errorTitle?: string
+  errorDescription?: string
 }) {
   const { toast } = useToast()
   const [submitting, setSubmitting] = useState(false)
@@ -36,8 +40,8 @@ export function IntakeForm({
       form.reset()
     } catch {
       toast({
-        title: "Error",
-        description: "Failed to submit. Please try again.",
+        title: errorTitle,
+        description: errorDescription,
         variant: "destructive",
       })
     } finally {

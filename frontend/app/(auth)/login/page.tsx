@@ -115,8 +115,8 @@ export default function SignInPage() {
           )}
 
           {needsVerification && (
-            <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 space-y-2">
-              <p className="text-sm text-emerald-800">
+            <div className="rounded-md border border-[#D8C5A5] bg-[#DDF1E9] p-3 space-y-2">
+              <p className="text-sm text-[#055E4D]">
                 {language === "ar"
                   ? "لم يصلك رابط التحقق؟"
                   : "Didn't receive the verification email?"}
@@ -139,7 +139,7 @@ export default function SignInPage() {
                   : "Resend verification email"}
               </Button>
               {resendState === "sent" && (
-                <p className="text-xs text-emerald-700">
+                <p className="text-xs text-[#055E4D]">
                   {language === "ar"
                     ? "إذا وُجد حساب غير مُوثّق بهذا البريد، فقد أُرسل رابط تحقق جديد. إن لم يصلك، حاول مرة أخرى لاحقًا."
                     : "If an unverified account exists for this email, a new verification link has been sent. If nothing arrives, try again later."}
@@ -200,7 +200,7 @@ export default function SignInPage() {
               </div>
               <Link
                 href="/reset-password"
-                className="text-sm text-emerald-600 hover:underline"
+                className="text-sm text-[#087F68] hover:underline"
               >
                 {language === "ar" ? "نسيت كلمة المرور؟" : "Forgot password?"}
               </Link>
@@ -228,7 +228,7 @@ export default function SignInPage() {
                   ? `/signup?redirect=${encodeURIComponent(callbackUrl)}`
                   : "/signup"
               }
-              className="text-emerald-600 hover:underline"
+              className="text-[#087F68] hover:underline"
             >
               {language === "ar" ? "سجل الآن" : "Sign up"}
             </Link>

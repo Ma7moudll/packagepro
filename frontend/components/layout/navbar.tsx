@@ -2,10 +2,19 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +31,7 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu"
-import { Menu, Package, ShoppingCart, Phone, User, LogOut, Settings, Shield, Building2, FileText } from "lucide-react"
+import { Menu, Package, ShoppingCart, Phone, User, LogOut, Settings, Shield, Building2, FileText, Loader2 } from "lucide-react"
 import { useCart } from "@/providers/cart-provider"
 import { useAuth } from "@/providers/auth-provider"
 import { useLanguage } from "@/providers/language-provider"
@@ -30,34 +39,88 @@ import { LanguageSwitcher } from "@/components/features/language-switcher"
 
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
+  const [loginEmail, setLoginEmail] = useState("")
+  const [loginPassword, setLoginPassword] = useState("")
+  const [loginError, setLoginError] = useState("")
+  const [loginLoading, setLoginLoading] = useState(false)
   const { items } = useCart()
-  const { user, logout } = useAuth()
+  const { user, logout, login } = useAuth()
   const { t, isRTL } = useLanguage()
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
   const pathname = usePathname()
+  const router = useRouter()
+
+  const handleLoginOpenChange = (open: boolean) => {
+    if (!open && loginLoading) return
+    setLoginOpen(open)
+    if (!open) {
+      setLoginError("")
+      setLoginPassword("")
+    }
+  }
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoginError("")
+    setLoginLoading(true)
+    try {
+      const { ok, reason } = await login(loginEmail, loginPassword)
+      if (!ok) {
+        if (reason === "EMAIL_NOT_VERIFIED") {
+          setLoginError(
+            isRTL
+              ? "لم يتم التحقق من بريدك الإلكتروني. يرجى التحقق من بريدك قبل تسجيل الدخول."
+              : "Your email is not verified. Please verify your email before signing in."
+          )
+        } else if (["CAPTCHA_REQUIRED", "CAPTCHA_UNAVAILABLE", "AUTH_STORAGE_UNAVAILABLE"].includes(reason || "")) {
+          setLoginError(
+            isRTL
+              ? "تعذر التحقق الأمني من تسجيل الدخول. حاول لاحقًا أو تواصل مع الدعم."
+              : "Security verification is unavailable. Try again later or contact support."
+          )
+        } else {
+          setLoginError(
+            isRTL
+              ? "البريد الإلكتروني أو كلمة المرور غير صحيحة"
+              : "Invalid email or password"
+          )
+        }
+        return
+      }
+      setLoginPassword("")
+      setLoginOpen(false)
+      router.refresh()
+    } catch {
+      setLoginError(
+        isRTL ? "حدث خطأ أثناء تسجيل الدخول" : "An error occurred during sign in"
+      )
+    } finally {
+      setLoginLoading(false)
+    }
+  }
 
   // The design editor is a full-screen app surface: the marketing nav only
   // crowds it (Packhelp-style editor has no site chrome over the canvas).
   if (pathname?.startsWith("/editor")) return null
   // Bounded receiver workspace uses compact operator chrome at320px.
-  if (pathname === "/receiving") return <header className="border-b bg-white"><nav aria-label={isRTL ? "التنقل" : "Navigation"} className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3"><Link href="/" className="font-bold text-slate-900">PackagePro</Link><LanguageSwitcher /></nav></header>
+  if (pathname === "/receiving") return <header data-site-header className="border-b border-white/10 bg-[#142D3B] text-white"><nav aria-label={isRTL ? "التنقل" : "Navigation"} className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3"><Link href="/" className="font-extrabold text-white">PackagePro</Link><LanguageSwitcher /></nav></header>
 
   return (
-    <header
-      className={`sticky top-0 z-50 w-full border-b bg-white backdrop-blur-sm ${isRTL ? "font-cairo" : ""}`}
+    <header data-site-header
+      className={`sticky top-0 z-50 w-full border-b border-white/10 bg-[#142D3B] text-white ${isRTL ? "font-display" : ""}`}
     >
       <div className="container mx-auto px-2 min-[360px]:px-3 sm:px-4">
         <div className={`flex h-16 items-center ${isRTL ? "flex-row-reverse" : "justify-between"}`}>
           {/* Logo */}
           <Link href="/" className={`flex items-center space-x-2 ${isRTL ? "space-x-reverse" : ""}`}>
-            <Package className="h-7 w-7 sm:h-8 sm:w-8 text-emerald-600" />
-            <span className="text-lg min-[360px]:text-xl sm:text-2xl font-bold text-slate-900">PackagePro</span>
+            <img src="/brand/packagepro-avatar-green-512.png" alt="PackagePro" className="h-10 w-10 rounded-xl" /><span className="text-xl font-extrabold [font-family:var(--font-manrope)] text-white">Package<span className="text-[#087F68]">Pro</span></span>
           </Link>
 
           {/* Desktop Navigation */}
           {/* Full nav needs ~1150px; below xl the hamburger takes over so the
               right-side actions never clip. */}
-          <NavigationMenu className="hidden xl:flex">
+          <NavigationMenu className="hidden xl:flex mx-auto">
             <NavigationMenuList>
               <NavigationMenuItem>
                 <NavigationMenuTrigger>{t("nav.products")}</NavigationMenuTrigger>
@@ -112,7 +175,7 @@ export function Navbar() {
                 <NavigationMenuLink asChild>
                   <Link
                     href="/editor"
-                    className="group inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50"
+                    className="group inline-flex h-9 w-max items-center justify-center rounded-md bg-transparent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#142D3B] disabled:pointer-events-none disabled:opacity-50"
                   >
                     {isRTL ? "محرر التصميم" : "Design Editor"}
                   </Link>
@@ -122,52 +185,8 @@ export function Navbar() {
               <NavigationMenuItem>
                 <NavigationMenuLink asChild>
                   <Link
-                    href="/templates"
-                    className="group inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {isRTL ? "قوالب" : "Templates"}
-                  </Link>
-                </NavigationMenuLink>
-              </NavigationMenuItem>
-
-              <NavigationMenuItem>
-                <NavigationMenuLink asChild>
-                  <Link
-                    href="/brief"
-                    className="group inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {isRTL ? "إرسال طلب مخصص" : "Send Brief"}
-                  </Link>
-                </NavigationMenuLink>
-              </NavigationMenuItem>
-
-              <NavigationMenuItem>
-                <NavigationMenuLink asChild>
-                  <Link
-                    href="/b2b"
-                    className="group inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {t("nav.b2b")}
-                  </Link>
-                </NavigationMenuLink>
-              </NavigationMenuItem>
-
-              <NavigationMenuItem>
-                <NavigationMenuLink asChild>
-                  <Link
-                    href="/about"
-                    className="group inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {t("nav.about")}
-                  </Link>
-                </NavigationMenuLink>
-              </NavigationMenuItem>
-
-              <NavigationMenuItem>
-                <NavigationMenuLink asChild>
-                  <Link
                     href="/contact"
-                    className="group inline-flex h-9 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50"
+                    className="group inline-flex h-9 w-max items-center justify-center rounded-md bg-transparent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#142D3B] disabled:pointer-events-none disabled:opacity-50"
                   >
                     {t("nav.contact")}
                   </Link>
@@ -182,7 +201,7 @@ export function Navbar() {
             <LanguageSwitcher />
 
             {/* Cart */}
-            <Button asChild variant="ghost" size="sm" className="relative">
+            <Button asChild variant="ghost" size="sm" className="relative text-white hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#142D3B]">
               <Link href="/cart">
                 <ShoppingCart className="h-5 w-5" />
                 {itemCount > 0 && (
@@ -201,7 +220,7 @@ export function Navbar() {
                     variant="ghost"
                     size="sm"
                     type="button"
-                    className={`flex items-center space-x-2 cursor-pointer ${isRTL ? "space-x-reverse" : ""}`}
+                    className={`flex items-center space-x-2 cursor-pointer text-white hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#142D3B] ${isRTL ? "space-x-reverse" : ""}`}
                   >
                     <User className="h-4 w-4 shrink-0" />
                     <span className="hidden sm:inline-block whitespace-nowrap max-w-[150px] truncate">
@@ -307,17 +326,20 @@ export function Navbar() {
               </DropdownMenu>
             ) : (
               <div className={`hidden sm:flex items-center space-x-2 ${isRTL ? "space-x-reverse" : ""}`}>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/login">{t("nav.login")}</Link>
+                <Button
+                  size="sm"
+                  type="button"
+                  className="bg-[#087F68] hover:bg-[#055E4D] text-white"
+                  onClick={() => setLoginOpen(true)}
+                >
+                  {t("nav.login")}
                 </Button>
-                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" asChild>
-                  <Link href="/signup">{t("nav.register")}</Link>
-                </Button>
+
               </div>
             )}
 
             {/* Contact Button */}
-            <Button asChild className="hidden 2xl:flex bg-emerald-600 hover:bg-emerald-700">
+            <Button asChild className="hidden 2xl:flex bg-[#087F68] hover:bg-[#055E4D]">
               <Link href="/contact">
                 <Phone className={`h-4 w-4 ${isRTL ? "ml-2" : "mr-2"}`} />
                 {isRTL ? "احصل على عرض سعر" : "Get Quote"}
@@ -327,42 +349,49 @@ export function Navbar() {
             {/* Mobile Menu */}
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="sm" className="xl:hidden">
+                <Button variant="ghost" size="sm" className="xl:hidden text-white hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#142D3B]">
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side={isRTL ? "left" : "right"} className="w-[300px] sm:w-[400px]">
-                <nav className={`flex flex-col space-y-4 mt-8 px-6 ${isRTL ? "text-right" : ""}`}>
-                  <Link href="/products" className="text-lg font-medium" onClick={() => setIsOpen(false)}>
+              <SheetContent side={isRTL ? "left" : "right"} className="w-[300px] sm:w-[400px] text-[#29343A]">
+                <nav className={`flex flex-col space-y-4 mt-8 px-6 text-[#29343A] ${isRTL ? "text-right" : ""}`}>
+                  <Link href="/products" className="text-lg font-medium text-[#29343A] hover:text-[#055E4D]" onClick={() => setIsOpen(false)}>
                     {t("nav.products")}
                   </Link>
-                  <Link href="/b2b" className="text-lg font-medium" onClick={() => setIsOpen(false)}>
+                  <Link href="/b2b" className="text-lg font-medium text-[#29343A] hover:text-[#055E4D]" onClick={() => setIsOpen(false)}>
                     {t("nav.b2b")}
                   </Link>
-                  <Link href="/editor" className="text-lg font-medium" onClick={() => setIsOpen(false)}>
+                  <Link href="/editor" className="text-lg font-medium text-[#29343A] hover:text-[#055E4D]" onClick={() => setIsOpen(false)}>
                     {isRTL ? "محرر التصميم" : "Design Editor"}
                   </Link>
 
-                  <Link href="/about" className="text-lg font-medium" onClick={() => setIsOpen(false)}>
+                  <Link href="/about" className="text-lg font-medium text-[#29343A] hover:text-[#055E4D]" onClick={() => setIsOpen(false)}>
                     {t("nav.about")}
                   </Link>
-                  <Link href="/blog" className="text-lg font-medium" onClick={() => setIsOpen(false)}>
+                  <Link href="/blog" className="text-lg font-medium text-[#29343A] hover:text-[#055E4D]" onClick={() => setIsOpen(false)}>
                     {t("nav.blog")}
                   </Link>
-                  <Link href="/contact" className="text-lg font-medium" onClick={() => setIsOpen(false)}>
+                  <Link href="/contact" className="text-lg font-medium text-[#29343A] hover:text-[#055E4D]" onClick={() => setIsOpen(false)}>
                     {t("nav.contact")}
                   </Link>
                   {!user && (
                     <>
-                      <Link href="/login" className="text-lg font-medium" onClick={() => setIsOpen(false)}>
+                      <button
+                        type="button"
+                        className={`text-lg font-medium text-[#29343A] hover:text-[#055E4D] ${isRTL ? "text-right" : "text-left"}`}
+                        onClick={() => {
+                          setIsOpen(false)
+                          setLoginOpen(true)
+                        }}
+                      >
                         {t("nav.login")}
-                      </Link>
-                      <Link href="/signup" className="text-lg font-medium" onClick={() => setIsOpen(false)}>
+                      </button>
+                      <Link href="/signup" className="text-lg font-medium text-[#29343A] hover:text-[#055E4D]" onClick={() => setIsOpen(false)}>
                         {t("nav.register")}
                       </Link>
                     </>
                   )}
-                  <Button asChild className="mt-4 bg-emerald-600 hover:bg-emerald-700">
+                  <Button asChild className="mt-4 bg-[#087F68] hover:bg-[#055E4D]">
                     <Link href="/contact" onClick={() => setIsOpen(false)}>
                       {isRTL ? "احصل على عرض سعر" : "Get Quote"}
                     </Link>
@@ -373,6 +402,105 @@ export function Navbar() {
           </div>
         </div>
       </div>
+
+      {/* Login popup (existing auth via useAuth().login) */}
+      <Dialog open={loginOpen} onOpenChange={handleLoginOpenChange}>
+        <DialogContent
+          dir={isRTL ? "rtl" : "ltr"}
+          className="text-[#29343A] sm:max-w-md"
+        >
+          <DialogHeader className={isRTL ? "text-right sm:text-right" : ""}>
+            <DialogTitle>{t("nav.login")}</DialogTitle>
+            <DialogDescription>
+              {isRTL
+                ? "أدخل بياناتك للوصول إلى حسابك"
+                : "Enter your credentials to access your account"}
+            </DialogDescription>
+          </DialogHeader>
+
+          {loginError && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {loginError}
+            </div>
+          )}
+
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="navbar-login-email">
+                {isRTL ? "البريد الإلكتروني" : "Email"}
+              </Label>
+              <Input
+                id="navbar-login-email"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                placeholder="example@email.com"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                required
+                disabled={loginLoading}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="navbar-login-password">
+                {isRTL ? "كلمة المرور" : "Password"}
+              </Label>
+              <Input
+                id="navbar-login-password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                required
+                disabled={loginLoading}
+              />
+            </div>
+
+            <div className="flex items-center justify-end">
+              <Link
+                href="/reset-password"
+                className="text-sm text-[#087F68] hover:underline"
+                onClick={() => setLoginOpen(false)}
+              >
+                {isRTL ? "نسيت كلمة المرور؟" : "Forgot password?"}
+              </Link>
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full bg-[#087F68] hover:bg-[#055E4D] text-white"
+              disabled={loginLoading}
+              aria-busy={loginLoading}
+            >
+              {loginLoading ? (
+                <>
+                  <Loader2 className={`h-4 w-4 animate-spin ${isRTL ? "ml-2" : "mr-2"}`} />
+                  {isRTL ? "جارٍ تسجيل الدخول..." : "Signing in..."}
+                </>
+              ) : (
+                t("nav.login")
+              )}
+            </Button>
+          </form>
+
+          <div className="text-center text-sm">
+            <span className="text-slate-500">
+              {isRTL ? "ليس لديك حساب؟" : "Don't have an account?"}{" "}
+            </span>
+            <Link
+              href="/signup"
+              className="text-[#087F68] hover:underline"
+              onClick={() => setLoginOpen(false)}
+            >
+              {t("nav.register")}
+            </Link>
+          </div>
+        </DialogContent>
+      </Dialog>
     </header>
   )
 }
