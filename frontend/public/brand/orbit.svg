@@ -1,0 +1,151 @@
+<svg id="svg-orbit-full" dir="ltr" style="direction:ltr;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" class="max-w-[540px]" role="img" aria-label="PackagePro circular 6-stage animated packaging cycle">
+        <style>
+          .pp-ring-dash {
+            stroke-dasharray: 10 10;
+            animation: ppDash 1.4s linear infinite;
+          }
+          @keyframes ppDash {
+            from { stroke-dashoffset: 20; }
+            to { stroke-dashoffset: 0; }
+          }
+          .pp-orbit-runner {
+            transform-origin: 300px 300px;
+            animation: ppOrbit 9s linear infinite;
+          }
+          .pp-orbit-runner-2 {
+            transform-origin: 300px 300px;
+            animation: ppOrbit 9s linear -4.5s infinite;
+          }
+          @keyframes ppOrbit {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+          }
+          .pp-gear-spin {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: ppGear 5s linear infinite;
+          }
+          @keyframes ppGear {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+          }
+          .pp-hub-pulse {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: ppPulse 3s ease-in-out infinite;
+          }
+          @keyframes ppPulse {
+            0%, 100% { transform: scale(1); opacity: 0.25; }
+            50% { transform: scale(1.16); opacity: 0.45; }
+          }
+          .pp-node-pop {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: ppPop 3.2s ease-in-out infinite;
+          }
+          @keyframes ppPop {
+            0%, 40%, 100% { transform: scale(1); }
+            55% { transform: scale(1.14); }
+            70% { transform: scale(1); }
+          }
+          .pp-delay-2 { animation-delay: 0.8s; }
+          .pp-delay-3 { animation-delay: 1.6s; }
+        </style>
+
+        <!-- Subtle Concentric Guide Rings -->
+        <circle cx="300" cy="300" r="245" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1"></circle>
+        <circle cx="300" cy="300" r="185" fill="none" stroke="#1F3E50" stroke-width="14"></circle>
+        <circle cx="300" cy="300" r="185" fill="none" stroke="#5ED4BA" stroke-width="2.5" stroke-linecap="round" class="pp-ring-dash"></circle>
+        <circle cx="300" cy="300" r="118" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"></circle>
+
+        <!-- Subtle Spoke Connectors -->
+        <g stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1.2" stroke-dasharray="4 4">
+          <line x1="300" y1="210" x2="300" y2="115"></line>
+          <line x1="378" y1="255" x2="460" y2="207"></line>
+          <line x1="378" y1="345" x2="460" y2="393"></line>
+          <line x1="300" y1="390" x2="300" y2="485"></line>
+          <line x1="222" y1="345" x2="140" y2="393"></line>
+          <line x1="222" y1="255" x2="140" y2="207"></line>
+        </g>
+
+        <!-- Orbiting Mini Parcels (Follow 360° circle) -->
+        <g class="pp-orbit-runner">
+          <g transform="translate(300, 115)">
+            <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#D8C5A5" stroke="#142D3B" stroke-width="2"></rect>
+            <rect x="-4" y="-11" width="8" height="22" fill="#087F68"></rect>
+          </g>
+        </g>
+        <g class="pp-orbit-runner-2">
+          <g transform="translate(300, 115)">
+            <rect x="-15" y="-11" width="30" height="22" rx="4" fill="#087F68" stroke="#F7F5EF" stroke-width="1.8"></rect>
+            <rect x="-4" y="-11" width="8" height="22" fill="#DDF1E9"></rect>
+          </g>
+        </g>
+
+        <!-- Center Brand Hub -->
+        <g transform="translate(300, 300)">
+          <circle r="86" fill="#087F68" class="pp-hub-pulse"></circle>
+          <circle r="76" fill="#1F3E50" stroke="#5ED4BA" stroke-width="2"></circle>
+          <!-- P-Box Icon -->
+          <g transform="translate(-24, -44)" fill="none" stroke-linejoin="round" stroke-linecap="round">
+            <polygon points="24,4 44,14 44,34 24,44 4,34 4,14" stroke="#F7F5EF" stroke-width="2.6"></polygon>
+            <path d="M4 14 L24 24 L44 14 M24 24 L24 44" stroke="#5ED4BA" stroke-width="2.4"></path>
+            <path d="M14 19 v16 M14 19 h7 a4 4 0 0 1 0 8 h-7" stroke="#5ED4BA" stroke-width="3.2"></path>
+          </g>
+          <text y="22" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">Package<tspan fill="#5ED4BA">Pro</tspan></text>
+          <text y="40" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#D2DFE5">تغليفك علينا</text>
+        </g>
+
+        <!-- Stage 1: PRODUCT (Top, 0°) -->
+        <g transform="translate(300, 115)">
+          <circle r="22" fill="#087F68" stroke="#142D3B" stroke-width="4" class="pp-node-pop"></circle>
+          <path d="M-7 -2 l7 -4 l7 4 v7 l-7 4 l-7 -4 z M-7 -2 l7 4 l7 -4" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"></path>
+          <text y="-36" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="12" font-weight="800" fill="#F7F5EF">1. PRODUCT</text>
+          <text class="ar-sub" y="-53" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11.5" fill="#9BB3BF">اختيار المنتج</text>
+        </g>
+
+        <!-- Stage 2: DESIGN (Top-Right, 60°) -->
+        <g transform="translate(460, 207)">
+          <circle r="22" fill="#1F3E50" stroke="#5ED4BA" stroke-width="2.5"></circle>
+          <path d="M-6 6 l10 -10 l2.5 2.5 l-10 10 l-3.5 1 z" fill="none" stroke="#5ED4BA" stroke-width="1.8" stroke-linejoin="round"></path>
+          <text x="34" y="-6" text-anchor="start" font-family="Manrope, Arial, sans-serif" font-size="12" font-weight="800" fill="#F7F5EF">2. DESIGN</text>
+          <text class="ar-sub" x="34" y="13" text-anchor="start" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11.5" fill="#9BB3BF">التصميم وخطوط القص</text>
+        </g>
+
+        <!-- Stage 3: QUOTE (Bottom-Right, 120°) -->
+        <g transform="translate(460, 393)">
+          <circle r="22" fill="#087F68" stroke="#142D3B" stroke-width="4" class="pp-node-pop pp-delay-2"></circle>
+          <rect x="-6" y="-8" width="12" height="16" rx="2" fill="none" stroke="#FFFFFF" stroke-width="1.8"></rect>
+          <line x1="-3" y1="-2" x2="3" y2="-2" stroke="#FFFFFF" stroke-width="1.6"></line>
+          <line x1="-3" y1="3" x2="3" y2="3" stroke="#FFFFFF" stroke-width="1.6"></line>
+          <text x="34" y="-4" text-anchor="start" font-family="Manrope, Arial, sans-serif" font-size="12" font-weight="800" fill="#5ED4BA">3. QUOTE</text>
+          <text class="ar-sub" x="34" y="15" text-anchor="start" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11.5" fill="#9BB3BF">عرض سعر واحد</text>
+        </g>
+
+        <!-- Stage 4: PRODUCE (Bottom, 180°) -->
+        <g transform="translate(300, 485)">
+          <circle r="22" fill="#1F3E50" stroke="#D8C5A5" stroke-width="2.5"></circle>
+          <g class="pp-gear-spin" stroke="#D8C5A5" stroke-width="2" fill="none">
+            <circle cx="0" cy="0" r="5.5"></circle>
+            <path d="M0 -10 v2.6 M0 7.4 v2.6 M-10 0 h2.6 M7.4 0 h2.6 M-7 -7 l2 2 M5 5 l2 2 M7 -7 l-2 2 M-5 5 l-2 2" stroke-linecap="round"></path>
+          </g>
+          <text y="42" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="12" font-weight="800" fill="#D8C5A5">4. PRODUCE</text>
+          <text class="ar-sub" y="60" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11.5" fill="#9BB3BF">التصنيع والإنتاج</text>
+        </g>
+
+        <!-- Stage 5: QC CHECK (Bottom-Left, 240°) -->
+        <g transform="translate(140, 393)">
+          <circle r="22" fill="#5ED4BA" stroke="#142D3B" stroke-width="4" class="pp-node-pop pp-delay-3"></circle>
+          <path d="M-7 0 l4.5 4.5 l9 -9" fill="none" stroke="#142D3B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+          <text x="-34" y="-4" text-anchor="end" font-family="Manrope, Arial, sans-serif" font-size="12" font-weight="800" fill="#5ED4BA">5. QC CHECK</text>
+          <text class="ar-sub" x="-34" y="15" text-anchor="end" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11.5" fill="#9BB3BF">فحص الجودة</text>
+        </g>
+
+        <!-- Stage 6: SHIP (Top-Left, 300°) -->
+        <g transform="translate(140, 207)">
+          <circle r="22" fill="#D8C5A5" stroke="#142D3B" stroke-width="4"></circle>
+          <path d="M-7 0 h12 M1 -5 l5 5 l-5 5" fill="none" stroke="#142D3B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+          <text x="-34" y="-6" text-anchor="end" font-family="Manrope, Arial, sans-serif" font-size="12" font-weight="800" fill="#D8C5A5">6. SHIP</text>
+          <text class="ar-sub" x="-34" y="13" text-anchor="end" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11.5" fill="#9BB3BF">الشحن والتسليم</text>
+        </g>
+      </svg>

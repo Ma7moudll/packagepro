@@ -1,0 +1,170 @@
+<svg id="svg-pipeline-full" dir="ltr" style="direction:ltr;" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 300" width="100%" role="img" aria-label="PackagePro full end-to-end packaging pipeline">
+        <style>
+          .pp-belt-dash {
+            stroke-dasharray: 12 12;
+            animation: ppBelt 1.05s linear infinite;
+          }
+          @keyframes ppBelt {
+            from { stroke-dashoffset: 24; }
+            to { stroke-dashoffset: 0; }
+          }
+          .pp-parcel-1 {
+            animation: ppTravel 8.4s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+          }
+          .pp-parcel-2 {
+            animation: ppTravel 8.4s cubic-bezier(0.42, 0, 0.58, 1) 4.2s infinite;
+            opacity: 0;
+          }
+          @keyframes ppTravel {
+            0%   { transform: translateX(-110px); opacity: 0; }
+            8%   { opacity: 1; }
+            90%  { opacity: 1; }
+            100% { transform: translateX(910px); opacity: 0; }
+          }
+          .pp-scan {
+            animation: ppScan 2s ease-in-out infinite;
+          }
+          @keyframes ppScan {
+            0%, 100% { opacity: 0.14; }
+            50% { opacity: 0.48; }
+          }
+          .pp-gear {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: ppSpin 5s linear infinite;
+          }
+          @keyframes ppSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+          }
+          .pp-ping {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: ppPing 2.4s ease-out infinite;
+          }
+          @keyframes ppPing {
+            0% { transform: scale(0.8); opacity: 0.7; }
+            100% { transform: scale(1.9); opacity: 0; }
+          }
+          .pp-pop {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: ppPop 2.8s ease-in-out infinite;
+          }
+          @keyframes ppPop {
+            0%, 40%, 100% { transform: scale(1); }
+            52% { transform: scale(1.18); }
+            64% { transform: scale(1); }
+          }
+          .pp-d2 { animation-delay: 0.4s; }
+          .pp-d3 { animation-delay: 0.8s; }
+          .pp-d4 { animation-delay: 1.2s; }
+          .pp-d5 { animation-delay: 1.6s; }
+          .pp-d6 { animation-delay: 2.0s; }
+        </style>
+
+        <defs>
+          <clipPath id="pp-belt-clip">
+            <rect x="30" y="102" width="860" height="106"></rect>
+          </clipPath>
+        </defs>
+
+        <!-- Subtle Architectural Grid -->
+        <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+          <line x1="30" y1="68" x2="890" y2="68"></line>
+          <line x1="30" y1="234" x2="890" y2="234"></line>
+          <line x1="110" y1="30" x2="110" y2="255"></line>
+          <line x1="250" y1="30" x2="250" y2="255"></line>
+          <line x1="390" y1="30" x2="390" y2="255"></line>
+          <line x1="530" y1="30" x2="530" y2="255"></line>
+          <line x1="670" y1="30" x2="670" y2="255"></line>
+          <line x1="810" y1="30" x2="810" y2="255"></line>
+        </g>
+
+        <!-- Conveyor Belt Base -->
+        <rect x="30" y="206" width="860" height="16" rx="8" fill="#1F3E50"></rect>
+        <line x1="48" y1="214" x2="872" y2="214" stroke="#5ED4BA" stroke-width="2.6" stroke-linecap="round" class="pp-belt-dash"></line>
+
+        <!-- Stage 1: PRODUCT -->
+        <g transform="translate(110, 74)">
+          <circle cx="0" cy="0" r="16" fill="#087F68" opacity="0.35" class="pp-ping"></circle>
+          <circle cx="0" cy="0" r="15" fill="#087F68"></circle>
+          <path d="M-6 -2 l6 -4 l6 4 v6 l-6 4 l-6 -4 z M-6 -2 l6 4 l6 -4" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"></path>
+          <text id="lbl-1" x="0" y="-26" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F7F5EF">1. PRODUCT</text>
+          <text id="sub-1" x="0" y="-42" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11" fill="#9BB3BF">اختيار المنتج</text>
+          <line x1="0" y1="16" x2="0" y2="132" stroke="#087F68" stroke-width="1.5" stroke-dasharray="4 4"></line>
+        </g>
+
+        <!-- Stage 2: DESIGN -->
+        <g transform="translate(250, 74)">
+          <circle cx="0" cy="0" r="15" fill="#1F3E50" stroke="#5ED4BA" stroke-width="2"></circle>
+          <path d="M-5 5 l8 -8 l2 2 l-8 8 l-3 1 z" fill="none" stroke="#5ED4BA" stroke-width="1.6" stroke-linejoin="round"></path>
+          <text id="lbl-2" x="0" y="-26" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#F7F5EF">2. DESIGN</text>
+          <text id="sub-2" x="0" y="-42" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11" fill="#9BB3BF">التصميم وDie-cut</text>
+          <line x1="0" y1="16" x2="0" y2="132" stroke="#5ED4BA" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.6"></line>
+        </g>
+
+        <!-- Stage 3: QUOTE -->
+        <g transform="translate(390, 74)">
+          <circle cx="0" cy="0" r="15" fill="#087F68" class="pp-pop pp-d2"></circle>
+          <rect x="-5" y="-6" width="10" height="12" rx="1.5" fill="none" stroke="#FFFFFF" stroke-width="1.6"></rect>
+          <line x1="-2.5" y1="-2" x2="2.5" y2="-2" stroke="#FFFFFF" stroke-width="1.4"></line>
+          <line x1="-2.5" y1="2" x2="2.5" y2="2" stroke="#FFFFFF" stroke-width="1.4"></line>
+          <text id="lbl-3" x="0" y="-26" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5ED4BA">3. QUOTE</text>
+          <text id="sub-3" x="0" y="-42" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11" fill="#9BB3BF">عرض سعر واحد</text>
+          <line x1="0" y1="16" x2="0" y2="132" stroke="#087F68" stroke-width="1.5" stroke-dasharray="4 4"></line>
+        </g>
+
+        <!-- Stage 4: MANUFACTURE -->
+        <g transform="translate(530, 74)">
+          <circle cx="0" cy="0" r="15" fill="#1F3E50" stroke="#D8C5A5" stroke-width="2"></circle>
+          <g class="pp-gear" stroke="#D8C5A5" stroke-width="1.8" fill="none">
+            <circle cx="0" cy="0" r="4.5"></circle>
+            <path d="M0 -8 v2.2 M0 5.8 v2.2 M-8 0 h2.2 M5.8 0 h2.2 M-5.6 -5.6 l1.6 1.6 M4 4 l1.6 1.6 M5.6 -5.6 l-1.6 1.6 M-4 4 l-1.6 1.6" stroke-linecap="round"></path>
+          </g>
+          <text id="lbl-4" x="0" y="-26" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#D8C5A5">4. PRODUCE</text>
+          <text id="sub-4" x="0" y="-42" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11" fill="#9BB3BF">التصنيع والإنتاج</text>
+          <line x1="0" y1="16" x2="0" y2="132" stroke="#D8C5A5" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.65"></line>
+        </g>
+
+        <!-- Stage 5: QC CHECK -->
+        <g transform="translate(670, 74)">
+          <rect x="-26" y="34" width="52" height="98" rx="4" fill="#5ED4BA" class="pp-scan"></rect>
+          <circle cx="0" cy="0" r="15" fill="#5ED4BA" class="pp-pop pp-d4"></circle>
+          <path d="M-5 0 l3.5 3.5 l7 -7" fill="none" stroke="#142D3B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
+          <text id="lbl-5" x="0" y="-26" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5ED4BA">5. QC CHECK</text>
+          <text id="sub-5" x="0" y="-42" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11" fill="#9BB3BF">فحص الجودة</text>
+        </g>
+
+        <!-- Stage 6: SHIP & DELIVER -->
+        <g transform="translate(810, 74)">
+          <circle cx="0" cy="0" r="16" fill="#D8C5A5" opacity="0.3" class="pp-ping pp-d6"></circle>
+          <circle cx="0" cy="0" r="15" fill="#D8C5A5"></circle>
+          <path d="M-6 0 h10 M1 -4 l4 4 l-4 4" fill="none" stroke="#142D3B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+          <text id="lbl-6" x="0" y="-26" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#D8C5A5">6. SHIP</text>
+          <text id="sub-6" x="0" y="-42" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="11" fill="#9BB3BF">الشحن والتسليم</text>
+          <line x1="0" y1="16" x2="0" y2="132" stroke="#D8C5A5" stroke-width="1.5" stroke-dasharray="4 4"></line>
+        </g>
+
+        <!-- Moving Parcels on Conveyor -->
+        <g clip-path="url(#pp-belt-clip)">
+          <!-- Parcel 1: Kraft Mailer Box -->
+          <g class="pp-parcel-1">
+            <rect x="0" y="142" width="84" height="62" rx="6" fill="#D8C5A5" stroke="#142D3B" stroke-width="2.5"></rect>
+            <rect x="34" y="142" width="16" height="62" fill="#087F68"></rect>
+            <rect x="8" y="152" width="18" height="10" rx="2" fill="#FFFFFF" opacity="0.9"></rect>
+            <text x="42" y="180" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF">P</text>
+          </g>
+
+          <!-- Parcel 2: Emerald Rigid Box -->
+          <g class="pp-parcel-2">
+            <rect x="0" y="152" width="90" height="52" rx="6" fill="#087F68" stroke="#F7F5EF" stroke-width="2"></rect>
+            <rect x="37" y="152" width="16" height="52" fill="#DDF1E9" opacity="0.95"></rect>
+            <circle cx="17" cy="170" r="5.5" fill="#F7F5EF" opacity="0.85"></circle>
+            <text x="45" y="184" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="13" font-weight="800" fill="#142D3B">P</text>
+          </g>
+        </g>
+
+        <!-- Footer Wordmark -->
+        <text x="460" y="268" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#D2DFE5" letter-spacing="1.4">PACKAGEPRO · PACKAGING, MANAGED.</text>
+      </svg>

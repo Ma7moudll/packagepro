@@ -1,0 +1,6 @@
+<svg id="svg-loader" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="76" height="76" role="img" aria-label="PackagePro loader">
+<g fill="none" stroke-linejoin="round" stroke-linecap="round">
+<polygon points="32,7 54,19 54,45 32,57 10,45 10,19" stroke="#D6D0C2" stroke-width="3"></polygon>
+<polygon class="loader-path" points="32,7 54,19 54,45 32,57 10,45 10,19" stroke="#142D3B" stroke-width="3.2"></polygon>
+<path class="loader-p" d="M24 23 v20 M24 23 h9 a5.5 5.5 0 0 1 0 11 h-9" stroke="#087F68" stroke-width="4"></path>
+</g></svg>

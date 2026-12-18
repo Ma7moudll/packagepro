@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 50" width="840" height="200">
+
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <polygon points="24,5 43,15 43,35 24,45 5,35 5,15" stroke="#142D3B" stroke-width="2.6" fill="#F7F5EF"/>
+    <path d="M5 15 L24 25 L43 15" stroke="#142D3B" stroke-width="2.6"/>
+    <path d="M24 25 L24 45" stroke="#087F68" stroke-width="2.6"/>
+    <path d="M15 20 v16 M15 20 h7 a4 4 0 0 1 0 8 h-7" stroke="#087F68" stroke-width="3.2"/>
+  </g>
+  <text x="58" y="33" font-family="Manrope, Inter, Arial, sans-serif" font-weight="800" font-size="24" letter-spacing="-0.5" fill="#142D3B">Package<tspan fill="#087F68">Pro</tspan></text>
+</svg>
