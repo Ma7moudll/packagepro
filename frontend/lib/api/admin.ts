@@ -177,15 +177,118 @@ export interface AdminSample {
   }
 }
 
-// Phase 1 product publishing + Rate Cards (backend 72a5ad1).
-// No admin product list/create/edit endpoint exists yet; products are
-// read from the public catalog and publish/unpublish are admin-gated.
-export interface AdminCatalogProduct {
-  id: string; slug: string; name: string; status: string;
-  catalogPreview: boolean; previewOnly: boolean; moq: number;
-  priceFrom: number | null; currency: string; customisation?: string;
-  isActive?: boolean;
+// Phase 1 product publishing + Rate Cards, extended by P0 Admin
+// Product CRUD. Products are listed/created/edited through the
+// ADMIN-gated /admin/products endpoints (drafts and archived rows
+// included); the public catalog is only used to offer subcategory
+// options for the create/edit form, because there is no admin
+// category endpoint. Status is the sole commercial truth,
+// catalogPreview is display-only, and isActive is a deprecated
+// derived mirror (published || catalogPreview) that the backend
+// syncs on every write and rejects as input — never send it.
+export type AdminProductStatus =
+  | 'draft'
+  | 'ready_for_review'
+  | 'published'
+  | 'archived'
+export type AdminProductCustomisation = 'custom' | 'plain' | 'pre_printed'
+
+export interface AdminProductDimensions {
+  length: number
+  width: number
+  height: number
+  unit?: string
 }
+
+export interface AdminProductCategoryRef {
+  id: string
+  slug: string
+  name: string
+}
+
+export interface AdminProductSubcategoryRef extends AdminProductCategoryRef {
+  categoryId?: string
+  category?: AdminProductCategoryRef | null
+}
+
+export interface AdminProduct {
+  id: string
+  subcategoryId: string
+  slug: string
+  name: string
+  shortDescription?: string | null
+  description?: string | null
+  customisation: AdminProductCustomisation | string
+  productType: string
+  boxType?: string | null
+  moq: number
+  sizeUnit: string
+  baseSizes?: unknown
+  minDimensions?: AdminProductDimensions | Record<string, unknown> | null
+  maxDimensions?: AdminProductDimensions | Record<string, unknown> | null
+  /** Catalog anchor only; never edited here and never a substitute
+   *  for an approved exact-match Rate Card price. */
+  priceFrom?: string | number | null
+  thumbnail?: string | null
+  gallery?: string[]
+  ecoFlags?: Record<string, unknown> | null
+  filters?: Record<string, unknown> | null
+  editorDefaults?: Record<string, unknown> | null
+  /** @deprecated Derived mirror of status/catalogPreview
+   *  (published || catalogPreview), recomputed by the backend.
+   *  Read-only: rejected as input. Derive availability from
+   *  status + catalogPreview instead. */
+  isActive?: boolean
+  status: AdminProductStatus | string
+  catalogPreview: boolean
+  /** Backend-derived: not published but catalog-preview visible. */
+  previewOnly?: boolean
+  isBestseller?: boolean
+  isNew?: boolean
+  createdAt?: string
+  updatedAt?: string
+  subcategory?: AdminProductSubcategoryRef | null
+  category?: AdminProductCategoryRef | null
+}
+
+/** Fields accepted at create (strict schema: unknown fields and
+ *  isActive/priceFrom are rejected). Publishing at create or via
+ *  PATCH is held to the same validation as the publish endpoint. */
+export interface AdminProductCreateInput {
+  subcategoryId: string
+  slug: string
+  name: string
+  shortDescription?: string | null
+  description?: string | null
+  customisation?: AdminProductCustomisation
+  productType?: string
+  boxType?: string | null
+  moq?: number
+  sizeUnit?: string
+  minDimensions?: AdminProductDimensions | null
+  maxDimensions?: AdminProductDimensions | null
+  thumbnail?: string | null
+  gallery?: string[]
+  ecoFlags?: Record<string, unknown> | null
+  filters?: Record<string, unknown> | null
+  editorDefaults?: Record<string, unknown> | null
+  isBestseller?: boolean
+  isNew?: boolean
+  status?: AdminProductStatus
+  catalogPreview?: boolean
+}
+
+export type AdminProductUpdateInput = Partial<AdminProductCreateInput>
+
+export interface AdminSubcategoryOption {
+  id: string
+  slug: string
+  name: string
+  categoryId?: string
+  categoryName?: string
+  categorySlug?: string
+}
+
 export interface RateCard {
   id: string; productId: string; materialCode: string;
   unitPrice: string | number; currency: string;
@@ -197,15 +300,66 @@ export interface RateCard {
   rejectReason: string | null; rejectedById: string | null; rejectedAt: string | null;
   createdAt: string;
 }
+
+interface CatalogCategoryNode {
+  id: string
+  slug: string
+  name: string
+  subcategories?: { id: string; slug: string; name: string }[]
+}
+
 export const adminProductsApi = {
-  listCatalogProducts: async (): Promise<AdminCatalogProduct[]> => {
-    const res = await apiGet<any[]>('/catalog')
-    const out: AdminCatalogProduct[] = []
-    for (const c of res.data ?? []) for (const s of c.subcategories ?? []) for (const p of s.products ?? []) out.push(p)
+  /** The admin list paginates (default limit 20, max 100); fetch
+   *  every page so drafts/archived rows are never silently cut. */
+  listProducts: async () => {
+    const first = await apiGet<AdminProduct[]>('/admin/products', {
+      page: '1',
+      limit: '100',
+    })
+    const totalPages = first.pagination?.totalPages ?? 1
+    if (totalPages <= 1) return first
+    const rest = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, i) =>
+        apiGet<AdminProduct[]>('/admin/products', {
+          page: String(i + 2),
+          limit: '100',
+        }),
+      ),
+    )
+    return {
+      ...first,
+      data: [...(first.data ?? []), ...rest.flatMap((r) => r.data ?? [])],
+    }
+  },
+  getProduct: (id: string) =>
+    apiGet<AdminProduct>(`/admin/products/${encodeURIComponent(id)}`),
+  createProduct: (data: AdminProductCreateInput) =>
+    apiPost<AdminProduct>('/admin/products', data),
+  updateProduct: (id: string, data: AdminProductUpdateInput) =>
+    apiPatch<AdminProduct>(`/admin/products/${encodeURIComponent(id)}`, data),
+  /** Subcategory options from the public catalog's nested
+   *  categories (no admin category endpoint exists). Callers merge
+   *  in subcategories seen on admin products, which may belong to
+   *  categories the public catalog does not expose. */
+  listSubcategoryOptions: async (): Promise<AdminSubcategoryOption[]> => {
+    const res = await apiGet<CatalogCategoryNode[]>('/catalog')
+    const out: AdminSubcategoryOption[] = []
+    for (const c of res.data ?? []) {
+      for (const s of c.subcategories ?? []) {
+        out.push({
+          id: s.id,
+          slug: s.slug,
+          name: s.name,
+          categoryId: c.id,
+          categoryName: c.name,
+          categorySlug: c.slug,
+        })
+      }
+    }
     return out
   },
-  publish: (id: string) => apiPost<any>(`/admin/products/${id}/publish`, {}),
-  unpublish: (id: string) => apiPost<any>(`/admin/products/${id}/unpublish`, {}),
+  publish: (id: string) => apiPost<AdminProduct>(`/admin/products/${id}/publish`, {}),
+  unpublish: (id: string) => apiPost<AdminProduct>(`/admin/products/${id}/unpublish`, {}),
   listRateCards: (productId?: string) => apiGet<RateCard[]>('/admin/rate-cards', productId ? { productId } : undefined),
   createRateCard: (data: Record<string, unknown>) => apiPost<RateCard>('/admin/rate-cards', data),
   submitRateCard: (id: string) => apiPost<RateCard>(`/admin/rate-cards/${id}/submit`, {}),
