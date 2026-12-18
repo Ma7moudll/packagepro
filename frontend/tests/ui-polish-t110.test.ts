@@ -27,7 +27,7 @@ test("T110: the cart quantity input fits 3–4 digits", () => {
 })
 
 test("T110: the checkout item line carries the currency suffix like every other row", () => {
-  assert.match(checkout, /\{formatMoney\(item\.totalPrice, currency\)\}/)
+  assert.match(checkout, /item\.totalPrice == null \? \(language === "ar" \? "السعر عند الطلب" : "Price on request"\) : formatMoney\(item\.totalPrice, currency\)/); assert.match(cart, /unavailableCartLines\(cart\?\.items\)\.length > 0 \? \(\s*<Button className="w-full" size="lg" disabled>/)
   assert.doesNotMatch(checkout, /\{item\.totalPrice\.toFixed\(2\)\}/)
 })
 
