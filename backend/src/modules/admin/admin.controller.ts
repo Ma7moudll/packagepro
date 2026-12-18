@@ -2,7 +2,7 @@ import {parseAdminListQuery} from './admin-list-query';
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { sumByCurrency } from "../../utils/currency-summary";
 import { prisma } from '../../lib/prisma';
-import { NotFoundError, ValidationError } from '../../utils/errors';
+import { AppError, NotFoundError, ValidationError } from '../../utils/errors';
 import type { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import {
   createVendorPriceTier,
@@ -22,6 +22,14 @@ import {
   unpublishAdminProduct,
   updateAdminProduct,
 } from './admin-product.service';
+import {
+  approveRateCard as approveRateCardService,
+  createRateCard as createRateCardService,
+  rejectRateCard as rejectRateCardService,
+  submitRateCard as submitRateCardService,
+  updateRateCard as updateRateCardService,
+  withdrawRateCard as withdrawRateCardService,
+} from './rate-card.service';
 
 const updateVendorSchema = z.object({
   isActive: z.boolean().optional(),
@@ -388,40 +396,30 @@ export class AdminController {
     const data = await unpublishAdminProduct(user.userId, id);
     return reply.send({ success: true, data });
   }
+  private async rateCardReply(reply: FastifyReply, status: number, run: () => Promise<unknown>) {
+    try {
+      const data = await run();
+      return reply.code(status).send({ success: true, data });
+    } catch (e) {
+      if (e instanceof AppError) {
+        const conflict = e.message.match(/^(RATE_CARD_[A-Z_]+)(?::(.+))?$/);
+        return reply.code(e.statusCode).send({
+          success: false,
+          error: conflict ? conflict[1] : e.message,
+          ...(conflict?.[2] ? { status: conflict[2] } : {}),
+        });
+      }
+      throw e;
+    }
+  }
   async createRateCard(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as AuthenticatedRequest).user;
-    const body = request.body as any;
-    if (body.minQuantity != null && body.maxQuantity != null && body.minQuantity > body.maxQuantity) {
-      return reply.code(400).send({ success: false, error: 'minQuantity must not exceed maxQuantity' });
-    }
-    const unitPrice = typeof body.unitPrice === 'string' ? Number(body.unitPrice) : body.unitPrice;
-    if (typeof unitPrice !== 'number' || !Number.isFinite(unitPrice) || unitPrice <= 0) {
-      return reply.code(400).send({ success: false, error: 'unitPrice must be a positive number' });
-    }
-    if (!body.productId || typeof body.productId !== 'string') {
-      return reply.code(400).send({ success: false, error: 'productId is required' });
-    }
-    if (!body.materialCode || typeof body.materialCode !== 'string') {
-      return reply.code(400).send({ success: false, error: 'materialCode is required' });
-    }
-    const product = await prisma.product.findUnique({ where: { id: body.productId } });
-    if (!product) return reply.code(404).send({ success: false, error: 'Product not found' });
-    const card = await prisma.rateCard.create({
-      data: {
-        productId: body.productId,
-        materialCode: body.materialCode,
-        unitPrice,
-        currency: 'EGP',
-        minQuantity: body.minQuantity ?? null,
-        maxQuantity: body.maxQuantity ?? null,
-        variantId: body.variantId ?? null,
-        sizeCode: body.sizeCode ?? null,
-        validFrom: body.validFrom ? new Date(body.validFrom) : null,
-        validUntil: body.validUntil ? new Date(body.validUntil) : null,
-        createdById: user.userId,
-      },
-    });
-    return reply.code(201).send({ success: true, data: card });
+    return this.rateCardReply(reply, 201, () => createRateCardService(user.userId, request.body));
+  }
+  async updateRateCard(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
+    const { id } = request.params as { id: string };
+    return this.rateCardReply(reply, 200, () => updateRateCardService(user.userId, id, request.body));
   }
   async getRateCard(request: FastifyRequest, reply: FastifyReply) {
     const { id } = request.params as { id: string };
@@ -441,45 +439,27 @@ export class AdminController {
     return reply.send({ success: true, data: cards });
   }
   async submitRateCard(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
     const { id } = request.params as { id: string };
-    const card = await prisma.rateCard.findUnique({ where: { id } });
-    if (!card) return reply.code(404).send({ success: false, error: 'Rate card not found' });
-    const { canSubmit } = await import('../catalog/rate-card');
-    if (!canSubmit(card)) {
-      return reply.code(409).send({ success: false, error: 'RATE_CARD_NOT_SUBMITTABLE', status: card.status });
-    }
-    const updated = await prisma.rateCard.update({ where: { id }, data: { status: 'pending_approval' } });
-    return reply.send({ success: true, data: updated });
+    return this.rateCardReply(reply, 200, () => submitRateCardService(user.userId, id));
+  }
+  async withdrawRateCard(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
+    const { id } = request.params as { id: string };
+    const reason = (request.body as any)?.reason;
+    return this.rateCardReply(reply, 200, () =>
+      withdrawRateCardService(user.userId, id, typeof reason === 'string' ? reason : undefined));
   }
   async approveRateCard(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as AuthenticatedRequest).user;
     const { id } = request.params as { id: string };
-    const card = await prisma.rateCard.findUnique({ where: { id } });
-    if (!card) return reply.code(404).send({ success: false, error: 'Rate card not found' });
-    if (card.status !== 'pending_approval') {
-      return reply.code(409).send({ success: false, error: 'RATE_CARD_NOT_PENDING', status: card.status });
-    }
-    if (card.createdById === user.userId) return reply.code(403).send({ success: false, error: 'Creator cannot approve own rate card' });
-    const updated = await prisma.rateCard.update({ where: { id }, data: { status: 'approved', approvedById: user.userId, approvedAt: new Date() } });
-    return reply.send({ success: true, data: updated });
+    return this.rateCardReply(reply, 200, () => approveRateCardService(user.userId, id));
   }
   async rejectRateCard(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as AuthenticatedRequest).user;
     const { id } = request.params as { id: string };
-    const reason = (request.body as any)?.reason;
-    if (typeof reason !== 'string' || reason.trim().length === 0) {
-      return reply.code(400).send({ success: false, error: 'Reject reason is required' });
-    }
-    const card = await prisma.rateCard.findUnique({ where: { id } });
-    if (!card) return reply.code(404).send({ success: false, error: 'Rate card not found' });
-    if (card.status !== 'pending_approval') {
-      return reply.code(409).send({ success: false, error: 'RATE_CARD_NOT_PENDING', status: card.status });
-    }
-    const updated = await prisma.rateCard.update({
-      where: { id },
-      data: { status: 'rejected', rejectReason: reason.trim(), rejectedById: user.userId, rejectedAt: new Date() },
-    });
-    return reply.send({ success: true, data: updated });
+    return this.rateCardReply(reply, 200, () =>
+      rejectRateCardService(user.userId, id, (request.body as any)?.reason));
   }
 
 }

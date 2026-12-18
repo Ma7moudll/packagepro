@@ -153,6 +153,8 @@ const STR = {
     resubmit: "Resubmit for approval",
     approve: "Approve",
     reject: "Reject",
+    withdraw: "Withdraw",
+    withdrawnOk: "Rate Card withdrawn.",
     rejectPh: "Reason (required)",
     errRejectReason: "A reason is required to reject.",
     creatorCannotApprove: "You created this card, so you cannot approve it — another admin must approve.",
@@ -283,6 +285,8 @@ const STR = {
     resubmit: "إعادة الإرسال للاعتماد",
     approve: "اعتماد",
     reject: "رفض",
+    withdraw: "سحب",
+    withdrawnOk: "تم سحب بطاقة السعر.",
     rejectPh: "السبب (مطلوب)",
     errRejectReason: "لازم تكتب سبب للرفض.",
     creatorCannotApprove: "إنت اللي أنشأت البطاقة دي، فمش هتقدر تعتمدها — لازم أدمن تاني يعتمدها.",
@@ -1599,6 +1603,20 @@ export default function AdminProductsPage() {
                           : s.submit}
                     </Button>
                   )}
+                  {isCreator && (card.status === "draft" || card.status === "pending_approval") && (
+                    <Button
+                      variant="outline"
+                      disabled={busy !== null}
+                      onClick={() =>
+                        void run(`withdraw-${card.id}`, async () => {
+                          await adminProductsApi.withdrawRateCard(card.id)
+                          return s.withdrawnOk
+                        })
+                      }
+                    >
+                      {busy === `withdraw-${card.id}` ? s.loading : s.withdraw}
+                    </Button>
+                  )}
                   {card.status === "pending_approval" && (
                     <>
                       <Button
@@ -1629,7 +1647,7 @@ export default function AdminProductsPage() {
                         <Button
                           variant="outline"
                           style={{ borderColor: RED, color: RED }}
-                          disabled={busy !== null}
+                          disabled={busy !== null || isCreator}
                           onClick={() => void onReject(card)}
                         >
                           {busy === `reject-${card.id}` ? s.loading : s.reject}

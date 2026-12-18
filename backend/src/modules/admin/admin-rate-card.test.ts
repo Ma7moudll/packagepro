@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  findUnique: vi.fn(), update: vi.fn(), create: vi.fn(), findMany: vi.fn(),
+  findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), create: vi.fn(), findMany: vi.fn(),
   productFind: vi.fn(), productUpdate: vi.fn(), auditCreate: vi.fn(), transaction: vi.fn(),
 }));
 vi.mock('../../lib/prisma', () => ({
   prisma: {
-    rateCard: { findUnique: mocks.findUnique, update: mocks.update, create: mocks.create, findMany: mocks.findMany },
+    rateCard: { findUnique: mocks.findUnique, update: mocks.update, updateMany: mocks.updateMany, create: mocks.create, findMany: mocks.findMany },
     product: { findUnique: mocks.productFind, update: mocks.productUpdate },
     productSubcategory: { findUnique: vi.fn() },
     material: { findUnique: vi.fn() },
@@ -31,9 +31,10 @@ const req = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.transaction.mockImplementation(async (cb: any) =>
-    cb({ product: { create: vi.fn(), update: mocks.productUpdate }, auditLog: { create: mocks.auditCreate } }),
+    cb({ product: { create: vi.fn(), update: mocks.productUpdate, findUnique: mocks.productFind }, rateCard: { findUnique: mocks.findUnique, create: mocks.create, updateMany: mocks.updateMany }, auditLog: { create: mocks.auditCreate } }),
   );
   mocks.auditCreate.mockResolvedValue({ id: 'audit1' });
+  mocks.updateMany.mockResolvedValue({ count: 1 });
 });
 
 describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', () => {
@@ -43,13 +44,12 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     await adminController.submitRateCard(req(), r);
     expect(r.statusCode).toBe(409);
     expect(r.body.error).toBe('RATE_CARD_NOT_SUBMITTABLE');
-    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.updateMany).not.toHaveBeenCalled();
   });
 
   it('submit on draft and on rejected (resubmission) still works', async () => {
     for (const status of ['draft', 'rejected']) {
       mocks.findUnique.mockResolvedValue({ id: 'rc1', status, createdById: 'admin-a' });
-      mocks.update.mockResolvedValue({ id: 'rc1', status: 'pending_approval' });
       const r = reply();
       await adminController.submitRateCard(req(), r);
       expect(r.statusCode).toBe(200);
@@ -62,12 +62,11 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     const r = reply();
     await adminController.rejectRateCard(req({ body: {} }), r);
     expect(r.statusCode).toBe(400);
-    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.updateMany).not.toHaveBeenCalled();
   });
 
   it('reject persists reason, rejecter and time, and GET returns them', async () => {
     mocks.findUnique.mockResolvedValue({ id: 'rc1', status: 'pending_approval', createdById: 'admin-a' });
-    mocks.update.mockImplementation(async ({ data }: any) => ({ id: 'rc1', ...data }));
     const r = reply();
     await adminController.rejectRateCard(req({ body: { reason: '  price above approved band  ' } }), r);
     expect(r.statusCode).toBe(200);
@@ -90,7 +89,6 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     expect(r.statusCode).toBe(403);
 
     mocks.findUnique.mockResolvedValue({ id: 'rc1', status: 'pending_approval', createdById: 'admin-a' });
-    mocks.update.mockResolvedValue({ id: 'rc1', status: 'approved', approvedById: 'admin-b' });
     const r2 = reply();
     await adminController.approveRateCard(req(), r2);
     expect(r2.statusCode).toBe(200);
@@ -102,7 +100,7 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     const r = reply();
     await adminController.rejectRateCard(req({ body: { reason: 'x' } }), r);
     expect(r.statusCode).toBe(409);
-    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.updateMany).not.toHaveBeenCalled();
   });
 
   it('publish of a complete product succeeds and syncs derived isActive=true (P0)', async () => {
@@ -226,5 +224,48 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     expect(mocks.productUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: 'draft', isActive: false } }),
     );
+  });
+
+  it('creator cannot reject own card; withdraw is creator-only', async () => {
+    mocks.findUnique.mockResolvedValue({ id: 'rc1', status: 'pending_approval', createdById: 'admin-b', productId: 'p1', materialCode: 'white', unitPrice: 10, currency: 'EGP' });
+    const r = reply();
+    await adminController.rejectRateCard(req({ body: { reason: 'x' } }), r);
+    expect(r.statusCode).toBe(403);
+    const w = reply();
+    await adminController.withdrawRateCard(req(), w);
+    expect(w.statusCode).toBe(200);
+    expect(w.body.data.status).toBe('withdrawn');
+    expect(mocks.auditCreate).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ action: 'RATE_CARD_CHANGED', userId: 'admin-b' }),
+    }));
+  });
+
+  it('only creator edits draft/rejected; approved is immutable', async () => {
+    const base = { id: 'rc1', productId: 'p1', materialCode: 'white', unitPrice: 10, currency: 'EGP' };
+    mocks.findUnique.mockResolvedValue({ ...base, status: 'draft', createdById: 'admin-b' });
+    const ok = reply();
+    await adminController.updateRateCard(req({ body: { unitPrice: 12 } }), ok);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body.data.unitPrice).toBe(12);
+    mocks.findUnique.mockResolvedValue({ ...base, status: 'draft', createdById: 'admin-a' });
+    const no = reply();
+    await adminController.updateRateCard(req({ body: { unitPrice: 12 } }), no);
+    expect(no.statusCode).toBe(403);
+    mocks.findUnique.mockResolvedValue({ ...base, status: 'approved', createdById: 'admin-b' });
+    const locked = reply();
+    await adminController.updateRateCard(req({ body: { unitPrice: 12 } }), locked);
+    expect(locked.statusCode).toBe(409);
+    const sensitive = reply();
+    await adminController.updateRateCard(req({ body: { status: 'draft' } }), sensitive);
+    expect(sensitive.statusCode).toBe(400);
+  });
+
+  it('concurrent transition loser gets 409 and writes no audit', async () => {
+    mocks.findUnique.mockResolvedValue({ id: 'rc1', status: 'pending_approval', createdById: 'admin-a', productId: 'p1', materialCode: 'white', unitPrice: 10, currency: 'EGP' });
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+    const r = reply();
+    await adminController.approveRateCard(req(), r);
+    expect(r.statusCode).toBe(409);
+    expect(mocks.auditCreate).not.toHaveBeenCalled();
   });
 });

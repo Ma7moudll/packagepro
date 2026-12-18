@@ -243,6 +243,9 @@ enum AuditAction {
   // written in the same transaction as the product write. The operation
   // kind and old/new status+catalogPreview live in AuditLog.details.
   PRODUCT_CHANGED
+  // P1A-2 Phase A: rate-card lifecycle transitions, written in the same
+  // transaction as the transition; operation/old/new status in details.
+  RATE_CARD_CHANGED
 }
 
 // Catalog / product-catalog enums (Packhelp-style domain)
@@ -2365,6 +2368,7 @@ enum RateCardStatus {
   approved
   rejected
   archived
+  withdrawn
 }
 
 model RateCard {

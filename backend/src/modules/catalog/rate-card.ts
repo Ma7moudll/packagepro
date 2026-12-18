@@ -1,4 +1,4 @@
-export type RateCardStatus = 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'archived';
+export type RateCardStatus = 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'archived' | 'withdrawn';
 
 export interface RateCardLike {
   productId: string;
@@ -40,8 +40,14 @@ export function canSubmit(card: Pick<RateCardLike, 'status'>) {
   return card.status === 'draft' || card.status === 'rejected';
 }
 
-export function canReject(card: Pick<RateCardLike, 'status'>, actorRole: string) {
-  return actorRole === 'ADMIN' && card.status === 'pending_approval';
+export function canReject(card: RateCardLike, actorId: string, actorRole: string) {
+  return actorRole === 'ADMIN' && card.status === 'pending_approval' && card.createdById !== actorId;
+}
+export function canEdit(card: RateCardLike, actorId: string) {
+  return card.createdById === actorId && (card.status === 'draft' || card.status === 'rejected');
+}
+export function canWithdraw(card: RateCardLike, actorId: string) {
+  return card.createdById === actorId && (card.status === 'draft' || card.status === 'pending_approval');
 }
 
 function isExactMatch(card: RateCardLike, key: RateCardPricingKey): boolean {

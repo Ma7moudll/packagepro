@@ -111,6 +111,8 @@ export const adminRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/admin/rate-cards', async (request, reply) => { await requireAdmin(request, reply); return adminController.createRateCard(request, reply); });
   fastify.get('/admin/rate-cards', async (request, reply) => { await requireAdmin(request, reply); return adminController.listRateCards(request, reply); });
   fastify.get('/admin/rate-cards/:id', async (request, reply) => { await requireAdmin(request, reply); return adminController.getRateCard(request, reply); });
+  fastify.patch('/admin/rate-cards/:id', async (request, reply) => { await requireAdmin(request, reply); return adminController.updateRateCard(request, reply); });
+  fastify.post('/admin/rate-cards/:id/withdraw', async (request, reply) => { await requireAdmin(request, reply); return adminController.withdrawRateCard(request, reply); });
   fastify.post('/admin/rate-cards/:id/submit', async (request, reply) => { await requireAdmin(request, reply); return adminController.submitRateCard(request, reply); });
   fastify.post('/admin/rate-cards/:id/approve', async (request, reply) => { await requireAdmin(request, reply); return adminController.approveRateCard(request, reply); });
   fastify.post('/admin/rate-cards/:id/reject', async (request, reply) => { await requireAdmin(request, reply); return adminController.rejectRateCard(request, reply); });
