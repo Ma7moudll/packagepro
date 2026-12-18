@@ -8,7 +8,9 @@ import rateLimit from '@fastify/rate-limit';
 import { connectRedis, disconnectRedis, isRedisEnabled, getRedisClient } from './lib/redis';
 import { logger } from './utils/logger';
 import { httpErrorHandler } from './utils/http-error-handler';
-import { startWorkers, stopWorkers, getBackgroundWorkerStatus } from './workers';
+import { startWorkers, stopWorkers } from './workers';
+import { registerHealthRoutes } from './lib/health';
+import { registerSecurityHeaders } from './middleware/security-headers';
 
 import { registerReviewFileRedaction } from './modules/designs/artwork-review-response';
 import { redactUrl } from './utils/redact-url';
@@ -41,6 +43,12 @@ async function registerPlugins() {
   // Production reflects only the configured frontend origin; the localhost
   // frontend origin is a development convenience and is never allowed in prod.
   await server.register(cors, corsOptions());
+
+  // Security headers in production only; HSTS additionally requires the
+  // request to have arrived over HTTPS (see security-headers.ts).
+  if (process.env.NODE_ENV === 'production') {
+    registerSecurityHeaders(server);
+  }
 
   // Rate limiting — per-IP (per-user when authenticated), Redis-backed when available.
   // With Redis the bucket is shared across all server instances; without it the
@@ -126,19 +134,8 @@ server.get('/', async () => {
   };
 });
 
-// Health check endpoint
-server.get('/health', async () => {
-  const redisReady = isRedisEnabled();
-  return {
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    // Additive: Redis is optional for boot, but background work (email,
-    // settlement, reminder, marketing and export queues) only runs with it.
-    redis: redisReady ? 'ready' : 'unavailable',
-    backgroundWorkers: getBackgroundWorkerStatus(),
-  };
-});
+// Liveness (/health) and readiness (/health/ready); see lib/health.ts.
+registerHealthRoutes(server);
 
 // API routes placeholder
 server.get('/api', async () => {

@@ -100,3 +100,37 @@ jobs:
             echo "ERROR: public API origin missing from client bundles" >&2
             exit 1
           }
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Build both production images from the repo root, exactly as
+      # Compose does, so a broken Dockerfile fails here instead of at
+      # deploy time. Synthetic public origins only; no real secrets.
+      - name: Build backend image
+        run: docker build -f backend/Dockerfile -t packagepro-backend:ci .
+      - name: Build frontend image
+        run: |
+          docker build -f frontend/Dockerfile -t packagepro-frontend:ci \
+            --build-arg NEXT_PUBLIC_API_URL=https://api.example.test \
+            --build-arg NEXT_PUBLIC_APP_URL=https://example.test .
+      # Report-only for now: findings are visible in the job log without
+      # blocking on base-image advisories we cannot patch here. Tighten
+      # exit-code to 1 once the baseline is clean.
+      - name: Scan backend image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: packagepro-backend:ci
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+      - name: Scan frontend image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: packagepro-frontend:ci
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
