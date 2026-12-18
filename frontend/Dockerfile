@@ -42,6 +42,12 @@ RUN test -n "$NEXT_PUBLIC_API_URL" || { echo "ERROR: NEXT_PUBLIC_API_URL build-a
 RUN test -n "$NEXT_PUBLIC_APP_URL" || { echo "ERROR: NEXT_PUBLIC_APP_URL build-arg is required" >&2; exit 1; }
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
+# Optional public keys (site key / DSN are public by design). Empty keeps
+# CAPTCHA/Sentry unavailable; no backend secret ever enters this image.
+ARG NEXT_PUBLIC_RECAPTCHA_SITE_KEY
+ARG NEXT_PUBLIC_SENTRY_DSN
+ENV NEXT_PUBLIC_RECAPTCHA_SITE_KEY=${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
+ENV NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN}
 # Shape check, not just presence: production values must be https public
 # origins (no localhost/private/http, no path). The validator names the
 # variable and reason only; values are never printed.
@@ -60,7 +66,10 @@ RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
 # Copy necessary files
-COPY --from=builder /app/frontend/public ./public
+# chown like the other runner copies: public assets must be readable by
+# the runtime user regardless of build-context directory permissions
+# (a 0770 context dir otherwise crashes Next at startup with EACCES).
+COPY --from=builder --chown=nextjs:nodejs /app/frontend/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/frontend/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/frontend/.next/static ./.next/static
 

@@ -68,6 +68,54 @@ services:
       # Single base for email/approval/marketing links (path allowed,
       # e.g. https://example.com/shop). Never derived from FRONTEND_URL.
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?Set FRONTEND_BASE_URL in your .env file}
+      # ---- Optional external services ------------------------------------
+      # All optional at boot: an inactive service never blocks startup.
+      # Each fails closed at use time when its variables are absent
+      # (email send error, Bosta not-configured, CAPTCHA 503, local-disk
+      # uploads). Set only the group you activate. Backend-only: none of
+      # these reach the frontend image or NEXT_PUBLIC_* bundles.
+      # Object storage (uploads use S3 only when both keys are real;
+      # otherwise the backend_uploads volume below is used).
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-}
+      CDN_URL: ${CDN_URL:-}
+      STORED_FILE_ALLOWED_HOSTS: ${STORED_FILE_ALLOWED_HOSTS:-}
+      # Email: EMAIL_PROVIDER smtp|sendgrid|ses (unset = sendgrid in code).
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-}
+      EMAIL_DEFAULT_LANGUAGE: ${EMAIL_DEFAULT_LANGUAGE:-}
+      EMAIL_SMTP_HOST: ${EMAIL_SMTP_HOST:-}
+      EMAIL_SMTP_PORT: ${EMAIL_SMTP_PORT:-}
+      EMAIL_SMTP_USER: ${EMAIL_SMTP_USER:-}
+      EMAIL_SMTP_PASS: ${EMAIL_SMTP_PASS:-}
+      EMAIL_SMTP_SECURE: ${EMAIL_SMTP_SECURE:-}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      AWS_SES_REGION: ${AWS_SES_REGION:-}
+      AWS_SES_ACCESS_KEY_ID: ${AWS_SES_ACCESS_KEY_ID:-}
+      AWS_SES_SECRET_ACCESS_KEY: ${AWS_SES_SECRET_ACCESS_KEY:-}
+      # Shipping carrier selection (absent = code default) and Bosta
+      # credentials (absent key = provider not configured, at use time).
+      SHIPPING_PROVIDER: ${SHIPPING_PROVIDER:-}
+      BOSTA_API_KEY: ${BOSTA_API_KEY:-}
+      BOSTA_BASE_URL: ${BOSTA_BASE_URL:-}
+      # Login CAPTCHA (absent = verification unavailable, fail closed).
+      RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
+      RECAPTCHA_HOSTNAME: ${RECAPTCHA_HOSTNAME:-}
+      RECAPTCHA_RISK_SCORE_THRESHOLD: ${RECAPTCHA_RISK_SCORE_THRESHOLD:-}
+      # Set "true" only behind a trusted reverse proxy.
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    volumes:
+      # Local upload storage: <cwd>/.data holds uploads/ and the
+      # local-only private-artwork-reviews/ (S3 reviews are disabled in
+      # code pending a verified private bucket policy, so this volume is
+      # required even when S3 is configured). The only writable path in
+      # the read-only backend container besides /tmp. Single-instance
+      # only: not shared between replicas; back it up with the database.
+      - backend_uploads:/app/backend/.data
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -93,6 +141,10 @@ services:
         # fallback, so the shipped bundle always targets the real API.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL in your .env file}
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL in your .env file}
+        # Optional public build-time keys (public by design, not secrets):
+        # reCAPTCHA site key and Sentry DSN. Empty = feature unavailable.
+        NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY:-}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
     environment:
       NODE_ENV: production
       PORT: 3001
@@ -136,3 +188,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  backend_uploads:

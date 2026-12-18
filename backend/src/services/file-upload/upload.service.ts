@@ -7,7 +7,9 @@ import path from 'path';
 import { ValidationError } from '../../utils/errors';
 
 const s3Client = new S3Client({
-  endpoint: process.env.S3_ENDPOINT,
+  // Empty (compose optional pass-through) must mean "no custom endpoint",
+  // not an empty-string endpoint handed to the SDK.
+  endpoint: process.env.S3_ENDPOINT || undefined,
   region: process.env.S3_REGION || 'auto',
   credentials: {
     accessKeyId: process.env.S3_ACCESS_KEY_ID || '',

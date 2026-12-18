@@ -51,6 +51,12 @@ COPY --from=builder --chown=nodejs:nodejs /app/shared /app/shared
 # Generate Prisma Client for production
 RUN npx prisma generate
 
+# Local upload root (<cwd>/.data: uploads/ + private-artwork-reviews/).
+# Created here owned by the runtime user so the named volume mounted over
+# it in compose inherits writable ownership on first use; the rest of the
+# container filesystem stays read-only.
+RUN mkdir -p /app/backend/.data/uploads && chown -R nodejs:nodejs /app/backend/.data
+
 USER nodejs
 
 EXPOSE 3000
