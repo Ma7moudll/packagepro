@@ -20,6 +20,11 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrai
 const plexArabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400","500","600","700"], variable: "--font-plex-arabic" })
 
 export const metadata: Metadata = {
+  // Production builds require NEXT_PUBLIC_APP_URL (see frontend/Dockerfile),
+  // so absolute OG/icon URLs never resolve against localhost in production.
+  ...(process.env.NEXT_PUBLIC_APP_URL
+    ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }
+    : {}),
   title: "PackagePro — Packaging, managed. | تغليفك علينا",
   description:
     "حلول تغليف متميزة للشركات والمناسبات. تصاميم مخصصة، مواد صديقة للبيئة، وخدمة موثوقة | Premium packaging solutions for businesses and events",

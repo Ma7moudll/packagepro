@@ -33,9 +33,15 @@ COPY backend/src/modules/catalog/ziplock-preview.ts /app/backend/src/modules/cat
 # Pure menu-card preview and unsupported-artwork contract.
 COPY backend/src/modules/catalog/menu-preview.ts /app/backend/src/modules/catalog/menu-preview.ts
 
-# Set build-time environment variables
+# Set build-time environment variables. NEXT_PUBLIC_API_URL is required
+# and has no localhost fallback: a production bundle must never point the
+# customer's browser at localhost. Fail the build loudly if it is missing.
 ARG NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:3000}
+ARG NEXT_PUBLIC_APP_URL
+RUN test -n "$NEXT_PUBLIC_API_URL" || { echo "ERROR: NEXT_PUBLIC_API_URL build-arg is required" >&2; exit 1; }
+RUN test -n "$NEXT_PUBLIC_APP_URL" || { echo "ERROR: NEXT_PUBLIC_APP_URL build-arg is required" >&2; exit 1; }
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}
 
 # Build Next.js
 RUN npm run build

@@ -20,6 +20,12 @@ services:
     restart: unless-stopped
     cap_drop:
       - ALL
+    # Entrypoint starts as root, fixes data-dir ownership, then drops to
+    # the postgres user; these three capabilities are required for that.
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
     security_opt:
       - no-new-privileges:true
 
@@ -37,6 +43,10 @@ services:
     restart: unless-stopped
     cap_drop:
       - ALL
+    # Entrypoint drops from root to the redis user via setpriv.
+    cap_add:
+      - SETUID
+      - SETGID
     security_opt:
       - no-new-privileges:true
 
@@ -51,6 +61,9 @@ services:
       PORT: 3000
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your .env file}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in your .env file}
+      # Comma-separated browser origins allowed by CORS; no default, so a
+      # production deploy cannot silently reject (or allow) everything.
+      FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL in your .env file}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -71,6 +84,11 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        # NEXT_PUBLIC_* is inlined at build time; required, no localhost
+        # fallback, so the shipped bundle always targets the real API.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL in your .env file}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL in your .env file}
     environment:
       NODE_ENV: production
       PORT: 3001
