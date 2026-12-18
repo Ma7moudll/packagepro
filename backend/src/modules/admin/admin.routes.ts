@@ -99,6 +99,13 @@ export const adminRoutes: FastifyPluginAsync = async (fastify) => {
     return routingReviewController.dismissReview(request, reply);
   });
 
+  // Product CRUD + lifecycle (P0): status is the sole commercial truth,
+  // catalogPreview display-only, isActive a deprecated derived mirror
+  // (rejected as input). Admin-gated like every route in this file.
+  fastify.get('/admin/products', async (request, reply) => { await requireAdmin(request, reply); return adminController.listProducts(request, reply); });
+  fastify.get('/admin/products/:id', async (request, reply) => { await requireAdmin(request, reply); return adminController.getProduct(request, reply); });
+  fastify.post('/admin/products', async (request, reply) => { await requireAdmin(request, reply); return adminController.createProduct(request, reply); });
+  fastify.patch('/admin/products/:id', async (request, reply) => { await requireAdmin(request, reply); return adminController.updateProduct(request, reply); });
   fastify.post('/admin/products/:id/publish', async (request, reply) => { await requireAdmin(request, reply); return adminController.publishProduct(request, reply); });
   fastify.post('/admin/products/:id/unpublish', async (request, reply) => { await requireAdmin(request, reply); return adminController.unpublishProduct(request, reply); });
   fastify.post('/admin/rate-cards', async (request, reply) => { await requireAdmin(request, reply); return adminController.createRateCard(request, reply); });

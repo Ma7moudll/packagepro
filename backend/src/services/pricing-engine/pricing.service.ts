@@ -429,10 +429,9 @@ export class PricingService {
     if (!product) {
       throw new NotFoundError('Catalog product', ERROR_REASONS.PRODUCT_NOT_FOUND);
     }
-    if (!product.isActive) {
-      throw new ValidationError(`Product "${product.name}" is not available`, undefined, ERROR_REASONS.PRODUCT_UNAVAILABLE);
-    }
-    // Phase 1B: only Published products may be configured/priced/bought.
+    // P0 lifecycle: status is the sole commercial truth. The deprecated
+    // isActive mirror is never consulted for pricing; only Published
+    // products may be configured/priced/bought.
     // Status is read from the product row here, never from the client.
     if (!request.allowNonPublishedForDisplay) {
       assertCommerciallyAvailable(product);

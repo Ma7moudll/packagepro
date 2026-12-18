@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(), update: vi.fn(), create: vi.fn(), findMany: vi.fn(),
-  productFind: vi.fn(), productUpdate: vi.fn(),
+  productFind: vi.fn(), productUpdate: vi.fn(), auditCreate: vi.fn(), transaction: vi.fn(),
 }));
 vi.mock('../../lib/prisma', () => ({
   prisma: {
     rateCard: { findUnique: mocks.findUnique, update: mocks.update, create: mocks.create, findMany: mocks.findMany },
     product: { findUnique: mocks.productFind, update: mocks.productUpdate },
+    productSubcategory: { findUnique: vi.fn() },
+    material: { findUnique: vi.fn() },
+    auditLog: { create: mocks.auditCreate },
+    $transaction: mocks.transaction,
   },
 }));
 
@@ -24,7 +28,13 @@ const req = (over: Record<string, unknown> = {}) => ({
   user: { userId: 'admin-b', role: 'ADMIN' }, ...over,
 }) as any;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.transaction.mockImplementation(async (cb: any) =>
+    cb({ product: { create: vi.fn(), update: mocks.productUpdate }, auditLog: { create: mocks.auditCreate } }),
+  );
+  mocks.auditCreate.mockResolvedValue({ id: 'audit1' });
+});
 
 describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', () => {
   it('submit on an approved card is blocked and does not reopen it', async () => {
@@ -95,26 +105,34 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  it('publish of a complete product still succeeds and warns when isActive=false', async () => {
+  it('publish of a complete product succeeds and syncs derived isActive=true (P0)', async () => {
     mocks.productFind.mockResolvedValue({
       id: 'p1', name: 'Box', subcategoryId: 'sub1', moq: 30, customisation: 'custom',
       minDimensions: { length: 5, width: 5, height: 2 },
       maxDimensions: { length: 60, width: 60, height: 40 }, isActive: false,
+      status: 'draft', catalogPreview: false, slug: 'box', gallery: [],
     });
-    mocks.productUpdate.mockResolvedValue({ id: 'p1', status: 'published', isActive: false });
+    mocks.productUpdate.mockImplementation(async ({ data }: any) => ({
+      id: 'p1', slug: 'box', name: 'Box', subcategoryId: 'sub1', customisation: 'custom',
+      productType: 'box', moq: 30, sizeUnit: 'cm', gallery: [], catalogPreview: false, ...data,
+    }));
     const r = reply();
     await adminController.publishProduct(req({ params: { id: 'p1' } }), r);
     expect(r.statusCode).toBe(200);
     expect(r.body.data.status).toBe('published');
-    expect(r.body.warnings[0]).toMatch(/product_inactive/);
-    // Publish must not flip isActive on its own.
-    expect(mocks.productUpdate).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { status: 'published' } });
+    expect(r.body.data.isActive).toBe(true);
+    expect(r.body.warnings).toEqual([]);
+    // Publish syncs the deprecated mirror; it is never an input.
+    expect(mocks.productUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'p1' }, data: { status: 'published', isActive: true } }),
+    );
   });
 
   it('publish of an incomplete product is still refused with reasons', async () => {
     mocks.productFind.mockResolvedValue({
       id: 'p2', name: 'Box', subcategoryId: 'sub1', moq: 30, customisation: 'custom',
       minDimensions: null, maxDimensions: null, isActive: true,
+      status: 'draft', catalogPreview: false,
     });
     const r = reply();
     await adminController.publishProduct(req({ params: { id: 'p2' } }), r);
@@ -155,8 +173,13 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     mocks.productFind.mockResolvedValue({
       id: 'p3', name: 'Plain Box', subcategoryId: 'sub1', moq: 30, customisation: 'plain',
       minDimensions: null, maxDimensions: null, isActive: true,
+      status: 'draft', catalogPreview: false, slug: 'plain-box', gallery: [],
     });
-    mocks.productUpdate.mockResolvedValue({ id: 'p3', status: 'published', isActive: true });
+    mocks.productUpdate.mockImplementation(async ({ data }: any) => ({
+      id: 'p3', slug: 'plain-box', name: 'Plain Box', subcategoryId: 'sub1',
+      customisation: 'plain', productType: 'box', moq: 30, sizeUnit: 'cm',
+      gallery: [], catalogPreview: false, ...data,
+    }));
     const r = reply();
     await adminController.publishProduct(req({ params: { id: 'p3' } }), r);
     expect(r.statusCode).toBe(200);
@@ -167,6 +190,7 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     mocks.productFind.mockResolvedValue({
       id: 'p4', name: 'Custom Box', subcategoryId: 'sub1', moq: 30, customisation: 'custom',
       minDimensions: null, maxDimensions: null, isActive: true,
+      status: 'draft', catalogPreview: false,
     });
     const r = reply();
     await adminController.publishProduct(req({ params: { id: 'p4' } }), r);
@@ -175,20 +199,32 @@ describe('Admin Rate Card state guards + reject reason (Phase 1 remediation)', (
     expect(mocks.productUpdate).not.toHaveBeenCalled();
   });
 
-  it('unpublish of a nonexistent product is 404, not a Prisma error', async () => {
+  it('unpublish of a nonexistent product is a 404 error, not a Prisma error', async () => {
     mocks.productFind.mockResolvedValue(null);
     const r = reply();
-    await adminController.unpublishProduct(req({ params: { id: 'nope' } }), r);
-    expect(r.statusCode).toBe(404);
+    await expect(adminController.unpublishProduct(req({ params: { id: 'nope' } }), r)).rejects.toThrow(
+      /Product not found/,
+    );
     expect(mocks.productUpdate).not.toHaveBeenCalled();
   });
 
-  it('unpublish of an existing product still works', async () => {
-    mocks.productFind.mockResolvedValue({ id: 'p1', status: 'published' });
-    mocks.productUpdate.mockResolvedValue({ id: 'p1', status: 'draft' });
+  it('unpublish of an existing product returns to draft and re-derives isActive', async () => {
+    mocks.productFind.mockResolvedValue({
+      id: 'p1', status: 'published', catalogPreview: false, slug: 'box', name: 'Box',
+      subcategoryId: 'sub1', customisation: 'plain', productType: 'box', moq: 30,
+      sizeUnit: 'cm', gallery: [],
+    });
+    mocks.productUpdate.mockImplementation(async ({ data }: any) => ({
+      id: 'p1', slug: 'box', name: 'Box', subcategoryId: 'sub1', customisation: 'plain',
+      productType: 'box', moq: 30, sizeUnit: 'cm', gallery: [], catalogPreview: false, ...data,
+    }));
     const r = reply();
     await adminController.unpublishProduct(req({ params: { id: 'p1' } }), r);
     expect(r.statusCode).toBe(200);
     expect(r.body.data.status).toBe('draft');
+    expect(r.body.data.isActive).toBe(false);
+    expect(mocks.productUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'draft', isActive: false } }),
+    );
   });
 });

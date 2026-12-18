@@ -5,7 +5,7 @@ import {ziplockPreviewStockColour} from './ziplock-preview';
 import { prisma } from '../../lib/prisma';
 import { NotFoundError } from '../../utils/errors';
 import { pricingService, CatalogQuoteRequest, CatalogQuoteResult } from '../../services/pricing-engine/pricing.service';
-import { assertCommerciallyAvailable } from './product-lifecycle';
+import { isCustomerVisible, isPreviewOnly } from './product-lifecycle';
 
 /** Material hex color lookup — seeded materials store hex in metadata. */
 const MATERIAL_HEX: Record<string, string> = {
@@ -71,7 +71,7 @@ export class CatalogService {
           where: { isActive: true },
           include: {
             products: {
-              where: { OR: [{ status: 'published' }, { catalogPreview: true }, { isActive: true }] },
+              where: { OR: [{ status: 'published' }, { catalogPreview: true }] },
               orderBy: { createdAt: 'asc' },
             },
           },
@@ -132,7 +132,9 @@ export class CatalogService {
       },
     });
 
-    if (!product || !product.isActive) {
+    // Display visibility only: published, or catalogPreview preview.
+    // The deprecated isActive mirror is never consulted.
+    if (!product || !isCustomerVisible(product as any)) {
       throw new NotFoundError(`Product with slug "${slug}"`);
     }
 
@@ -217,11 +219,14 @@ export class CatalogService {
       },
     });
 
-    if (!product || !product.isActive) {
+    // Editor config is a display surface: a catalogPreview product may be
+    // opened read-only. Pricing below stays commercial — published only —
+    // so a preview product gets pricing.status 'preview_only' and no price.
+    if (!product || !isCustomerVisible(product as any)) {
       throw new NotFoundError(`Product with slug "${slug}"`);
     }
 
-    assertCommerciallyAvailable(product as any);
+    const previewOnly = isPreviewOnly(product as any);
     const quantity=requestedQuantity??product.moq;
     const variant = product.variants[0];
     if (!variant) {
@@ -233,7 +238,7 @@ export class CatalogService {
       : null;
 
     const quoteRequired=(product.editorDefaults as any)?.readiness?.pricing==='quote_required';
-    const quote = quoteRequired?null:await pricingService.quoteCatalog({
+    const quote = (quoteRequired || previewOnly)?null:await pricingService.quoteCatalog({
       productId: product.id,
       variantId: variant.id,
       quantity,
@@ -294,6 +299,9 @@ export class CatalogService {
         editorType: editorDefaults?.editorType ?? undefined,
         readiness: editorDefaults?.readiness ?? undefined,
         candidateMaterials: editorDefaults?.candidateMaterials ?? [],
+        status: product.status,
+        catalogPreview: product.catalogPreview,
+        previewOnly,
         candidateHandles: product.options.flatMap(o=>o.values.map(v=>v.value)),
         defaultHandle: editorDefaults?.handle ?? undefined,
       },
@@ -319,8 +327,9 @@ export class CatalogService {
         unitPrice: quote?Number(quote.unitPrice):null,
         totalPrice: quote?Number(quote.totalPrice):null,
         currency: quote?.material?.currency ?? 'EGP',
-        // Quote-only products never receive an unrelated generic estimate.
-        status: quoteRequired ? 'quote_required' : 'estimated',
+        // Quote-only and preview-only products never receive an unrelated
+        // generic estimate: no numeric price without published status.
+        status: previewOnly ? 'preview_only' : quoteRequired ? 'quote_required' : 'estimated',
       },
     };
   }

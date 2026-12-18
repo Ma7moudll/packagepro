@@ -14,6 +14,14 @@ import {
 } from './vendor-supplier.service';
 import { z } from 'zod';
 import type { RateCardStatus } from '@prisma/client';
+import {
+  createAdminProduct,
+  getAdminProduct,
+  listAdminProducts,
+  publishAdminProduct,
+  unpublishAdminProduct,
+  updateAdminProduct,
+} from './admin-product.service';
 
 const updateVendorSchema = z.object({
   isActive: z.boolean().optional(),
@@ -341,37 +349,44 @@ export class AdminController {
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });
   }
-  // Publish / isActive semantics (documented 2026-12-18, Phase 1 remediation):
-  // - `status` is the lifecycle/commercial gate: only 'published' may be
-  //   configured, priced, quoted or bought (assertCommerciallyAvailable).
-  // - `isActive` is the older availability/visibility switch (default true):
-  //   catalog list/detail and quoteCatalog reject isActive=false outright,
-  //   while product-lifecycle treats isActive=true as customer-visible
-  //   preview even for drafts. The two fields therefore overlap and can
-  //   conflict: published + isActive=false is commercially dead despite
-  //   being published; draft + isActive=true is visible preview-only.
-  // - Publish deliberately does NOT flip isActive until the intended meaning
-  //   of each field is decided; instead it surfaces a warning when the
-  //   product would stay unavailable. Proposed minimal safe fix (needs a
-  //   product decision): make isActive a pure kill-switch checked after
-  //   status, and drop it from the customer-visibility OR.
-  async publishProduct(request: FastifyRequest, reply: FastifyReply) {
+  // Product CRUD + lifecycle (P0, 2026-12-18; logic in
+  // admin-product.service): `status` is the sole commercial truth,
+  // `catalogPreview` is display-only, and `isActive` is a deprecated
+  // derived mirror (published || catalogPreview) that is synced on every
+  // write and rejected as input. Publish sets isActive=true; unpublish
+  // returns to draft and re-derives isActive from catalogPreview.
+  async listProducts(request: FastifyRequest, reply: FastifyReply) {
+    const { data, pagination } = await listAdminProducts(request.query);
+    return reply.send({ success: true, data, pagination });
+  }
+  async getProduct(request: FastifyRequest, reply: FastifyReply) {
     const { id } = request.params as { id: string };
-    const product = await prisma.product.findUnique({ where: { id } });
-    if (!product) throw new NotFoundError('Product not found');
-    const { validatePublish } = await import('../catalog/product-publish-validation');
-    const result = validatePublish({ name: product.name, subcategoryId: product.subcategoryId, moq: product.moq, customisable: product.customisation === 'custom', minDimensions: product.minDimensions as any, maxDimensions: product.maxDimensions as any });
+    const data = await getAdminProduct(id);
+    return reply.send({ success: true, data });
+  }
+  async createProduct(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
+    const data = await createAdminProduct(user.userId, request.body);
+    return reply.code(201).send({ success: true, data });
+  }
+  async updateProduct(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
+    const { id } = request.params as { id: string };
+    const data = await updateAdminProduct(user.userId, id, request.body);
+    return reply.send({ success: true, data });
+  }
+  async publishProduct(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
+    const { id } = request.params as { id: string };
+    const result = await publishAdminProduct(user.userId, id);
     if (!result.ok) return reply.code(400).send({ success: false, errors: result.errors });
-    const updated = await prisma.product.update({ where: { id }, data: { status: 'published' } });
-    const warnings = updated.isActive ? [] : ['product_inactive: published but isActive=false, so it stays unavailable in catalog and pricing'];
-    return reply.send({ success: true, data: updated, warnings });
+    return reply.send({ success: true, data: result.product, warnings: [] });
   }
   async unpublishProduct(request: FastifyRequest, reply: FastifyReply) {
+    const user = (request as AuthenticatedRequest).user;
     const { id } = request.params as { id: string };
-    const product = await prisma.product.findUnique({ where: { id } });
-    if (!product) return reply.code(404).send({ success: false, error: 'Product not found' });
-    const updated = await prisma.product.update({ where: { id }, data: { status: 'draft' } });
-    return reply.send({ success: true, data: updated });
+    const data = await unpublishAdminProduct(user.userId, id);
+    return reply.send({ success: true, data });
   }
   async createRateCard(request: FastifyRequest, reply: FastifyReply) {
     const user = (request as AuthenticatedRequest).user;

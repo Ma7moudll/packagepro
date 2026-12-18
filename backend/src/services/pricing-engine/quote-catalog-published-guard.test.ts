@@ -24,6 +24,11 @@ describe('quoteCatalog Published guard (Phase 1B)',()=>{
   const err=await pricingService.quoteCatalog(req).then(()=>null,e=>e);
   expect(String(err?.message??'')).not.toMatch(/PRODUCT_NOT_PUBLISHED/);
  });
+ it('published with stale isActive=false proceeds: isActive is not consulted (P0)',async()=>{
+  mocks.product.mockResolvedValue({...base,isActive:false,status:'published',catalogPreview:false});
+  const err=await pricingService.quoteCatalog(req).then(()=>null,e=>e);
+  expect(String(err?.message??'')).not.toMatch(/PRODUCT_NOT_PUBLISHED|not available/);
+ });
  it('only the explicit display flag lets a non-Published product through the guard',async()=>{
   mocks.product.mockResolvedValue({...base,status:'draft',catalogPreview:true});
   const err=await pricingService.quoteCatalog({...req,allowNonPublishedForDisplay:true}).then(()=>null,e=>e);
