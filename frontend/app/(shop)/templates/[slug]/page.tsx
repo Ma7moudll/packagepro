@@ -160,7 +160,7 @@ export default function TemplateDetailPage() {
             <div className="space-y-2">
               <Button
                 onClick={handleUseTemplate}
-                className="w-full bg-emerald-600 hover:bg-emerald-700"
+                className="w-full bg-[#087F68] hover:bg-[#055E4D]"
                 size="lg"
               >
                 {language === "ar" ? "استخدام هذا القالب" : "Use This Template"}

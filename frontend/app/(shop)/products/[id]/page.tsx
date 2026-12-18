@@ -207,8 +207,8 @@ export default function ProductDetailPage() {
       <div className="mx-auto max-w-7xl px-4 py-10">
         <Skeleton className="h-8 w-48" />
         <div className="mt-8 grid gap-8 md:grid-cols-2">
-          <Skeleton className="h-[420px] rounded-2xl" />
-          <Skeleton className="h-[420px] rounded-2xl" />
+          <Skeleton className="h-[420px] rounded-xl" />
+          <Skeleton className="h-[420px] rounded-xl" />
         </div>
       </div>
     )
@@ -244,7 +244,7 @@ export default function ProductDetailPage() {
 
       <div className="grid gap-10 lg:grid-cols-2">
         <div>
-          <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-br from-muted to-muted/40">
+          <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border bg-gradient-to-br from-muted to-muted/40">
             {product.thumbnail ? (
               <Image
                 src={product.thumbnail}
@@ -317,12 +317,12 @@ export default function ProductDetailPage() {
         </div>
 
         <div className="lg:pl-4">
-          <div className="sticky top-6 space-y-6 rounded-2xl border bg-card p-6 shadow-sm">
+          <div className="sticky top-6 space-y-6 rounded-xl border bg-card p-6 shadow-sm">
             <h2 className="text-lg font-semibold">{s("configurePrice")}</h2>
 
             {!quoteRequired && (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
-                <p className="font-medium text-amber-800">{s("estimatedPricingTitle")}</p>
+                <p className="font-medium text-amber-700">{s("estimatedPricingTitle")}</p>
                 <p className="mt-0.5 text-amber-700">
                   {s("estimatedPricingText")}
                   {product.readiness?.dieline === "deferred" &&
@@ -354,7 +354,7 @@ export default function ProductDetailPage() {
               </div>
 
               {!product.minDimensions && !product.defaultDimensions && product.baseSizes.length === 0 && (
-              <p className="rounded-md border border-amber-500 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+              <p className="rounded-md border border-amber-700 bg-amber-50 px-3 py-2 text-sm text-amber-700">
                 {language === "ar" ? "الأبعاد غير مهيأة لهذا المنتج" : "Dimensions are not configured for this product"}
               </p>
             )}
@@ -417,7 +417,7 @@ export default function ProductDetailPage() {
                 />
                 <div className="text-sm text-muted-foreground">
                   {effectiveQty !== quantity && (
-                    <span className="text-amber-600">
+                    <span className="text-amber-700">
                       {minOrderLine(product.moq, effectiveQty, language)}
                       <br />
                     </span>
@@ -450,9 +450,9 @@ export default function ProductDetailPage() {
             <Separator />
 
             {/* Quote */}
-            {previewOnly && (<div className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4"><p className="text-sm font-bold text-amber-700">PREVIEW</p><p className="text-sm text-muted-foreground">{language === "ar" ? "هذا المنتج متاح للمعاينة فقط وغير متاح للطلب حاليًا." : "This product is available for preview only and is not available to order yet."}</p></div>)}
+            {previewOnly && (<div className="space-y-2 rounded-xl border border-amber-700/50 bg-amber-700/10 p-4"><p className="text-sm font-bold text-amber-700">PREVIEW</p><p className="text-sm text-muted-foreground">{language === "ar" ? "هذا المنتج متاح للمعاينة فقط وغير متاح للطلب حاليًا." : "This product is available for preview only and is not available to order yet."}</p></div>)}
             {!previewOnly && priceOnRequest && (
-              <div className="space-y-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4">
+              <div className="space-y-3 rounded-xl border border-amber-700/50 bg-amber-700/10 p-4">
                 <p className="text-sm font-medium text-amber-700">
                   {s("quoteRequiredTitle")}
                 </p>

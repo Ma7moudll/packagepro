@@ -208,12 +208,12 @@ export default function CartPage() {
                           {cartLineTypeLabel(item.productType, language)} · {item.materialCode || "default"}
                         </p>
                         {item.available === false && (
-                          <p role="alert" className="text-sm font-medium text-red-700 mb-2">
+                          <p role="alert" className="text-sm font-medium text-red-600 mb-2">
                             {UNAVAILABLE_LINE_LABEL[language === "ar" ? "ar" : "en"]}
                           </p>
                         )}
                         {item.templateId && (
-                          <p className="text-xs text-emerald-600 mb-2">
+                          <p className="text-xs text-[#087F68] mb-2">
                             {language === "ar" ? "قالب مخصص" : "From template"}
                           </p>
                         )}
@@ -254,7 +254,7 @@ export default function CartPage() {
                               size="icon"
                               onClick={() => removeItem(item.id)}
                             >
-                              <Trash2 className="h-4 w-4 text-red-500" />
+                              <Trash2 className="h-4 w-4 text-red-600" />
                             </Button>
                           </div>
                         </div>

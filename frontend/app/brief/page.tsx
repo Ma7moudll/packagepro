@@ -118,14 +118,14 @@ export default function BriefPage() {
             <div key={s} className="flex items-center">
               <div
                 className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold ${
-                  step >= s ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
+                  step >= s ? "bg-[#087F68] text-white" : "bg-slate-200 text-slate-600"
                 }`}
               >
                 {step > s ? <CheckCircle className="h-5 w-5" /> : s}
               </div>
               {s < 3 && (
                 <div
-                  className={`w-16 h-1 ${step > s ? "bg-emerald-600" : "bg-slate-200"}`}
+                  className={`w-16 h-1 ${step > s ? "bg-[#087F68]" : "bg-slate-200"}`}
                   style={{ margin: "0 8px" }}
                 />
               )}
@@ -408,7 +408,7 @@ export default function BriefPage() {
                   <Button variant="outline" onClick={() => setStep(2)}>
                     Previous
                   </Button>
-                  <Button onClick={handleSubmit} className="bg-emerald-600 hover:bg-emerald-700">
+                  <Button onClick={handleSubmit} className="bg-[#087F68] hover:bg-[#055E4D]">
                     Submit Brief
                   </Button>
                 </div>

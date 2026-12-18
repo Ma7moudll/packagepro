@@ -319,7 +319,7 @@ export default function CheckoutPage() {
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
                     step === s
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-[#087F68] text-white"
                       : "bg-slate-200 text-slate-600"
                   }`}
                 >

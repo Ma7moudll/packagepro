@@ -18,7 +18,7 @@ export default function TemplatesPage() {
 
 
   const TemplateCard = ({ template }: { template: ProductTemplate }) => (
-    <Card className="group h-full flex flex-col border-none bg-white shadow-md hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 rounded-2xl overflow-hidden ring-1 ring-slate-100">
+    <Card className="group h-full flex flex-col border-none bg-white shadow-md hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 rounded-xl overflow-hidden ring-1 ring-slate-100">
       <div className="aspect-[4/3] bg-gradient-to-br from-slate-50 to-slate-100 relative flex items-center justify-center p-8 overflow-hidden">
         {/* Animated background element */}
         <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-slate-900/5 rounded-full blur-3xl group-hover:bg-slate-900/10 transition-colors" />
@@ -108,7 +108,7 @@ export default function TemplatesPage() {
 
       <Tabs defaultValue="all" className="w-full">
         <div className="flex justify-center mb-16">
-          <TabsList className="bg-slate-100/50 p-1.5 rounded-2xl h-14 border border-slate-200/50 backdrop-blur-sm shadow-inner">
+          <TabsList className="bg-slate-100/50 p-1.5 rounded-xl h-14 border border-slate-200/50 backdrop-blur-sm shadow-inner">
             <TabsTrigger value="all" className="px-8 rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-xl data-[state=active]:text-slate-900 transition-all">{language === 'ar' ? 'الكل' : 'All'}</TabsTrigger>
             <TabsTrigger value="box" className="px-8 rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-xl data-[state=active]:text-slate-900 transition-all">{language === 'ar' ? 'علب' : 'Boxes'}</TabsTrigger>
             <TabsTrigger value="pouch" className="px-8 rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-xl data-[state=active]:text-slate-900 transition-all">{language === 'ar' ? 'أكياس' : 'Pouches'}</TabsTrigger>

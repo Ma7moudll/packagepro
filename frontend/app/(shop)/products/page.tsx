@@ -217,7 +217,7 @@ export default function ProductsPage() {
               return (
                 <div
                   key={p.id}
-                  className="group overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-lg"
+                  className="group overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-lg"
                 >
                   <div className="relative flex h-48 items-center justify-center bg-gradient-to-br from-muted to-muted/40">
                     {p.thumbnail ? (
@@ -259,12 +259,12 @@ export default function ProductsPage() {
                     <div className="mt-4 flex items-end justify-between">
                       <div>
                         {quoteRequired ? (
-                          <Badge variant="outline" className="gap-1 border-amber-500 text-amber-600">
+                          <Badge variant="outline" className="gap-1 border-amber-700 text-amber-700">
                             {s("underPreparation")}
                           </Badge>
                         ) : p.priceFrom == null ? (
                           <div>
-                            <p className="text-sm font-bold text-amber-600">Price on request</p>
+                            <p className="text-sm font-bold text-amber-700">Price on request</p>
                             <p className="text-xs text-muted-foreground">Request a Quote</p>
                           </div>
                         ) : (
@@ -278,7 +278,7 @@ export default function ProductsPage() {
                                 {s("estimatedFromRates")}
                               </p>
                               {p.readiness?.dieline === "deferred" && (
-                                <Badge variant="outline" className="mt-1 gap-1 border-amber-500 text-amber-600">
+                                <Badge variant="outline" className="mt-1 gap-1 border-amber-700 text-amber-700">
                                   {s("dielineInPreparation")}
                                 </Badge>
                               )}

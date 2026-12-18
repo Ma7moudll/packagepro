@@ -104,14 +104,14 @@ export default function ComparePage() {
                 </Button>
                 <CardHeader className="text-center">
                   <Image
-                    src={product.image || "/placeholder.svg"}
+                    src={product.image || "/brand/assets/02-illustrations/hero-packaging-ivory.png"}
                     alt={product.name}
                     width={200}
                     height={200}
                     className="w-full h-40 object-cover rounded-lg mb-4"
                   />
                   <CardTitle className="text-lg">{product.name}</CardTitle>
-                  <div className="text-2xl font-bold text-emerald-600">{formatMoney(product.price)}</div>
+                  <div className="text-2xl font-bold text-[#087F68]">{formatMoney(product.price)}</div>
                   <Badge variant="secondary">{product.category}</Badge>
                 </CardHeader>
                 <CardContent>
@@ -173,7 +173,7 @@ export default function ComparePage() {
                     <div className="p-4 border-b text-center">{product.minQuantity}</div>
                     <div className="p-4 border-b text-center">
                       {product.customizable ? (
-                        <Check className="h-5 w-5 text-green-600 mx-auto" />
+                        <Check className="h-5 w-5 text-[#087F68] mx-auto" />
                       ) : (
                         <Minus className="h-5 w-5 text-slate-400 mx-auto" />
                       )}
@@ -184,7 +184,7 @@ export default function ComparePage() {
                     {allFeatures.map((feature) => (
                       <div key={feature} className="p-4 border-b text-center">
                         {product.features.includes(feature) ? (
-                          <Check className="h-5 w-5 text-green-600 mx-auto" />
+                          <Check className="h-5 w-5 text-[#087F68] mx-auto" />
                         ) : (
                           <Minus className="h-5 w-5 text-slate-400 mx-auto" />
                         )}

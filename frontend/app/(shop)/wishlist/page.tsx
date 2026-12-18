@@ -123,7 +123,7 @@ export default function WishlistPage() {
               <CardHeader className="p-0">
                 <div className="relative overflow-hidden rounded-t-lg">
                   <Image
-                    src={item.image || "/placeholder.svg"}
+                    src={item.image || "/brand/assets/02-illustrations/hero-packaging-ivory.png"}
                     alt={item.name}
                     width={300}
                     height={300}
@@ -145,7 +145,7 @@ export default function WishlistPage() {
               <CardContent className="p-6">
                 <CardTitle className="mb-2">{item.name}</CardTitle>
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-2xl font-bold text-emerald-600">{formatMoney(item.price, "EGP")}</span>
+                  <span className="text-2xl font-bold text-[#087F68]">{formatMoney(item.price, "EGP")}</span>
                   <Badge variant={item.inStock ? "default" : "destructive"}>
                     {wishlistStockLabel(item.inStock, language)}
                   </Badge>
