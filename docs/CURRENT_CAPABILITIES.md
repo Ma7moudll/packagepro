@@ -9,7 +9,7 @@ Production dieline: deferred: 50, supported: 5.
 
 Pricing: estimated: 8, quote_required: 47.
 
-Backend source: 34 module directories, 72 Prisma model declarations. These are code counts, not operational coverage.
+Backend source: 34 module directories, 73 Prisma model declarations. These are code counts, not operational coverage.
 
 Declared dependencies: Fastify ^5.12.8; Next.js ^15.5.18; React ^19.2.6.
 

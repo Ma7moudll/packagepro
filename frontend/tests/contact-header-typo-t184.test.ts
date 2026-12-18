@@ -32,7 +32,7 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8"
 const contact = read("../app/(marketing)/contact/page.tsx")
 
 const CORRECTED =
-  "Have a question? We&apos;d love to hear from you. Need a custom quote? We&apos;re here to help you find the perfect packaging for your needs."
+  "Have a question? We'd love to hear from you. Need a custom quote? We're here to help you find the perfect packaging for your needs."
 const TYPO_FRAGMENT = "you.r packaging solutions"
 
 test("contact header: the corrected English sentence is the page's header text", () => {

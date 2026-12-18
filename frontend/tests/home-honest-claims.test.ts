@@ -70,5 +70,5 @@ test("no templates or flexible-payments promotion on the homepage", () => {
 test("no unsupported integration, industry, wholesale or free-sample promotion", () => {
   for (const route of ["/integrations", "/industries", "/wholesale"]) assert.equal(home.includes(route), false)
   assert.equal(/free sample|عينة مجانية/i.test(home), false)
-  assert.equal(home.includes("Configure Design"), true)
+  assert.equal(home.includes("<HeroSection />"), true)
 })

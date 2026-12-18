@@ -48,7 +48,7 @@ test("the intake client posts to the single backend intake endpoint", () => {
 
 test("every marketing form is wired to the intake with its own source tag", () => {
   const contact = readFileSync("app/(marketing)/contact/page.tsx", "utf8")
-  assert.match(contact, /<IntakeForm source="contact"/)
+  assert.match(contact, /<IntakeForm\s+source="contact"/)
   assert.match(contact, /name="firstName"/)
   assert.match(contact, /name="email"/)
   assert.match(contact, /name="message"/)
